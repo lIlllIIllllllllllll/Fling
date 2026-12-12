@@ -317,3 +317,9 @@
 #fate .ft-sx.f { background: var(--rose); }
 #fate .ft-post > small { opacity: 1; font-weight: 700; }
 #fate-open.ft-new span::after { content: ' •'; color: #ff3d6e; }
+
+/* donated pictures are shown whole, never cut: the card keeps a minimum height and the picture shrinks to fit */
+#fate .ft-deck { min-height: 430px; }
+#fate .ft-card > img, #fate .ft-fly > img, #fate .ft-hero > img { object-fit: contain; object-position: center top; }
+#fate .ft-info { padding-top: 34px; background: linear-gradient(transparent, rgb(24 8 28 / .82) 30%, rgb(24 8 28 / .96)); }
+#fate .ft-info p { -webkit-line-clamp: 1; }
