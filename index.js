@@ -940,7 +940,12 @@ function onClick(e) {
     else if (act === 'retry') { if (!busy(k)) reply(k); return; }
     else if (act === 'bible') return makeBible();
     else if (act === 'bible-del') { delete d.bible; save(); }
-    else if (act === 'mine-del') { d.mine.splice(Number(k), 1); save(); }
+    else if (act === 'mine-del') {
+        const [m] = d.mine.splice(Number(k), 1); save();
+        // a photo uploaded for him goes too, unless he already came out as a card and still uses it
+        const keep = Object.values(d.people).some((p) => p.img === m?.avatar) || d.deck.some((c) => c.img === m?.avatar);
+        if (m?.avatar?.startsWith('/user/images/fate/') && !keep) fetch('/api/images/delete', { method: 'POST', headers: ctx().getRequestHeaders(), body: JSON.stringify({ path: m.avatar.slice(1) }) }).catch(() => {});
+    }
     else if (act === 'edit') ui.edit = k;
     else if (act === 'mytag') { toggleIn(d.me.tags, k, 5); save(); }
     else if (act === 'wealth') { d.me.wealth = d.me.wealth === k ? '' : k; save(); }
