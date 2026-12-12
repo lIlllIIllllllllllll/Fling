@@ -282,7 +282,7 @@ ${u} is on Fate right now, wherever the story places them. ${u}'s profile: ${meL
 ${u} is looking for men${d.want.ages.length ? ` in their ${d.want.ages.map((a) => (a === 40 ? '40s or older' : `${a}s`)).join(' or ')}` : ''}. Drawn to: ${list(d.want.on)}. Put off by: ${list(d.want.off)}.${d.want.cond ? ` Conditions ${u} set: ${cut(d.want.condEn || d.want.cond, 300)}.` : ''}
 Learned from ${u}'s swipes — keeps liking: ${list(t.up)}; keeps passing on: ${list(t.down)}.
 
-Invent ${n ? `${n} men ${u} could come across` : 'the men described below'}: background people who live in this world, near where ${u} is now, none of them anyone from the story so far (not: ${list(taken)}). ${n ? `Three lean toward what ${u} is drawn to and has been liking; two are different on purpose. ` : ''}Model each on a recognisable kind of figure from well-known dramas, films, novels or games of this genre, the sort a fan would place at once, with a new name and a life of his own; no existing character appears as himself. Names, jobs, money and details belong to this world. They are strangers: none of them knows anything about ${u}'s private life, the main characters' secrets, or what has happened in the story. Fate is adults-only: every man is 20 or older. They are not a wholesome line-up: flirts, players, smooth talkers, shameless ones, lonely ones and sincere ones all mix.${own ? `\nOne of the cards is this specific person, fitted into this world but keeping his name, looks and nature; mark him "mine":true — ${own.name}: ${cut(own.desc, 1500)}` : ''}${lucky ? `\nOne of the cards is an unusually strong fit for everything ${u} is drawn to; mark him "lucky":true.` : ''}
+Invent ${n ? `${n} men ${u} could come across` : 'the men described below'}: background people who live in this world, near where ${u} is now, none of them anyone from the story so far (not: ${list(taken)}). ${n ? `Three lean toward what ${u} is drawn to and has been liking; two are different on purpose. ` : ''}Model each on a recognisable kind of figure from well-known dramas, films, novels or games of this genre, the sort a fan would place at once, with a new name and a life of his own; no existing character appears as himself. Names, jobs, money and details belong to this world. They are strangers: none of them knows anything about ${u}'s private life, the main characters' secrets, or what has happened in the story. Fate is adults-only: every man is 20 or older. They are not a wholesome line-up: flirts, players, smooth talkers, shameless ones, lonely ones and sincere ones all mix.${own ? `\nOne of the cards is this specific person, fitted into this world but keeping his name, looks and nature; mark him "mine":true — ${own.name}: ${cut(own.desc, 1500)}${own.avatar ? ' (he has his own photo; take his looks only from this description)' : ''}` : ''}${lucky ? `\nOne of the cards is an unusually strong fit for everything ${u} is drawn to; mark him "lucky":true.` : ''}
 ${packText(d, taken)}
 Write name, job, bio, badges, opener and app.what in ${outLang()}. Keep every card short; no two men alike.
 JSON: {"world":"one English sentence naming the setting and era","app":{"what":"what Fate is in this world, under 12 words"},"cards":[${n ? cardJson(u) : ''}]${knock ? `,"knocks":[${knock} in the same card format who already swiped right on ${u} and write first without waiting for a match; opener is that first message]` : ''}}`);
@@ -827,8 +827,8 @@ function meView(d) {
     if (ui.edit === 'off') return { body: `${top('깨는 것', `${d.want.off.length}/3`)}${chips('off', ATTR, (k) => d.want.off.includes(k))}` };
     if (ui.edit === 'mine') return { body: `${top('내 캐 넣기', '언젠가 카드로 떠요')}
 <label class="ft-field col"><span>내 캐릭터 카드에서</span><select data-pick="char"><option value="">고르기</option>${(c.characters ?? []).map((x, i) => `<option value="${i}">${esc(x.name)}</option>`).join('')}</select></label>
-<form class="ft-form" data-act="mine-add"><p class="ft-label">직접 쓰기</p><input name="name" placeholder="이름" autocomplete="off"><textarea name="desc" rows="3" placeholder="어떤 사람인지 (외모 · 성격 · 하는 일)"></textarea><button class="ft-cta">넣기</button></form>
-${d.mine.map((m, i) => `<div class="ft-line static"><b>${esc(m.name)}</b><small>${m.used ? '카드로 나왔어요' : '기다리는 중'}</small><button class="ft-mini" data-act="mine-del" data-k="${i}" aria-label="빼기">✕</button></div>`).join('')}` };
+<form class="ft-form" data-act="mine-add"><p class="ft-label">직접 쓰기</p><input name="name" placeholder="이름" autocomplete="off"><textarea name="desc" rows="4" placeholder="어떤 사람인지 아무렇게나 (외모 · 성격 · 하는 일 · 말투). 페이트가 이걸로 프로필을 만들어요"></textarea><label class="ft-pic"><span>📷 사진 넣기 (선택)</span><input name="pic" type="file" accept="image/*" hidden></label><button class="ft-cta">${busy('mine') ? '올리는 중…' : '넣기'}</button></form>
+${d.mine.map((m, i) => `<div class="ft-line static">${m.avatar ? `<img class="ft-thumb" src="${esc(m.avatar)}" alt="">` : ''}<b>${esc(m.name)}</b><small>${m.used ? '카드로 나왔어요' : '기다리는 중'}</small><button class="ft-mini" data-act="mine-del" data-k="${i}" aria-label="빼기">✕</button></div>`).join('')}` };
     if (ui.edit === 'mood') return { body: `${top('분위기')}<p class="ft-label">달아오른 정도 <b data-heat>${s.heat}</b> / 10</p><input class="ft-range" data-cfg="heat" type="range" min="0" max="10" step="1" value="${s.heat}"><p class="ft-sys left">0은 전혀 없음, 5는 대놓고 플러팅, 10은 다들 대놓고 밝힘</p><p class="ft-label">말의 수위</p>${chips('mood', Object.entries(TONES).map(([k, v]) => [`tone:${k}`, v[0]]), (k) => `tone:${s.tone}` === k)}${Object.entries(MOODS).map(([key, [label, opts]]) => `<p class="ft-label">${label}</p>${chips('mood', Object.entries(opts).map(([k, v]) => [`${key}:${k}`, v[0]]), (k) => `${key}:${s.mood[key]}` === k)}`).join('')}` };
     if (ui.edit === 'bible') return { body: `${top('설정집')}<p class="ft-sys left">페이트의 사람들이 아는 세계는 여기 적힌 것뿐이에요. 직접 고쳐 써도 돼요.</p>
 <textarea data-bible rows="12" placeholder="비어 있어요. 직접 쓰거나 아래 버튼으로 만들어요 (영어 권장)">${esc(d.bible ?? '')}</textarea>
@@ -956,6 +956,7 @@ function onChange(e) {
     if (t.dataset?.cfg) { const k = t.dataset.cfg; if (k === 'place' || k === 'font' || k === 'fontName') setTimeout(render, 0); s[k] = k === 'ping' || k === 'leave' || k === 'welcome' || k === 'botsOnly' || k === 'useCard' ? t.value === '1' : k === 'eventAt' ? clamp(Number(t.value) || 50, 20, 100) : k === 'chatN' ? clamp(Math.round(Number(t.value)) || 0, 0, 50) : k === 'heat' ? clamp(Math.round(Number(t.value)) || 0, 0, 10) : k === 'prompt' && t.value.trim() === DEFAULT_PROMPT ? '' : t.value; if (k === 'heat') { const b = $('fate')?.querySelector('[data-heat]'); if (b) b.textContent = s.heat; } saveCfg(); }
     else if (t.dataset?.bible !== undefined && d) { const v = String(t.value).trim().slice(0, 8000); if (v) d.bible = v; else delete d.bible; save(); }
     else if (t.dataset?.pick === 'send-char' && t.value !== '') return sendChar(t.value);
+    else if (t.name === 'pic' && t.files?.[0]) { const l = t.closest('.ft-pic')?.querySelector('span'); if (l) l.textContent = `📷 ${t.files[0].name}`; }
     else if (t.dataset?.me && d) { const k = t.dataset.me; d.me[k] = String(t.value).slice(0, k === 'more' ? 1000 : 200); save(); if (k === 'more') tr(d.me.more, 'en').then((en) => { d.me.moreEn = en || ''; save(); }); }
     else if (t.dataset?.want && d) { d.want.cond = String(t.value).slice(0, 300); save(); tr(d.want.cond, 'en').then((en) => { d.want.condEn = en || ''; save(); }); }
     else if (t.dataset?.pick === 'char' && d && t.value !== '') {
@@ -965,11 +966,33 @@ function onChange(e) {
 }
 function onSubmit(e) {
     e.preventDefault(); const f = e.target, act = f.dataset.act, d = data(); if (!d) return;
-    if (act === 'mine-add') { const name = f.elements.name.value.trim(), desc = f.elements.desc.value.trim(); if (!name || !desc) return toast('이름과 설명을 적어 주세요'); d.mine.push({ name: name.slice(0, 24), desc: desc.slice(0, 2000), avatar: '' }); save(); return render(); }
+    if (act === 'mine-add') return addMine(f);
     if (act === 'date-send') return sendDate(f.elements.when.value, f.elements.where.value);
     if (act === 'b-comment') { const i2 = f.querySelector('input'), p = d.board.find((x) => x.id === ui.post), t = i2.value.trim(); if (p && t) { p.comments.push({ who: '익명(나)', t: t.slice(0, 3000) }); save(); render(); } return; }
     const i = f.querySelector('input'); if (!i) return; const v = i.value; i.value = '';
     if (act === 'post') post(v); else send(v);
+}
+// 🧸 my own character: a name, a few words, and a picture if I have one; he turns up as a card some day
+async function addMine(f) {
+    const d = data(), name = f.elements.name.value.trim(), desc = f.elements.desc.value.trim(), file = f.elements.pic?.files?.[0];
+    if (!d || busy('mine')) return; if (!name || !desc) return toast('이름과 설명을 적어 주세요');
+    let avatar = '';
+    if (file) {
+        const job = begin('mine'); render();
+        try { avatar = await upPic(file); } catch (e) { toast(`사진을 못 올렸어요: ${e?.message ?? e}`); }
+        done('mine', job); if (!avatar) return render();
+    }
+    d.mine.push({ name: name.slice(0, 24), desc: desc.slice(0, 2000), avatar }); save(); render(); toast(`${name}님을 넣었어요. 언젠가 카드로 떠요`);
+}
+// the picture is shrunk and kept in SillyTavern's own image folder, so the chat stays small
+async function upPic(file) {
+    const img = await createImageBitmap(file), k = Math.min(1, 832 / img.width), cv = document.createElement('canvas');
+    cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k); cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+    const url = cv.toDataURL('image/webp', 0.86), format = url.startsWith('data:image/webp') ? 'webp' : 'png';
+    const r = await fetch('/api/images/upload', { method: 'POST', headers: ctx().getRequestHeaders(), body: JSON.stringify({ image: url.split(',')[1], format, ch_name: 'fate', filename: `mine-${Date.now()}` }) });
+    if (!r.ok) throw new Error(`${r.status}`);
+    const path = String((await r.json())?.path ?? '').replace(/\\/g, '/').replace(/^\/+/, ''); if (!path) throw new Error('경로 없음');
+    return `/${path}`;
 }
 // swiping the top card with a finger or the mouse does the same as the two buttons
 let drag = null, swiped = 0;
