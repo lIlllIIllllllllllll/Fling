@@ -363,3 +363,10 @@
 #fate .ft-mis.my { background: #ffe3ef; }
 #fate .ft-mis.my b span { color: var(--red); margin-left: 4px; }
 #fate .ft-mis.my .ft-range { margin: 8px 0 2px; }
+#fate .ft-wish { align-self: flex-start; padding: 3px 10px; border-radius: 99px; font-size: .78em; font-weight: 800; background: rgb(255 255 255 / .16); border: 1.5px solid rgb(255 255 255 / .45); }
+#fate .ft-wish.hit { background: var(--red); border-color: #fff; color: #fff; }
+#fate .ft-prof .ft-wish { background: var(--milk); border: 1.5px solid var(--ink); color: var(--ink); }
+#fate .ft-prof .ft-wish.hit { background: var(--red); color: #fff; }
+#fate .ft-line.wishes { flex-wrap: wrap; align-items: flex-start; }
+#fate .ft-line.wishes .ft-chips { gap: 6px; }
+#fate .ft-line.wishes .ft-chip { padding: 5px 11px; font-size: .86em; }
