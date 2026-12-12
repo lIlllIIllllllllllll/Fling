@@ -28,7 +28,7 @@ const DEFAULT_PROMPT = `Texting style on Fate:
 // earlier defaults that were saved into settings as they were; they now follow the current default again
 const OLD_PROMPTS = ['Texting style on Fate:\n- He is a person with his own day, work and moods. He does not exist to please the user and is not easily won.\n- Short, natural texts, the way people really type. No narration, no actions in asterisks.\n- He leads as often as he follows: asks, teases, changes the subject, sometimes replies late or dryly.\n- He stays inside what a stranger on a dating app could know.'];
 // an empty prompt means "the default", so a better default reaches everyone who never changed it
-const DEFAULTS = { aux: '', lang: '한국어', tone: 'hot', extra: '', tr: 'off', chatN: 6, prompt: '', peek: 'some', ping: true, welcome: false, botsOnly: false, eventAt: 50, place: 'center', font: '', fontName: '', useCard: true, heat: 5, mood: {} };
+const DEFAULTS = { aux: '', lang: '한국어', tone: 'hot', extra: '', tr: 'off', chatN: 6, prompt: '', peek: 'some', ping: true, leave: true, welcome: false, botsOnly: false, eventAt: 50, place: 'center', font: '', fontName: '', useCard: true, heat: 5, mood: {} };
 const MOOD0 = { fwd: 'normal', hard: 'hard', len: 'normal', speech: 'auto', emoji: 'some', swear: 'some' };
 const PEEK = { off: 0, some: .06, often: .18 };
 // the overall heat of the app; goes into every Fate call, followed by the user's own extra instructions
@@ -398,7 +398,7 @@ Your profile line: ${p.bio}
 Your traits: ${list(p.tags)}${p.type ? `; type: ${p.type}` : ''}. You are drawn to: ${list(p.on)}. You are put off by: ${list(p.off)}.
 ${u}'s profile: ${meLine(d)}. That and this thread are all you know about ${u}${p.status === 'story' ? '' : '; you have never met'}.
 ${d.royal === p.id ? `You and ${u} are in a Royal Match: exclusive, neither of you texts anyone else on Fate.` : `You are texting ${p.talking || 'no'} other${p.talking === 1 ? '' : 's'} on Fate as well; ${u} may be too.`}
-How much you like ${u} so far: ${p.like}/100 (0 = about to leave, ${cfg().eventAt} = you want to meet in person, 100 = smitten).`;
+How much you like ${u} so far: ${p.like}/100 (0 = ${cfg().leave ? 'about to leave' : 'cold and barely bothering, though you stay'}, ${cfg().eventAt} = you want to meet in person, 100 = smitten).`;
 }
 async function reply(id, nudge = false, wantMission = false) {
     const d = data(), p = d?.people?.[id]; if (!p || p.status === 'gone') return;
@@ -444,7 +444,7 @@ JSON: {"say":["..."],"like":0,"gift":0,"mission":null or {"text":"in ${outLang()
         if (o?.mission?.text && !p.mission) { const mt = String(o.mission.text).slice(0, 2000); p.mission = { ...(await seen(mt)), r: clamp(Math.round(Number(o.mission.ruby)) || 5, 3, 30) }; }
         if (!nudge) {
             const dl = clamp(Math.round(Number(o?.like)) || 0, -8, 5) - fine; p.like = clamp(p.like + dl, 0, 100); p.last = dl;
-            if (p.like <= 0) { p.status = 'gone'; if (d.royal === id) d.royal = ''; p.msgs.push({ sys: true, t: `${p.name}님이 대화방을 나갔어요` }); }
+            if (p.like <= 0 && cfg().leave) { p.status = 'gone'; if (d.royal === id) d.royal = ''; p.msgs.push({ sys: true, t: `${p.name}님이 대화방을 나갔어요` }); }
             else if (p.like >= s.eventAt && p.status === 'match' && !p.asked) { p.asked = true; p.ask = true; }
         }
         const added = p.msgs.length - before; p.msgs = p.msgs.slice(-200);
@@ -843,7 +843,7 @@ ${d.mine.map((m, i) => `<div class="ft-line static"><b>${esc(m.name)}</b><small>
 <label class="ft-field"><span>글꼴</span><select data-cfg="font">${FONTS.map(([k, l]) => `<option value="${esc(k)}"${s.font === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
 <label class="ft-field"><span>글꼴 직접 입력</span><input data-cfg="fontName" value="${esc(s.fontName)}" placeholder="내 컴퓨터에 깔린 글꼴 이름"></label>
 <label class="ft-field"><span>번역</span><select data-cfg="tr">${[['off', '끔 (AI가 바로 그 언어로)'], ['google', '무료 번역 (구글)'], ['st', '실리태번 번역 설정대로']].map(([k, l]) => `<option value="${k}"${s.tr === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
-${[['welcome', '웰컴 (모르는 사람 선톡)'], ['ping', '먼저 연락 옴'], ['botsOnly', '봇카드만 보기 (시험용)']].map(([k, l]) => `<label class="ft-field"><span>${l}</span><select data-cfg="${k}"><option value="1"${s[k] ? ' selected' : ''}>켬</option><option value="0"${s[k] ? '' : ' selected'}>끔</option></select></label>`).join('')}
+${[['welcome', '웰컴 (모르는 사람 선톡)'], ['ping', '먼저 연락 옴'], ['leave', '호감 0이면 상대가 나감'], ['botsOnly', '봇카드만 보기 (시험용)']].map(([k, l]) => `<label class="ft-field"><span>${l}</span><select data-cfg="${k}"><option value="1"${s[k] ? ' selected' : ''}>켬</option><option value="0"${s[k] ? '' : ' selected'}>끔</option></select></label>`).join('')}
 <label class="ft-field"><span>폰 검사 연출</span><select data-cfg="peek">${[['off', '끔'], ['some', '가끔'], ['often', '자주']].map(([k, l]) => `<option value="${k}"${s.peek === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
 <label class="ft-field"><span>만남 이벤트 호감도</span><input data-cfg="eventAt" type="number" min="20" max="100" value="${s.eventAt}"></label>
 <label class="ft-field col"><span>페이트 프롬프트 (영어)</span><textarea data-cfg="prompt" rows="8">${esc(promptOf())}</textarea></label>
@@ -913,7 +913,9 @@ function onClick(e) {
     else if (act === 'b-like') { const p = d.board.find((x) => x.id === k); if (p) { p.liked = !p.liked; save(); } }
     else if (act === 'b-open') ui.post = ui.post === k ? '' : k;
     else if (act === 'keep') ui.match = '';
-    else if (act === 'room') { ui.match = ''; ui.view = 'talk'; ui.who = k; ui.prof = false; ui.menu = ui.plus = false; ui.attach = ''; ui.quote = ''; ui.mOpen = !!d.people[k]?.mission && !d.people[k].mission.claimed; if (d.people[k]) d.people[k].unread = 0; save(); }
+    else if (act === 'room') { ui.match = ''; ui.view = 'talk'; ui.who = k; ui.prof = false; ui.menu = ui.plus = false; ui.attach = ''; ui.quote = ''; ui.mOpen = !!d.people[k]?.mission && !d.people[k].mission.claimed; if (d.people[k]) d.people[k].unread = 0;
+        const g = d.people[k]; if (g?.status === 'gone' && !cfg().leave) { g.status = g.date ? 'story' : 'match'; g.like = Math.max(g.like, 5); g.msgs.push({ sys: true, t: '다시 대화할 수 있어요' }); delete g.redo; }
+        save(); }
     else if (act === 'back') ui.who = '';
     else if (act === 'prof') { ui.prof = !ui.prof; ui.menu = false; }
     else if (act === 'menu') { ui.menu = !ui.menu; ui.mOpen = false; }
@@ -951,7 +953,7 @@ function onClick(e) {
 }
 function onChange(e) {
     const t = e.target, s = cfg(), d = data();
-    if (t.dataset?.cfg) { const k = t.dataset.cfg; if (k === 'place' || k === 'font' || k === 'fontName') setTimeout(render, 0); s[k] = k === 'ping' || k === 'welcome' || k === 'botsOnly' || k === 'useCard' ? t.value === '1' : k === 'eventAt' ? clamp(Number(t.value) || 50, 20, 100) : k === 'chatN' ? clamp(Math.round(Number(t.value)) || 0, 0, 50) : k === 'heat' ? clamp(Math.round(Number(t.value)) || 0, 0, 10) : k === 'prompt' && t.value.trim() === DEFAULT_PROMPT ? '' : t.value; if (k === 'heat') { const b = $('fate')?.querySelector('[data-heat]'); if (b) b.textContent = s.heat; } saveCfg(); }
+    if (t.dataset?.cfg) { const k = t.dataset.cfg; if (k === 'place' || k === 'font' || k === 'fontName') setTimeout(render, 0); s[k] = k === 'ping' || k === 'leave' || k === 'welcome' || k === 'botsOnly' || k === 'useCard' ? t.value === '1' : k === 'eventAt' ? clamp(Number(t.value) || 50, 20, 100) : k === 'chatN' ? clamp(Math.round(Number(t.value)) || 0, 0, 50) : k === 'heat' ? clamp(Math.round(Number(t.value)) || 0, 0, 10) : k === 'prompt' && t.value.trim() === DEFAULT_PROMPT ? '' : t.value; if (k === 'heat') { const b = $('fate')?.querySelector('[data-heat]'); if (b) b.textContent = s.heat; } saveCfg(); }
     else if (t.dataset?.bible !== undefined && d) { const v = String(t.value).trim().slice(0, 8000); if (v) d.bible = v; else delete d.bible; save(); }
     else if (t.dataset?.pick === 'send-char' && t.value !== '') return sendChar(t.value);
     else if (t.dataset?.me && d) { const k = t.dataset.me; d.me[k] = String(t.value).slice(0, k === 'more' ? 1000 : 200); save(); if (k === 'more') tr(d.me.more, 'en').then((en) => { d.me.moreEn = en || ''; save(); }); }
