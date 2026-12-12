@@ -326,10 +326,14 @@ function comeBack(d) {
     const c = pool[Math.floor(Math.random() * pool.length)]; d.passed = d.passed.filter((x) => x !== c);
     d.deck.splice(1 + Math.floor(Math.random() * d.deck.length), 0, { ...c, again: true });
 }
+// 🎁 the donated characters, straight from their files: looking through them never calls the AI
+async function findBots() {
+    const d = data(); if (!d || busy('find')) return;
+    const job = begin('find'); render(); await showBots(d); done('find', job); ui.more = false; save(); render();
+}
 async function findPeople() {
     const d = data(); if (!d || busy('find')) return;
     const job = begin('find'), cid = here(); render();
-    if (cfg().botsOnly) { await showBots(d); done('find', job); ui.more = false; save(); return render(); }
     try { const cards = await gen(5, d.royal ? '' : d.boost ? 'two or three more men' : cfg().welcome ? 'zero to two more men' : ''); d.boost = false; if (cards.length) { d.deck = cards; comeBack(d); } else toast('사람을 못 찾았어요. 한 번 더 눌러 주세요.'); }
     catch (e) { toast(`못 찾았어요: ${e?.message ?? e}`); }
     done('find', job); ui.more = false; if (here() === cid) save(); render(); badge();
@@ -341,7 +345,7 @@ function matchWith(c, d, cold = false, boost = 0) {
     const fit = fitOf(c, d);
     d.people[c.id] = { ...c, like: cold ? 8 : clamp(15 + 5 * fit + boost, 5, 40), msgs: [], status: 'match', unread: 0, at: Date.now(), ...(cold ? { cold: true } : {}) };
     if (!cold && c.opener && (c.shown || Math.random() < .5)) { d.people[c.id].msgs.push({ t: c.opener, ...(c.v?.opener ? { v: c.v.opener } : {}) }); d.people[c.id].unread = 1; }
-    ui.match = c.id; if (c.botFile) setTimeout(() => detail(c.id), 0);
+    ui.match = c.id;
 }
 function swipe(yes, sure = false) {
     const d = data(), c = d?.deck?.[0]; if (!c) return;
@@ -385,7 +389,7 @@ function fly(yes) {
 // ---------- 📋 the full sheet: made for one man, after a few turns, so it fits what he has already said ----------
 const isFull = (p) => !!(p.full || p.vitals);
 async function detail(id) {
-    const d = data(), p = d?.people?.[id]; if (!p || isFull(p) || busy(`f:${id}`) || cfg().botsOnly) return;   // the test view never calls the AI
+    const d = data(), p = d?.people?.[id]; if (!p || isFull(p) || busy(`f:${id}`)) return;
     delete p.fulling; const fjob = begin(`f:${id}`); if (ui.prof && ui.who === id) render();
     const cid = here();
     try {
@@ -429,6 +433,7 @@ async function reply(id, nudge = false, wantMission = false) {
     const claim = !nudge && p.mission?.claimed ? p.mission : null, asked = nudge ? null : p.msgs.findLast((m) => m.me && m.kind === 'date' && !m.st);
     const job = begin(id), cid = here(); render();
     try {
+        if (p.botFile && !isFull(p)) { await detail(id); still(cid); }
         const res = await ask(`You are ${p.name}, a man texting with ${u} on Fate. Stay him. Answer with JSON only, no other text.`, `${manText(p, d)}
 
 ${promptOf()}
@@ -790,7 +795,7 @@ function meetView(d) {
     if (d.cold) return `<div class="ft-match"><div class="ft-pair one"><span>${pic(d.cold)}</span></div><h3>아직 답이 없어요</h3><p>${esc(d.cold.name)}님은 좋아요를 누르지 않았어요</p><button class="ft-cta wide" data-act="cold-go">먼저 연락하기 · ${ruby(COST.zap)}</button><button class="ft-quiet" data-act="cold-skip">넘어가기</button></div>`;
     if (busy('find')) return `<div class="ft-empty">${HEARTS(true)}<h3>둘러보는 중</h3><p>근처에 누가 있나 보고 있어요</p></div>`;
     const c = d.deck[0];
-    if (!c) return `<div class="ft-empty">${HEARTS(false)}<h3>오늘은 누구랑 이어질까</h3><p>${d.app?.what ? esc(d.app.v ?? d.app.what) : '이 세계의 사람들을 만나 보세요'}</p><button class="ft-cta wide" data-act="find">새 사람 찾기</button>${d.undo ? '<button class="ft-quiet" data-act="rewind">↩ 방금 넘긴 사람 다시 보기</button>' : ''}</div>`;
+    if (!c) return `<div class="ft-empty">${HEARTS(false)}<h3>오늘은 누구랑 이어질까</h3><p>${d.app?.what ? esc(d.app.v ?? d.app.what) : '이 세계의 사람들을 만나 보세요'}</p><button class="ft-cta wide" data-act="find">새 사람 찾기</button><button class="ft-chip" data-act="bots">🎁 기부 캐릭터 둘러보기 · AI 호출 없음</button>${d.undo ? '<button class="ft-quiet" data-act="rewind">↩ 방금 넘긴 사람 다시 보기</button>' : ''}</div>`;
     return `<div class="ft-deck">${d.deck[1] ? '<div class="ft-under"></div>' : ''}<div class="ft-card${ui.more ? ' more' : ''}" data-act="more">${pic(c)}<span class="ft-flags">${c.shown ? '<em class="like">💗 나를 좋아해요</em>' : ''}${c.lucky ? '<em>✨ 운명</em>' : ''}${c.again ? '<em>🔁 또 만났어요</em>' : ''}</span><span class="ft-rank on-pic">${rank(c)}<em>💞 ${compatOf(c, d)}%</em>${c.badges ? `<em class="ok">✓ ${c.badges.split('\n').length}</em>` : ''}</span><div class="ft-info"><b>${esc(c.name)}${c.age ? `, <small>${esc(c.age)}</small>` : ''}</b><span>${esc(where(c))}</span>${wishTag(c, d)}<p>${esc(shc(c, 'bio'))}</p>${tagRow(c, d)}</div></div></div>
 <div class="ft-btns">${d.undo ? '<button data-act="rewind" aria-label="되돌리기" title="방금 넘긴 사람 다시 보기">↩</button>' : ''}<button class="no" data-act="pass" aria-label="넘기기">✕</button><button class="zap" data-act="super" aria-label="슈퍼 라이크" title="슈퍼 라이크 · 루비 ${COST.zap} · 무조건 이어져요">⚡</button><button class="yes" data-act="heart" aria-label="좋아요">♥</button></div>`;
 }
@@ -883,7 +888,6 @@ ${[['ping', '먼저 연락 옴'], ['welcome', '웰컴 (모르는 사람 선톡)'
 <label class="ft-field col"><span>페이트 프롬프트 (영어)</span><textarea data-cfg="prompt" rows="8">${esc(promptOf())}</textarea></label>
 <label class="ft-field col"><span>추가 지침 — 페이트의 모든 AI 호출에 붙어요</span><textarea data-cfg="extra" rows="4" placeholder="비워 두면 안 붙어요">${esc(s.extra)}</textarea></label>
 <button class="ft-quiet" data-act="reset-prompt">프롬프트 기본값으로</button>
-${[['botsOnly', '봇카드만 보기 (시험용)']].map(([k, l]) => `<label class="ft-field"><span>${l}</span><select data-cfg="${k}"><option value="1"${s[k] ? ' selected' : ''}>켬</option><option value="0"${s[k] ? '' : ' selected'}>끔</option></select></label>`).join('')}
 <button class="ft-quiet warn" data-act="wipe">이 챗의 페이트 비우기</button>` };
     const t = tasteWords(d), line = (k, label, val) => `<button class="ft-line" data-act="edit" data-k="${k}"><span>${label}</span><b>${esc(val)}</b><i>›</i></button>`;
     return { body: `<label class="ft-field"><span>페이트 이름</span><input data-me="name" value="${esc(d.me.name ?? '')}" placeholder="${esc(c.name1)}"></label>
@@ -937,6 +941,7 @@ function onClick(e) {
     else if (act === 'view') { ui.view = k; ui.who = ''; ui.prof = false; ui.edit = ''; ui.match = ''; ui.drawn = ''; ui.menu = ui.plus = ui.mOpen = ui.myOpen = false; ui.attach = ''; }
     else if (!d) return;
     else if (act === 'find') return findPeople();
+    else if (act === 'bots') return findBots();
     else if (act === 'more') { if (Date.now() - swiped < 300) return; ui.more = !ui.more; }
     else if (act === 'heart' || act === 'pass') return swipe(act === 'heart');
     else if (act === 'super') return swipe(true, true);
