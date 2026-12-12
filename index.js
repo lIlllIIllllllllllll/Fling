@@ -696,8 +696,11 @@ function onGenStart(type, _opts, dry) {
 }
 const clearPeek = () => { try { ctx().setExtensionPrompt(P_PEEK, '', 1, 0, false, 0); } catch (e) { /* no chat */ } };
 // while the story goes on: someone you know writes first, or (welcome) a stranger who liked you does
-async function onStoryReply() {
+async function onStoryReply(mid, type) {
     clearPeek();
+    // only a real story turn counts: opening a chat that holds just its greeting also reports a "received" first message
+    if (ownCall || ['first_message', 'impersonate', 'quiet', 'command', 'extension'].includes(type)) return;
+    const m = ctx().chat?.[Number(mid)]; if (!m || m.is_user || m.is_system) return;
     const d = data(false), s = cfg(); if (!d) return;
     const pool = Object.entries(d.people).filter(([id, p]) => !busy(id) && (p.status === 'match' || p.status === 'story') && !locked(d, id) && p.like >= 20 && p.msgs.slice(-2).some((m) => m.me));
     if (s.ping && pool.length && Math.random() < .12) return reply(pool[Math.floor(Math.random() * pool.length)][0], true);
