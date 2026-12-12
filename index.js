@@ -420,7 +420,7 @@ function swipe(yes, sure = false, note = null) {
     if (yes) {
         const liked = c.liked ?? (c.liked = Math.random() < .5);
         if (liked || sure) matchWith(c, d, !liked, sure && liked ? 5 : 0);
-        if (sure && note && d.people[c.id]) { const p = d.people[c.id]; p.msgs = [{ ...note, t: `[sent with a Super Like] ${note.t}`, zap: true }]; p.unread = 0; setTimeout(() => reply(c.id), 0); }
+        if (sure && note && d.people[c.id]) { const p = d.people[c.id]; p.msgs = [{ ...note, t: `[sent with a Super Like] ${note.t}`, v: note.v ?? note.t, zap: true }]; p.unread = 0; setTimeout(() => reply(c.id), 0); }
         else d.cold = c;                       // no answer from him: pay to write anyway, or move on
     }
     save(); render(); launch();
