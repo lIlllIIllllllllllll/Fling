@@ -489,7 +489,7 @@ function manText(p, d) {
 You: ${p.name}${p.age ? `, ${p.age}` : ''}${p.job ? `, ${p.job}` : ''}${p.wealth ? `, means: ${p.wealth}` : ''}. ${p.core}${p.wants || p.wish ? ` On Fate for: ${[wishOf(p.wish)?.[2], p.wants].filter(Boolean).join('; ')}.` : ''}${sheetText(p)}${p.crossed ? `\nYou and ${u} have crossed paths before without talking: ${p.crossed}.` : ''}${shared(p, d).length ? `\nFate told you both that you share a secret desire: ${shared(p, d).map((k) => DESIRES.find((x) => x[0] === k)[2]).join(', ')}. Neither of you sees the other's other secret choices.` : ''}${p.night ? '\nThis chat is set to Tonight Only: Fate deletes it by morning, and you both know it. No tomorrow and no strings, so there is no point holding back.' : ''}${p.cold ? `\nYou never liked ${u} back on Fate; ${u} paid to reach you anyway. You owe them nothing and start out a little reserved.` : ''}${p.memo ? `\nWhat you remember of the two of you from before this stretch of the thread: ${p.memo}` : ''}
 Your profile line: ${p.bio}
 Your traits: ${list(p.tags)}${p.type ? `; type: ${p.type}` : ''}. You are drawn to: ${list(p.on)}. You are put off by: ${list(p.off)}.
-${p.blind ? `You first talked to ${u} anonymously (${p.blind === 'surf' ? 'on Surf' : 'in blind notes on the board'}); you both just agreed to reveal profiles, so you see their name and profile for the first time.\n` : ''}${u}'s profile: ${meLine(d)}. That and this thread are all you know about ${u}${p.status === 'story' ? '' : '; you have never met'}.
+${p.blind ? `You first talked to ${u} anonymously (${p.blind === 'surf' ? 'on Surf' : 'in blind notes on the board'})${p.msgs.filter((m) => !m.sys).length - (p.blindN ?? 0) < 6 ? '; you both just agreed to reveal profiles, so you see their name and profile for the first time' : ' and later agreed to reveal profiles'}.\n` : ''}${u}'s profile: ${meLine(d)}. That and this thread are all you know about ${u}${p.status === 'story' ? '' : '; you have never met'}.
 ${d.royal === p.id ? `You and ${u} are in a Royal Match: exclusive, neither of you texts anyone else on Fate.` : `You are texting ${p.talking || 'no'} other${p.talking === 1 ? '' : 's'} on Fate as well; ${u} may be too.`}
 ${p.my != null ? `How into you ${u} is right now: ${p.my}/100. You never see this number; you only pick it up from how they text, the way people do.\n` : ''}How much you like ${u} so far: ${p.like}/100 (0 = ${cfg().leave ? 'about to leave' : 'cold and barely bothering, though you stay'}, ${cfg().eventAt} = you want to meet in person, 100 = smitten).`;
 }
@@ -520,6 +520,7 @@ JSON: {"say":["..."],"like":0,"gift":0,"mission":null or {"text":"in ${outLang()
         const o = jsonOf(res), say = (Array.isArray(o?.say) ? o.say : o?.say ? [o.say] : o ? [] : sayOf(res).length ? sayOf(res) : looksJson(res) ? [] : [String(res ?? '')]).map((x) => String(x ?? '').trim()).filter(Boolean).slice(0, 12);
         if (!say.length) throw new Error(o || !looksJson(res) ? '빈 답장' : '답이 중간에 잘렸어요');
         const open = ui.open && ui.view === 'talk' && ui.who === id;
+        if (!nudge) delete p.sawMe;
         // what this answer changes, kept so that ↻ can take it back and ask again
         const before = p.msgs.length, rub = d.rubies, back = asked ? before - p.msgs.indexOf(asked) : null, ast = asked?.st ?? null;
         const snap = JSON.parse(JSON.stringify({ like: p.like, last: p.last ?? 0, mission: p.mission ?? null, status: p.status, asked: !!p.asked, ask: !!p.ask, date: p.date ?? null, unread: p.unread ?? 0, royal: d.royal }));
@@ -597,7 +598,7 @@ async function push(m) {
     const p = d.people[ui.who]; if (!p || p.status === 'gone' || locked(d, p.id)) return;
     if (busy(p.id)) return toast('답장을 기다리는 중이에요');
     if (p.status === 'knock') p.status = 'match';
-    tick(d, 1, 3); delete p.sawMe; delete p.readAt;
+    tick(d, 1, 3); delete p.readAt;
     p.msgs.push(m); p.at = Date.now(); ui.attach = ''; ui.plus = false; save(); render(); reply(ui.who);
 }
 async function send(text) {
@@ -746,7 +747,7 @@ Write name, job, bio, badges and opener in ${outLang()}; the opener is what he t
 JSON: {"cards":[${cardJson(u)}]}`);
         still(cid); const o = jsonOf(res), x = (Array.isArray(o?.cards) ? o.cards : [o]).find((v) => v?.name); if (!x) throw new Error('프로필을 못 받았어요');
         const [c] = await showCards([dress(norm(x, 0), d)]);
-        const p = d.people[c.id] = { ...c, like: clamp(Math.round((b.interest ?? 40) * .6), 15, 60), msgs: [...b.msgs.filter((m) => !m.sys).map((m) => ({ ...m })), { sys: true, t: '🤝 서로 프로필을 공개했어요' }], status: 'match', unread: 0, at: Date.now(), blind: key === 'surf' ? 'surf' : 'note', since: now(d), sinceTurn: turnNo() };
+        const p = d.people[c.id] = { ...c, like: clamp(Math.round((b.interest ?? 40) * .6), 15, 60), msgs: [...b.msgs.filter((m) => !m.sys).map((m) => ({ ...m })), { sys: true, t: '🤝 서로 프로필을 공개했어요' }], status: 'match', unread: 0, at: Date.now(), blind: key === 'surf' ? 'surf' : 'note', blindN: b.msgs.filter((m) => !m.sys).length, since: now(d), sinceTurn: turnNo() };
         if (c.opener) p.msgs.push({ t: c.opener, ...(c.v?.opener ? { v: c.v.opener } : {}) });
         p.on = now(d);
         if (key === 'surf') d.surf = null; else delete d.notes[key];
@@ -815,7 +816,7 @@ async function judge() {
     const job = begin('judge'), cid = here(), u = myName(); render();
     try {
         const res = await ask('You write reviews of a new profile on the dating app Fate inside a story world. Answer with JSON only, no other text.', `Setting: ${d.world ?? cut(worldText(), 600)}
-New profile — ${u}: ${meLine(d)}
+New profile — ${u}: ${meLine({ ...d, judge: null })}
 Three men of this world who review new profiles on Fate rate it honestly from 1.0 to 5.0, each with a one-line comment in ${outLang()} under an invented handle: what catches the eye, what is missing, what they would say to ${u}. An empty or lazy profile scores low.
 JSON: {"reviews":[{"who":"","score":0,"text":""}]}`);
         still(cid); const o = jsonOf(res), rs = [];
