@@ -3,7 +3,8 @@
 import { face, HAIRS, EYES, MOUTHS, OUTFITS, EXTRAS, SHAPES, SKIN, HAIR_COLOR, EYE_COLOR, CLOTH } from './src/face.js';
 
 const KEY = 'fate', P_STORY = 'fate_story', P_PEEK = 'fate_peek';
-const COST = { gift: 5, info: 10, draw: 10, zap: 5, boost: 8 };
+const COST = { gift: 5, info: 10, draw: 10, zap: 5, boost: 8, likes: 10, find: 5 };
+const FREE_FINDS = 5;
 const ctx = () => SillyTavern.getContext();
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -83,6 +84,7 @@ function data(create = true) {
 }
 const save = () => { try { const d = data(false); if (d) stamp(d); ctx().saveMetadataDebounced?.(); } catch (e) { /* saved with the next message */ } };
 
+const turnNo = () => (ctx().chat ?? []).length;
 // ---------- 🕒 time: real time, or Fate's own clock that moves a little with every swipe, text and story turn ----------
 const MIN = 60000, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -294,6 +296,30 @@ function dress(c, d) {
     delete c.pic; delete c.bot; return c;
 }
 
+// ---------- ⏳ matches fade: one I never wrote to is gone after a day (or 20 story turns); a 🌙 tonight-only room after 8 hours (or 10) ----------
+const wrote = (p) => p.msgs.some((m) => m.me && m.kind !== 'skip');
+const fadeLeft = (p, d) => (p.since == null || wrote(p) ? null : DAY - (now(d) - p.since));
+function fade(d) {
+    const t = now(d), n = turnNo(), out = [];
+    for (const p of Object.values(d.people)) {
+        if (d.royal === p.id || p.status === 'story' || p.status === 'gone') continue;
+        if (p.night && (t - p.night.at >= 8 * HOUR || n - p.night.turn >= 10)) out.push([p, `🌙 밤이 지나 ${p.name}님과의 대화방이 사라졌어요`]);
+        else if (!wrote(p) && p.since != null && (t - p.since >= DAY || n - (p.sinceTurn ?? n) >= 20)) out.push([p, `⏳ 말을 걸지 않아 ${p.name}님과의 매칭이 사라졌어요`]);
+    }
+    for (const [p, msg] of out) { delete d.people[p.id]; if (ui.who === p.id) ui.who = ''; toast(msg); }
+    if (out.length) { save(); setStory(); }
+}
+// 💗 the men who liked me: shown on their card already, or hidden until I pay to see them
+const likers = (d) => [...d.deck, ...(d.passed ?? [])].filter((c, i, all) => c.liked && !d.people[c.id] && all.findIndex((x) => x.id === c.id) === i);
+function likeBack(d, id) {
+    const c = likers(d).find((x) => x.id === id); if (!c) return;
+    d.deck = d.deck.filter((x) => x.id !== id); d.passed = (d.passed ?? []).filter((x) => x.id !== id);
+    matchWith(c, d); ui.view = 'meet'; save();
+}
+// a day's worth of free searches; more cost a few rubies
+const dayOf = (d) => { const x = new Date(now(d)); return `${x.getFullYear()}-${x.getMonth()}-${x.getDate()}`; };
+function findsLeft(d) { if (d.finds?.day !== dayOf(d)) d.finds = { day: dayOf(d), n: 0 }; return Math.max(0, FREE_FINDS - d.finds.n); }
+
 // ---------- 💘 finding people ----------
 const cardJson = (u) => `{"name":"","age":0,"pic":null,"job":"","height":cm,"wealth":"${keys(WEALTH).join('|')}","km":distance from ${u} as a number,"bio":"the line he wrote on his profile, one or two sentences","tags":[3 of: ${keys(TRAITS).join(', ')}],"type":"one of: ${keys(TYPES).join(', ')}","on":[2 or 3 he is drawn to, from the tags list],"off":[1 or 2 that put him off, from the tags list],"look":{"face":"${SHAPES.join('|')}","skin":"${Object.keys(SKIN).join('|')}","hair":"${HAIRS.join('|')}","hairColor":"${Object.keys(HAIR_COLOR).join('|')}","eyes":"${EYES.join('|')}","eyeColor":"${Object.keys(EYE_COLOR).join('|')}","mouth":"${MOUTHS.join('|')}","outfit":"${OUTFITS.join('|')}","outfitColor":"${Object.keys(CLOTH).join('|')}","extras":[none or a few of: ${EXTRAS.join(', ')}]},"grade":"S|A+|A|B+|B|C (the grade a matchmaking agency of this world would give him for job, money and family)","rating":member looks rating 1.0-5.0,"badges":[none to three things Fate verified from documents, two or three words each: identity, job, income, assets, education, family...],"core":"two English sentences: who he really is, and how he texts","wish":"what he is on Fate for, one of: ${WISH.map((w) => `${w[0]} (${w[2]})`).join(', ')}","wants":"what he is really on Fate for, a few English words (something serious, a fling, attention, money, company tonight...)","opener":"the first message he would send"}`;
 // the rest of his profile, written only once the two of you are really talking
@@ -340,7 +366,7 @@ JSON: {"world":"one English sentence naming the setting and era","app":{"what":"
     if (own) { const mine = cards.find((x) => x.mine) ?? cards.find((x) => x.name === own.name); if (mine) { mine.name = own.name; if (own.avatar) { const i = String(mine.img ?? '').indexOf('/pack/'); if (i >= 0) { let f = ''; try { f = decodeURIComponent(mine.img.slice(i + 6)); } catch (e) { /* odd address */ } d.usedPics = (d.usedPics ?? []).filter((x) => x !== f); } mine.img = own.avatar; delete mine.by; delete mine.faces; } own.used = true; } }
     if (lucky && cards.length) d.lucky = false;
     for (const c of cards) { c.liked = !!(c.mine || c.lucky) || Math.random() < clamp(.34 + .14 * fitOf(c, d), .12, .8); c.shown = c.liked && Math.random() < .6; }
-    for (const k of knocks) { d.people[k.id] = { ...k, like: clamp(22 + 5 * fitOf(k, d), 10, 40), msgs: [{ t: k.opener || '…', ...(k.v?.opener ? { v: k.v.opener } : {}) }], status: 'knock', unread: 1 }; if (k.botFile) setTimeout(() => detail(k.id), 0); toast(`💌 ${k.name}님이 먼저 연락했어요`); }
+    for (const k of knocks) { d.people[k.id] = { ...k, like: clamp(22 + 5 * fitOf(k, d), 10, 40), msgs: [{ t: k.opener || '…', ...(k.v?.opener ? { v: k.v.opener } : {}) }], status: 'knock', unread: 1, since: now(d), sinceTurn: turnNo() }; if (k.botFile) setTimeout(() => detail(k.id), 0); toast(`💌 ${k.name}님이 먼저 연락했어요`); }
     return cards;
 }
 // test view: the donated characters straight from their card files, no AI involved
@@ -364,8 +390,9 @@ async function findBots() {
 }
 async function findPeople() {
     const d = data(); if (!d || busy('find')) return;
+    const free = findsLeft(d) > 0; if (!free && d.rubies < COST.find) return toast('오늘 무료 찾기를 다 썼어요. 루비가 모자라요');
     const job = begin('find'), cid = here(); render();
-    try { const cards = await gen(5, d.royal ? '' : d.boost ? 'two or three more men' : cfg().welcome ? 'zero to two more men' : ''); d.boost = false; if (cards.length) { d.deck = cards; comeBack(d); } else toast('사람을 못 찾았어요. 한 번 더 눌러 주세요.'); }
+    try { const cards = await gen(5, d.royal ? '' : d.boost ? 'two or three more men' : cfg().welcome ? 'zero to two more men' : ''); d.boost = false; if (cards.length) { d.deck = cards; comeBack(d); if (free) d.finds.n++; else d.rubies -= COST.find; } else toast('사람을 못 찾았어요. 한 번 더 눌러 주세요.'); }
     catch (e) { toast(`못 찾았어요: ${e?.message ?? e}`); }
     done('find', job); ui.more = false; if (here() === cid) save(); render(); badge();
 }
@@ -374,7 +401,7 @@ async function findPeople() {
 // he joins the chat list; cold = he never liked you and you paid to reach him anyway
 function matchWith(c, d, cold = false, boost = 0) {
     const fit = fitOf(c, d);
-    d.people[c.id] = { ...c, like: cold ? 8 : clamp(15 + 5 * fit + boost, 5, 40), msgs: [], status: 'match', unread: 0, at: Date.now(), ...(cold ? { cold: true } : {}) };
+    d.people[c.id] = { ...c, like: cold ? 8 : clamp(15 + 5 * fit + boost, 5, 40), msgs: [], status: 'match', unread: 0, at: Date.now(), since: now(d), sinceTurn: turnNo(), ...(cold ? { cold: true } : {}) };
     if (!cold && c.opener && (c.shown || Math.random() < .5)) { d.people[c.id].msgs.push({ t: c.opener, ...(c.v?.opener ? { v: c.v.opener } : {}) }); d.people[c.id].unread = 1; }
     ui.match = c.id;
 }
@@ -452,7 +479,7 @@ const thread = (msgs, him, n) => msgs.filter((m) => !m.sys).slice(-n).map((m) =>
 function manText(p, d) {
     const u = myName();
     return `Setting: ${d.world ?? 'the world of the current story'}. Fate there: ${d.app?.what ?? 'a dating app'}.
-You: ${p.name}${p.age ? `, ${p.age}` : ''}${p.job ? `, ${p.job}` : ''}${p.wealth ? `, means: ${p.wealth}` : ''}. ${p.core}${p.wants || p.wish ? ` On Fate for: ${[wishOf(p.wish)?.[2], p.wants].filter(Boolean).join('; ')}.` : ''}${sheetText(p)}${p.cold ? `\nYou never liked ${u} back on Fate; ${u} paid to reach you anyway. You owe them nothing and start out a little reserved.` : ''}${p.memo ? `\nWhat you remember of the two of you from before this stretch of the thread: ${p.memo}` : ''}
+You: ${p.name}${p.age ? `, ${p.age}` : ''}${p.job ? `, ${p.job}` : ''}${p.wealth ? `, means: ${p.wealth}` : ''}. ${p.core}${p.wants || p.wish ? ` On Fate for: ${[wishOf(p.wish)?.[2], p.wants].filter(Boolean).join('; ')}.` : ''}${sheetText(p)}${p.night ? '\nThis chat is set to Tonight Only: Fate deletes it by morning, and you both know it. No tomorrow and no strings, so there is no point holding back.' : ''}${p.cold ? `\nYou never liked ${u} back on Fate; ${u} paid to reach you anyway. You owe them nothing and start out a little reserved.` : ''}${p.memo ? `\nWhat you remember of the two of you from before this stretch of the thread: ${p.memo}` : ''}
 Your profile line: ${p.bio}
 Your traits: ${list(p.tags)}${p.type ? `; type: ${p.type}` : ''}. You are drawn to: ${list(p.on)}. You are put off by: ${list(p.off)}.
 ${p.blind ? `You first talked to ${u} anonymously (${p.blind === 'surf' ? 'on Surf' : 'in blind notes on the board'}); you both just agreed to reveal profiles, so you see their name and profile for the first time.\n` : ''}${u}'s profile: ${meLine(d)}. That and this thread are all you know about ${u}${p.status === 'story' ? '' : '; you have never met'}.
@@ -710,7 +737,6 @@ JSON: {"cards":[${cardJson(u)}]}`);
     } catch (e) { if (b) b.ask = ''; toast(`공개하지 못했어요: ${e?.message ?? e}`); }
     done(`u:${key}`, job); if (here() === cid) save(); render(); badge();
 }
-const turnNo = () => (ctx().chat ?? []).length;
 // a board post: open a blind note thread with whoever wrote it
 function noteOpen(d, postId) {
     const p = d.board.find((x) => x.id === postId); if (!p || p.mine) return;
@@ -840,7 +866,7 @@ async function onStoryReply(mid, type) {
     const m = ctx().chat?.[Number(mid)]; if (!m || m.is_user || m.is_system) return;
     const d = data(false), s = cfg(); if (!d) return;
     // a story turn takes a while; meanwhile some of the men look at Fate
-    tick(d, 15, 40); for (const x of Object.values(d.people)) if (x.status !== 'gone' && Math.random() < .25) x.on = now(d); save();
+    tick(d, 15, 40); for (const x of Object.values(d.people)) if (x.status !== 'gone' && Math.random() < .25) x.on = now(d); fade(d); save();
     const pool = Object.entries(d.people).filter(([id, p]) => !busy(id) && (p.status === 'match' || p.status === 'story') && !locked(d, id) && p.like >= 20 && p.msgs.slice(-2).some((m) => m.me));
     const later = (fn) => { const cid = here(); setTimeout(() => { if (here() === cid) fn(); }, 6000 + Math.random() * 6000); };
     if (s.ping && pool.length && Math.random() < .12) { const id = pool[Math.floor(Math.random() * pool.length)][0]; return later(() => { if (!busy(id)) reply(id, true); }); }
@@ -912,7 +938,7 @@ function meetView(d) {
     if (d.cold) return `<div class="ft-match"><div class="ft-pair one"><span>${pic(d.cold)}</span></div><h3>아직 답이 없어요</h3><p>${esc(d.cold.name)}님은 좋아요를 누르지 않았어요</p><button class="ft-cta wide" data-act="cold-go">먼저 연락하기 · ${ruby(COST.zap)}</button><button class="ft-quiet" data-act="cold-skip">넘어가기</button></div>`;
     if (busy('find')) return `<div class="ft-empty">${HEARTS(true)}<h3>둘러보는 중</h3><p>근처에 누가 있나 보고 있어요</p></div>`;
     const c = d.deck[0];
-    if (!c) return `<div class="ft-empty">${HEARTS(false)}<h3>오늘은 누구랑 이어질까</h3><p>${d.app?.what ? esc(d.app.v ?? d.app.what) : '이 세계의 사람들을 만나 보세요'}</p><button class="ft-cta wide" data-act="find">새 사람 찾기</button><button class="ft-chip" data-act="bots">🎁 기부 캐릭터 둘러보기 · AI 호출 없음</button>${d.undo ? '<button class="ft-quiet" data-act="rewind">↩ 방금 넘긴 사람 다시 보기</button>' : ''}</div>`;
+    if (!c) return `<div class="ft-empty">${HEARTS(false)}<h3>오늘은 누구랑 이어질까</h3><p>${d.app?.what ? esc(d.app.v ?? d.app.what) : '이 세계의 사람들을 만나 보세요'}</p><button class="ft-cta wide" data-act="find">새 사람 찾기${findsLeft(d) ? '' : ` · ${ruby(COST.find)}`}</button><small class="ft-left">${findsLeft(d) ? `오늘 무료 ${findsLeft(d)}번 남음` : '오늘 무료 찾기를 다 썼어요'}</small><button class="ft-chip" data-act="bots">🎁 기부 캐릭터 둘러보기 · AI 호출 없음</button>${d.undo ? '<button class="ft-quiet" data-act="rewind">↩ 방금 넘긴 사람 다시 보기</button>' : ''}</div>`;
     return `<div class="ft-deck">${d.deck[1] ? '<div class="ft-under"></div>' : ''}<div class="ft-card${ui.more ? ' more' : ''}" data-act="more">${pic(c)}<span class="ft-flags">${c.shown ? '<em class="like">💗 나를 좋아해요</em>' : ''}${c.lucky ? '<em>✨ 운명</em>' : ''}${c.again ? '<em>🔁 또 만났어요</em>' : ''}</span><span class="ft-rank on-pic">${rank(c)}<em>💞 ${compatOf(c, d)}%</em>${c.badges ? `<em class="ok">✓ ${c.badges.split('\n').length}</em>` : ''}</span><div class="ft-info"><b>${esc(c.name)}${c.age ? `, <small>${esc(c.age)}</small>` : ''}</b><span>${esc(where(c))}</span>${wishTag(c, d)}<p>${esc(shc(c, 'bio'))}</p>${tagRow(c, d)}</div></div></div>
 <div class="ft-btns">${d.undo ? '<button data-act="rewind" aria-label="되돌리기" title="방금 넘긴 사람 다시 보기">↩</button>' : ''}<button class="no" data-act="pass" aria-label="넘기기">✕</button><button class="zap" data-act="super" aria-label="슈퍼 라이크" title="슈퍼 라이크 · 루비 ${COST.zap} · 무조건 이어져요">⚡</button><button class="yes" data-act="heart" aria-label="좋아요">♥</button></div>`;
 }
@@ -942,18 +968,18 @@ function talkView(d) {
     if (p) {
         const can = p.status !== 'gone' && !locked(d, p.id), live = can && p.status !== 'knock';
         const event = p.ask ? `<div class="ft-event"><b>💌 ${esc(p.name)}님이 직접 만나고 싶어 해요</b><p>스토리에 들이면 약속이 잡히고 이야기 속에 등장해요</p><div><button class="ft-cta" data-act="invite" data-k="${p.id}">스토리에 들이기</button><button class="ft-quiet" data-act="later" data-k="${p.id}">아직은 채팅만</button></div></div>` : '';
-        const menu = ui.menu ? `<div class="ft-menu">${[['prof', '👤 프로필'], ...(live && p.status === 'match' && p.like >= cfg().eventAt ? [['invite', '📅 스토리에 들이기']] : []), ...(live ? [['royal', d.royal === p.id ? '👑 로얄매칭 풀기' : '👑 로얄매칭']] : []), ['leave', '🚪 대화방 나가기']].map(([a, l]) => `<button data-act="${a}" data-k="${p.id}">${l}</button>`).join('')}</div>` : '';
+        const menu = ui.menu ? `<div class="ft-menu">${[['prof', '👤 프로필'], ...(live && p.status === 'match' && p.like >= cfg().eventAt ? [['invite', '📅 스토리에 들이기']] : []), ...(live && p.status === 'match' && d.royal !== p.id ? [['night', p.night ? '🌙 오늘 밤만 끄기' : '🌙 오늘 밤만']] : []), ...(live && !p.night ? [['royal', d.royal === p.id ? '👑 로얄매칭 풀기' : '👑 로얄매칭']] : []), ['leave', '🚪 대화방 나가기']].map(([a, l]) => `<button data-act="${a}" data-k="${p.id}">${l}</button>`).join('')}</div>` : '';
         // the mission floats at the top right; nothing about it sits in the thread
         const m = p.mission, pill = m && can ? `<button class="ft-pill${m.claimed ? ' wait' : ''}" data-act="m-open" aria-label="미션">🎯<span> ${ruby(m.r)}</span></button>` : '';
         const card = m && can && ui.mOpen ? `<div class="ft-mis"><b>🎯 ${esc(p.name)}님의 미션</b><p>${esc(sh(m))}</p>${m.claimed ? `<small>다음 메시지와 함께 전해져요. 안 하고 누른 거면 들켜서 호감이 깎여요</small><div><button class="ft-quiet" data-act="m-claim" data-k="${p.id}">완수 취소</button></div>` : `<div><button class="ft-cta" data-act="m-claim" data-k="${p.id}">완수 ${ruby(m.r)}</button><button class="ft-quiet" data-act="m-pass" data-k="${p.id}">패스</button></div>`}</div>` : '';
         const mine = ui.myOpen ? `<div class="ft-mis my"><b>💗 내 마음 <span data-myv>${p.my ?? 50}</span></b><input class="ft-range" type="range" min="0" max="100" step="5" value="${p.my ?? 50}" data-my="${p.id}"><small>상대는 숫자를 못 보고, 내 말투에서 느껴요</small></div>` : '';
-        const sub = d.royal === p.id ? '👑 로얄매칭' : p.status === 'story' ? '📅 스토리에 등장' : p.status === 'gone' ? '나간 사람' : seenKo(p, d) || (p.km != null ? `${p.km}km 근처` : '');
+        const sub = p.night ? '🌙 오늘 밤만' : d.royal === p.id ? '👑 로얄매칭' : p.status === 'story' ? '📅 스토리에 등장' : p.status === 'gone' ? '나간 사람' : seenKo(p, d) || (p.km != null ? `${p.km}km 근처` : '');
         return { head: `<button class="ft-back" data-act="back" aria-label="뒤로">‹</button><button class="ft-av live" data-act="prof" aria-label="프로필">${pic(p, true, true)}</button><button class="ft-name two" data-act="prof"><b>${esc(p.name)}</b><small>${sub}</small></button>${pill}<button class="ft-myh${ui.myOpen ? ' on' : ''}" data-act="my" title="♥ 상대의 호감도 · 💗 내 마음"><span class="ft-like">♥ ${p.like}${p.last ? `<small>${p.last > 0 ? '+' : ''}${p.last}</small>` : ''}</span><span>💗 <b data-myv>${p.my ?? 50}</b></span></button><button class="ft-mini" data-act="menu" aria-label="메뉴">⋯</button>`,
-            body: `${menu}${card}${mine}<div class="ft-thread"><div class="ft-hello"><span class="ft-big sm">${pic(p, true)}</span><b>${esc(p.name)}님과 이어졌어요</b><small>${p.msgs.length ? '얼굴을 누르면 프로필이 보여요' : '먼저 말을 걸어 보세요'}</small></div>${bubbles(p.msgs, p)}${busy(p.id) ? typing : again(p, live)}${event}</div>`,
+            body: `${menu}${card}${mine}<div class="ft-thread"><div class="ft-hello"><span class="ft-big sm">${pic(p, true)}</span><b>${esc(p.name)}님과 이어졌어요</b>${fadeLeft(p, d) != null ? `<small class="ft-fade">⏳ ${durKo(Math.max(MIN, fadeLeft(p, d)))} 안에 말을 걸지 않으면 사라져요</small>` : ''}<small>${p.msgs.length ? '얼굴을 누르면 프로필이 보여요' : '먼저 말을 걸어 보세요'}</small></div>${bubbles(p.msgs, p)}${busy(p.id) ? typing : again(p, live)}${event}</div>`,
             foot: !can ? (p.status === 'gone' ? '' : '<p class="ft-sys pad">로얄매칭 중이라 연락할 수 없어요</p>') : p.status === 'knock' ? `<div class="ft-two"><button class="ft-cta" data-act="accept" data-k="${p.id}">받기</button><button class="ft-quiet" data-act="leave" data-k="${p.id}">거절</button></div>` : footOf(p) };
     }
     const all = Object.values(d.people).sort((a, b) => (b.unread ? 1 : 0) - (a.unread ? 1 : 0) || (b.at ?? 0) - (a.at ?? 0));
-    return { body: all.length ? all.map((x) => `<button class="ft-row${x.status === 'gone' || locked(d, x.id) ? ' gone' : ''}" data-act="room" data-k="${x.id}"><span class="ft-av big">${pic(x, true)}</span><span class="ft-row-t"><b>${d.royal === x.id ? '👑 ' : ''}${esc(x.name)}${x.status === 'story' ? ' <small>📅 스토리</small>' : x.status === 'knock' ? ' <small>💌 먼저 연락 옴</small>' : ''}${x.mission ? ' <small>🎯</small>' : ''}</b><small>${esc(cut(sh(x.msgs.at(-1)) || '이어졌어요', 30))}</small></span><span class="ft-like">♥ ${x.like}<small>${esc(seenKo(x, d).replace(' 접속', '').replace('🟢 중', '🟢'))}</small></span>${x.unread ? '<i class="ft-dot"></i>' : ''}</button>`).join('') : '<div class="ft-empty"><p>아직 이어진 사람이 없어요</p></div>' };
+    return { body: all.length ? all.map((x) => `<button class="ft-row${x.status === 'gone' || locked(d, x.id) ? ' gone' : ''}" data-act="room" data-k="${x.id}"><span class="ft-av big">${pic(x, true)}</span><span class="ft-row-t"><b>${d.royal === x.id ? '👑 ' : ''}${esc(x.name)}${x.status === 'story' ? ' <small>📅 스토리</small>' : x.status === 'knock' ? ' <small>💌 먼저 연락 옴</small>' : ''}${x.mission ? ' <small>🎯</small>' : ''}${x.night ? ' <small>🌙</small>' : ''}${fadeLeft(x, d) != null ? ' <small>⏳</small>' : ''}</b><small>${esc(cut(sh(x.msgs.at(-1)) || '이어졌어요', 30))}</small></span><span class="ft-like">♥ ${x.like}<small>${esc(seenKo(x, d).replace(' 접속', '').replace('🟢 중', '🟢'))}</small></span>${x.unread ? '<i class="ft-dot"></i>' : ''}</button>`).join('') : '<div class="ft-empty"><p>아직 이어진 사람이 없어요</p></div>' };
 }
 // the bar under a blind chat, and his offer to reveal
 const blindFoot = (b) => (b.gone ? '' : '<form class="ft-send" data-act="send"><input placeholder="메시지" autocomplete="off" aria-label="메시지"><button aria-label="보내기">↑</button></form>');
@@ -983,6 +1009,12 @@ function boardView(d) {
     const notes = Object.values(d.notes ?? {}).map((n) => `<button class="ft-row note" data-act="note-open" data-k="${n.id}"><span class="ft-av">${anon}</span><span class="ft-row-t"><b>✉️ ${esc(n.who)}</b><small>${esc(cut(sh(n.msgs.filter((m) => !m.sys).at(-1)) || '쪽지를 보내 보세요', 30))}</small></span>${n.unread ? '<i class="ft-dot"></i>' : ''}</button>`).join('');
     return { body: `${notes}<button class="ft-chip" data-act="board-more">${busy('board') ? '불러오는 중…' : '새 글 보기'}</button>${busy('post') ? '<p class="ft-sys">반응을 기다리는 중이에요</p>' : ''}${d.board.map(one).join('') || '<div class="ft-empty"><h3>익명 게시판</h3><p>이름 없이 아무 말이나 올라오는 곳이에요<br>「새 글 보기」를 눌러 보세요</p></div>'}`,
         foot: '<form class="ft-send" data-act="post"><input placeholder="익명으로 글 쓰기" autocomplete="off" aria-label="글 쓰기"><button aria-label="올리기">↑</button></form>' };
+}
+function likesView(d) {
+    const all = likers(d), hidden = all.filter((c) => !c.shown && !c.peek);
+    const one = (c) => { const open = c.shown || c.peek; return `<div class="ft-liker${open ? '' : ' blur'}"><span>${pic(c, true)}</span>${open ? `<b>${esc(c.name)}${c.age ? `, ${esc(c.age)}` : ''}</b><button class="ft-cta" data-act="like-back" data-k="${c.id}">♥ 이어지기</button>` : '<b>？</b>'}</div>`; };
+    return `<div class="ft-sub"><button class="ft-back" data-act="view" data-k="meet" aria-label="뒤로">‹</button><b>💗 나를 좋아한 사람</b><small>${all.length}명</small></div>
+${hidden.length ? `<button class="ft-cta" data-act="likes-open">${hidden.length}명 모두 보기 · ${ruby(COST.likes)}</button>` : ''}<div class="ft-likers">${all.map(one).join('') || '<p class="ft-sys">아직 없어요</p>'}</div>`;
 }
 function rubyView(d) {
     const open = Object.values(d.people).filter((p) => p.mission && p.status !== 'gone');
@@ -1043,8 +1075,8 @@ function render() {
     applyFont(box);
     const d = data();
     if (!d) { box.classList.remove('full'); box.innerHTML = '<header><span class="ft-logo">fate</span><button class="ft-x" data-act="close" aria-label="닫기">✕</button></header><div class="ft-body"><div class="ft-empty"><p>채팅을 먼저 열어 주세요</p></div></div>'; return; }
-    const v = ui.view === 'talk' ? talkView(d) : ui.view === 'surf' ? surfView(d) : ui.view === 'note' ? noteView(d) : ui.view === 'board' ? boardView(d) : ui.view === 'me' ? meView(d) : { body: ui.view === 'ruby' ? rubyView(d) : meetView(d) };
-    const head = v.head ?? `<span class="ft-logo">fate<svg viewBox="0 0 34 20" aria-hidden="true"><path d="M1 14c6 0 7-10 13-10 5 0 5 7 1 7-4 0-3-8 4-8 6 0 8 9 14 9"/></svg><small class="ft-clock">${clockKo(now(d))}</small></span><button class="ft-ruby${ui.view === 'ruby' ? ' on' : ''}" data-act="view" data-k="ruby" aria-label="루비 ${d.rubies}개">${ruby(d.rubies)}</button>`;
+    const v = ui.view === 'talk' ? talkView(d) : ui.view === 'surf' ? surfView(d) : ui.view === 'note' ? noteView(d) : ui.view === 'board' ? boardView(d) : ui.view === 'me' ? meView(d) : { body: ui.view === 'ruby' ? rubyView(d) : ui.view === 'likes' ? likesView(d) : meetView(d) };
+    const head = v.head ?? `<span class="ft-logo">fate<svg viewBox="0 0 34 20" aria-hidden="true"><path d="M1 14c6 0 7-10 13-10 5 0 5 7 1 7-4 0-3-8 4-8 6 0 8 9 14 9"/></svg><small class="ft-clock">${clockKo(now(d))}</small></span>${likers(d).length ? `<button class="ft-likes${ui.view === 'likes' ? ' on' : ''}" data-act="view" data-k="likes" aria-label="나를 좋아한 사람">💗 ${likers(d).length}</button>` : ''}<button class="ft-ruby${ui.view === 'ruby' ? ' on' : ''}" data-act="view" data-k="ruby" aria-label="루비 ${d.rubies}개">${ruby(d.rubies)}</button>`;
     const ICON = { meet: '<path d="M12 21s-7-4.6-7-10.2A4.2 4.2 0 0 1 12 8a4.2 4.2 0 0 1 7 2.8C19 16.4 12 21 12 21z"/>', talk: '<path d="M4 5h16v11H10l-6 4z"/>', surf: '<path d="M2 9c3-3 5 3 8 0s5 3 8 0 3 0 4 0M2 15c3-3 5 3 8 0s5 3 8 0 3 0 4 0"/>', board: '<path d="M5 4h14v16H5zM9 9h6M9 13h6"/>', me: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/>' };
     const nav = v.head ? '' : `<nav>${[['meet', '만나기'], ['talk', '대화'], ['surf', '서핑'], ['board', '게시판'], ['me', '나']].map(([k, l]) => `<button class="${ui.view === k ? 'on' : ''}" data-act="view" data-k="${k}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>${l}${(k === 'talk' && unreadAll()) || (k === 'board' && noteUnread(d)) || (k === 'surf' && d.surf?.unread) ? '<i class="ft-dot"></i>' : ''}</button>`).join('')}</nav>`;
     const keep = !!document.activeElement?.closest?.('#fate .ft-send');
@@ -1074,6 +1106,7 @@ function onClick(e) {
     else if (act === 'view') { ui.view = k; ui.who = ''; ui.prof = false; ui.edit = ''; ui.match = ''; ui.drawn = ''; ui.menu = ui.plus = ui.mOpen = ui.myOpen = false; ui.attach = ''; }
     else if (!d) return;
     if (d && act !== 'close' && act !== 'room') activeMe(d);
+    if (d) fade(d);
     if (act === 'find') return findPeople();
     else if (act === 'bots') return findBots();
     else if (act === 'more') { if (Date.now() - swiped < 300) return; ui.more = !ui.more; }
@@ -1113,6 +1146,9 @@ function onClick(e) {
     else if (act === 'leave') { if (d.people[k].status === 'knock' || sure(`${d.people[k].name}님과의 대화방을 나갈까요?`)) { if (d.royal === k) d.royal = ''; delete d.people[k]; ui.who = ''; save(); setStory(); } }
     else if (act === 'surf') return surfStart();
     else if (act === 'surf-out') { d.surf = null; save(); }
+    else if (act === 'likes-open') { const h = likers(d).filter((c) => !c.shown && !c.peek); if (h.length) { if (d.rubies < COST.likes) return toast('루비가 모자라요'); d.rubies -= COST.likes; h.forEach((c) => { c.peek = true; }); save(); } }
+    else if (act === 'like-back') likeBack(d, k);
+    else if (act === 'night') { const p = d.people[k]; if (p) { if (p.night) { delete p.night; p.msgs.push({ sys: true, t: '🌙 오늘 밤만을 껐어요' }); } else { p.night = { at: now(d), turn: turnNo() }; p.msgs.push({ sys: true, t: '🌙 오늘 밤만 · 아침이 되면 대화방이 사라져요' }); } ui.menu = false; save(); }
     else if (act === 'note') return render(noteOpen(d, k));
     else if (act === 'note-open') { ui.view = 'note'; ui.note = k; }
     else if (act === 'note-out') { if (sure('이 쪽지를 지울까요?')) { delete d.notes?.[k]; ui.view = 'board'; ui.note = ''; save(); } }

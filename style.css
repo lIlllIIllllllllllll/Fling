@@ -371,3 +371,15 @@
 #fate .ft-clock { margin-left: 8px; font-size: .42em; font-weight: 700; letter-spacing: 0; opacity: .55; align-self: center; }
 #fate .ft-row.note { padding: 8px 12px; border-style: dashed; }
 #fate .ft-row.note .ft-dot { left: 40px; }
+#fate .ft-left { opacity: .55; font-size: .78em; margin-top: -4px; }
+#fate .ft-fade { color: var(--red); font-style: normal; font-weight: 700; opacity: .85; }
+#fate .ft-likes { flex: none; font-weight: 800; padding: 6px 12px; border-radius: 99px; background: var(--pink); color: #fff; border: var(--edge); box-shadow: var(--pop); }
+#fate .ft-likes.on { background: var(--red); }
+#fate .ft-likers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+#fate .ft-liker { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
+#fate .ft-liker > span { width: 100%; aspect-ratio: 3 / 4; border-radius: 16px; overflow: hidden; border: var(--edge); background: var(--rose); }
+#fate .ft-liker > span img, #fate .ft-liker > span svg { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
+#fate .ft-liker.blur > span img, #fate .ft-liker.blur > span svg { filter: blur(9px) saturate(1.2); transform: scale(1.15); }
+#fate .ft-liker b { font-size: .85em; }
+#fate .ft-liker .ft-cta { padding: 5px 10px; font-size: .78em; border-radius: 12px; }
+#fate .ft-v-likes > .ft-cta { align-self: center; }
