@@ -313,7 +313,7 @@ function fade(d) {
     if (out.length) { save(); setStory(); }
 }
 // 💗 the men who liked me: shown on their card already, or hidden until I pay to see them
-const likers = (d) => [...d.deck, ...(d.passed ?? [])].filter((c, i, all) => c.liked && !d.people[c.id] && all.findIndex((x) => x.id === c.id) === i);
+const likers = (d) => [...d.deck, ...(d.passed ?? [])].filter((c, i, all) => c.liked && !c.mine && !d.people[c.id] && all.findIndex((x) => x.id === c.id) === i);
 function likeBack(d, id) {
     const c = likers(d).find((x) => x.id === id); if (!c) return; if (d.royal) return toast('로얄매칭 중이라 새로 이어질 수 없어요');
     d.deck = d.deck.filter((x) => x.id !== id); d.passed = (d.passed ?? []).filter((x) => x.id !== id);
