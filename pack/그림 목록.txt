@@ -21,3 +21,11 @@
 10-1.webp = swept-back platinum hair with an undercut, amber eyes, a stern look, black turtleneck; stoic, athletic, blunt | | modern
 11-1.webp = purple hair covering one eye, a red eye, no expression, black suit, white shirt and purple tie; aloof, eerie, formal | | modern, fantasy
 12-1.webp = long shaggy red hair, one pink eye and one yellow, a gentle smile, black turtleneck; warm, odd, hard to read | | modern, fantasy
+32710412.jpg = monochrome illustration: messy black hair falling over the eyes, head tilted down, a faint smirk, dark pinstripe coat over a high collar; brooding, sly, hard to read | | modern, noir, crime
+36769782-1.jpg = warm sepia illustration: tousled light-brown hair pushed back with one hand, green eyes, tanned skin, sleeveless black tank top, layered chain necklaces with a small cross; rugged, laid-back, sensual | | modern, western
+73786348-1.jpg = shaggy black hair over half-lidded eyes, a cigarette between his lips, silver chain and pendant, black jacket, bright orange background; bad boy, bored, dangerous | | modern, crime
+73827925.jpg = black-and-white manga portrait: messy black hair, eyes closed in a big bright smile, faint blush, white shirt, striped tie and dark suit jacket; cheerful, friendly, a bit of a dork | | modern, office, school
+82597730-1.jpg = monochrome illustration with tinted hair: messy ash-blond hair, grey eyes, a lazy smile, black trench coat over a suit with white shirt and black tie; smooth, playful, untrustworthy | | modern, crime, noir
+84537846-1.jpg = monochrome illustration: black hood pulled up, black face mask, only tired half-lidded eyes showing, dark hoodie; anonymous, guarded, a little creepy | | modern, cyberpunk, crime
+86459669-1.jpg = monochrome illustration: tousled black hair, pale green eyes looking sideways, black glove raised to the chin, dark striped shirt and jacket; cold, sharp, calculating | | modern, noir, crime
+95265022.jpg = shaggy deep-red hair over the eyes, a wide grin with sharp fangs and tongue out, black oversized jacket on a black background; feral, reckless, unhinged | | modern, fantasy
