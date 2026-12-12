@@ -1,0 +1,23 @@
+# 기부 그림 목록 — 한 줄에 하나
+# 파일이름 = 그림 설명 | 기부자 닉 | 장르 | 표정
+# 그림 설명은 꼭 적어요 (AI는 그림을 못 보고 이 설명만 봐요). 파일은 pics 폴더에 넣어요.
+# 맨 끝에 "표정"을 적으면 파일이름_smile, 파일이름_shy, 파일이름_angry 그림도 같이 써요 (대화 반응에 따라 표정이 바뀜).
+# 예) cold-suit.png = black hair, navy suit, cold eyes, calm | 금손깡 | modern
+
+22263260-1.jpg = black-and-white manga portrait: short black hair with heavy bangs, glasses, eyes lowered, pinstripe suit, white shirt and black tie; quiet, serious, buttoned-up | | modern, office
+28174900.jpg = black-and-white manga portrait: long black hair tied back, glasses, a small knowing smile, glossy black high-collared leather jacket; sly, confident, a little dangerous | | modern, crime, noir
+49596192.jpg = black-and-white manga portrait: shoulder-length swept-back black hair, thin round glasses, eyes closed in a gentle smile, dark high-collared long coat; gentle, scholarly, grown-up | | modern, historical, eastern fantasy
+50402773.jpg = black-and-white manga portrait: very long pale straight hair, glasses, looking down coldly, black high-collared uniform coat, dark background; cold, proud, aristocratic | | fantasy, romance-fantasy, modern
+50818869-1.jpg = black-and-white manga portrait: short tousled black hair hiding the eyes, face in profile looking down, black turtleneck under a leather jacket; aloof, mysterious | | modern, noir
+1-9.webp = slicked-back black hair, thin glasses, a confident smile, black suit, white shirt and black tie; composed, clever, a little smug | | modern, office
+2-8.webp = messy pale blue-grey hair, red eyes, black turtleneck under a dark blazer; cold, intense, hard to approach | | modern, fantasy
+3-9.webp = dark navy hair with a teal streak, violet eyes, an ear piercing, plain black sweater; quiet, cool, keeps to himself | | modern
+4-8.webp = spiky purple hair, grey eyes, fangs and a tongue-out grin, ear piercings, black stand-collar jacket; wild, mischievous, loud | | modern, fantasy
+5-6.webp = fluffy silver hair with teal underneath, pink eyes, a lip piercing, a choker, black leather biker jacket; rebellious, teasing | | modern
+6-5.webp = wavy shoulder-length black hair, pale pink eyes, white shirt open at the collar under a striped jacket; languid, mysterious | | modern
+7-5.webp = long pink hair with green highlights, dark narrow eyes, a small smirk, black hoodie; laid-back, sly | | modern
+8-4.webp = long tousled white hair, pale eyes, a soft smile, black suit with a dark shirt and tie; gentle, elegant, otherworldly | | modern, fantasy, romance-fantasy
+9-3.webp = messy dark hair with pink streaks falling over the eyes, black stand-collar jacket with gold buttons; sullen, shy, guarded | | modern
+10-1.webp = swept-back platinum hair with an undercut, amber eyes, a stern look, black turtleneck; stoic, athletic, blunt | | modern
+11-1.webp = purple hair covering one eye, a red eye, no expression, black suit, white shirt and purple tie; aloof, eerie, formal | | modern, fantasy
+12-1.webp = long shaggy red hair, one pink eye and one yellow, a gentle smile, black turtleneck; warm, odd, hard to read | | modern, fantasy

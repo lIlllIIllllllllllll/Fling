@@ -1,0 +1,319 @@
+@font-face { font-family: 'FateParkDahyeon'; src: url('https://cdn.jsdelivr.net/gh/projectnoonnu/2411-3@1.0/Ownglyph_ParkDaHyun.woff2') format('woff2'); font-weight: normal; font-display: swap; }
+
+/* 페이트 (Fate): a pink sticker of a phone. Blurry pink and lilac behind, dark outlines on everything you can touch. */
+#fate {
+    --ink: #1d1323;
+    --pink: #ff5c93;
+    --red: #ff3d57;
+    --rose: #ffb3d1;
+    --milk: #fff7fa;
+    --ft-a: var(--pink);
+    --ft-a2: var(--red);
+    --ft-grad: linear-gradient(135deg, var(--pink), var(--red));
+    --ft-glow: rgb(255 70 120 / .45);
+    --ft-soft: rgb(255 92 147 / .16);
+    --ft-ink: var(--ink);
+    --ft-line: rgb(29 19 35 / .16);
+    --edge: 2px solid var(--ink);
+    --pop: 0 3px 0 var(--ink);
+    position: fixed; left: 50%; top: 50%; translate: -50% -50%; width: min(430px, calc(100vw - 16px)); height: min(900px, calc(100dvh - 16px)); z-index: 3500;
+    display: none; flex-direction: column; overflow: hidden; border-radius: 36px; border: 3px solid var(--ink);
+    color: var(--ink); font-size: 15px; line-height: 1.4;
+    background:
+        radial-gradient(60% 38% at 12% 8%, #ffa9cd 0, transparent 70%),
+        radial-gradient(52% 34% at 92% 22%, #e3c6ff 0, transparent 70%),
+        radial-gradient(70% 42% at 72% 98%, #ff9cc3 0, transparent 70%),
+        radial-gradient(52% 40% at 6% 78%, #ffd3e6 0, transparent 70%),
+        #ffdbe9;
+    box-shadow: 0 0 0 100vmax rgb(30 10 22 / .42), 0 26px 60px -16px rgb(0 0 0 / .5);
+}
+#fate.open { display: flex; animation: ft-in .28s cubic-bezier(.2, .9, .3, 1.15); }
+@keyframes ft-in { from { opacity: 0; transform: translateY(18px) scale(.96); } }
+#fate.side { left: auto; right: 10px; top: calc(var(--topBarBlockSize, 40px) + 8px); bottom: 10px; translate: none; height: auto; width: min(400px, calc(100vw - 20px)); box-shadow: 0 26px 60px -16px rgb(0 0 0 / .5); }
+@media (max-width: 700px) { #fate, #fate.side { inset: 0; translate: none; width: 100vw; height: 100dvh; border-radius: 0; border: 0; } }
+#fate.hand { font-size: 17.5px; }
+#fate *, #fate *::before, #fate *::after { box-sizing: border-box; }
+#fate button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; padding: 0; }
+#fate b, #fate h3 { font-weight: 800; }
+#fate input, #fate select, #fate textarea { font: inherit; color: var(--ink); background: var(--milk); border: var(--edge); border-radius: 16px; padding: 10px 14px; width: 100%; margin: 0; box-shadow: none; }
+#fate input:focus, #fate select:focus, #fate textarea:focus { outline: 0; box-shadow: 0 0 0 3px var(--ft-soft); }
+#fate input::placeholder, #fate textarea::placeholder { color: rgb(29 19 35 / .4); }
+#fate textarea { resize: vertical; font-size: .88em; line-height: 1.5; }
+
+/* ---------- header ---------- */
+#fate header { display: flex; align-items: center; gap: 9px; padding: 16px 16px 8px; min-height: 40px; }
+#fate .ft-logo { flex: 1; font-weight: 900; font-size: 28px; letter-spacing: -1px; display: flex; align-items: center; color: var(--ink); }
+#fate .ft-logo svg { width: 36px; height: 21px; fill: none; stroke: var(--red); stroke-width: 3; stroke-linecap: round; }
+#fate .ft-x, #fate .ft-mini, #fate .ft-back { flex: none; width: 36px; height: 36px; border-radius: 50%; background: var(--milk); border: var(--edge); font-size: 15px; line-height: 1; display: grid; place-items: center; }
+#fate .ft-x { order: 9; }
+#fate .ft-back { font-size: 22px; padding-bottom: 3px; }
+#fate .ft-mini.on { background: var(--rose); }
+#fate .ft-x:active, #fate .ft-mini:active, #fate .ft-back:active { transform: translateY(2px); }
+#fate .ft-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; font-weight: 800; font-size: 1.1em; }
+#fate .ft-name.two { display: flex; flex-direction: column; line-height: 1.15; }
+#fate .ft-name.two b { overflow: hidden; text-overflow: ellipsis; }
+#fate .ft-name.two small { font-size: .72em; font-weight: 500; opacity: .6; }
+#fate .ft-like { color: var(--red); font-weight: 800; white-space: nowrap; font-size: .95em; }
+#fate .ft-like small { font-weight: 600; opacity: .7; margin-left: 3px; }
+#fate .ft-rb { font-style: normal; color: var(--red); }
+#fate .ft-ruby { flex: none; font-weight: 800; padding: 6px 14px; border-radius: 99px; background: var(--milk); border: var(--edge); box-shadow: var(--pop); }
+#fate .ft-ruby.on { background: var(--rose); }
+#fate .ft-pill { flex: none; padding: 6px 11px; border-radius: 99px; font-size: .88em; font-weight: 800; color: #fff; background: var(--ft-grad); border: var(--edge); box-shadow: var(--pop); animation: ft-float 2.4s ease-in-out infinite; }
+#fate .ft-pill .ft-rb { color: #fff; }
+#fate .ft-pill.wait { background: var(--milk); color: var(--ink); animation: none; }
+#fate .ft-pill.wait .ft-rb { color: var(--red); }
+
+/* ---------- bottom tab bar ---------- */
+#fate nav { display: flex; gap: 4px; margin: 0 14px 14px; padding: 6px; border-radius: 26px; background: var(--milk); border: var(--edge); box-shadow: var(--pop); }
+#fate nav button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 7px 0 5px; border-radius: 20px; font-size: .74em; font-weight: 700; opacity: .5; position: relative; transition: all .15s; }
+#fate nav svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+#fate nav button.on { opacity: 1; background: var(--rose); box-shadow: inset 0 0 0 2px var(--ink); }
+#fate nav button.on svg { fill: var(--pink); }
+#fate .ft-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--red); border: 2px solid var(--ink); }
+#fate nav .ft-dot { position: absolute; top: 4px; right: 26%; }
+
+#fate .ft-body { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 16px 14px; display: flex; flex-direction: column; gap: 10px; position: relative; }
+#fate .ft-body > *:not(.ft-deck) { flex-shrink: 0; }
+#fate .ft-meet { overflow: hidden; }
+
+/* ---------- buttons and chips ---------- */
+#fate .ft-cta { background: var(--ft-grad); color: #fff; font-weight: 800; padding: 13px 28px; border-radius: 18px; border: var(--edge); box-shadow: 0 4px 0 var(--ink); transition: transform .1s, box-shadow .1s; }
+#fate .ft-cta:hover { filter: brightness(1.05); }
+#fate .ft-cta:active { transform: translateY(4px); box-shadow: 0 0 0 var(--ink); }
+#fate .ft-cta.wide { align-self: stretch; text-align: center; }
+#fate .ft-cta .ft-rb, #fate .ft-chip.on .ft-rb { color: #fff; }
+#fate .ft-quiet { opacity: .7; padding: 8px 14px; font-size: .92em; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+#fate .ft-quiet:hover { opacity: 1; }
+#fate .ft-quiet.warn { color: var(--red); }
+#fate .ft-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+#fate .ft-chip { padding: 7px 14px; border-radius: 99px; background: var(--milk); border: var(--edge); font-size: .93em; font-weight: 600; }
+#fate .ft-chip.on { background: var(--ink); color: #fff; }
+#fate .ft-chip:active { transform: translateY(2px); }
+
+/* ---------- empty states: two shiny hearts ---------- */
+#fate .ft-empty { margin: auto; text-align: center; display: flex; flex-direction: column; gap: 12px; align-items: center; padding: 10px 0; }
+#fate .ft-empty h3 { margin: 6px 0 0; font-size: 1.75em; font-weight: 900; letter-spacing: -.5px; }
+#fate .ft-empty p { margin: 0 0 6px; opacity: .75; line-height: 1.55; font-style: italic; }
+#fate .ft-hearts { width: 230px; height: 190px; filter: drop-shadow(0 16px 18px rgb(190 60 120 / .35)); animation: ft-float 3.6s ease-in-out infinite; }
+#fate .ft-hearts.busy { animation: ft-beat .9s ease-in-out infinite; }
+#fate .ft-pulse { font-size: 46px; width: 110px; height: 110px; border-radius: 50%; display: grid; place-items: center; background: var(--milk); border: var(--edge); box-shadow: 0 5px 0 var(--ink); animation: ft-beat 1s ease-in-out infinite; }
+#fate .ft-pulse.still { animation: ft-float 3.4s ease-in-out infinite; }
+@keyframes ft-beat { 50% { transform: scale(1.08); } }
+@keyframes ft-float { 50% { transform: translateY(-7px); } }
+
+/* ---------- the card ---------- */
+#fate .ft-deck { flex: 1; position: relative; min-height: 0; margin: 0 2px 4px; }
+#fate .ft-card, #fate .ft-under, #fate .ft-fly { position: absolute; inset: 0; border-radius: 28px; overflow: hidden; background: #2a1a33; border: 3px solid var(--ink); }
+#fate .ft-under { transform: rotate(3deg) translate(6px, 6px); background: var(--rose); }
+#fate .ft-card { touch-action: pan-y; user-select: none; cursor: grab; transition: transform .25s, box-shadow .2s; box-shadow: 0 6px 0 var(--ink); }
+#fate .ft-fly { inset: auto; z-index: 5; pointer-events: none; transition: transform .4s ease-in, opacity .4s; }
+#fate .ft-card > svg, #fate .ft-fly > svg, #fate .ft-card > img, #fate .ft-fly > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top; }
+#fate .ft-card[data-lean="yes"] { box-shadow: 0 6px 0 var(--red), 0 0 0 5px var(--red); }
+#fate .ft-card[data-lean="no"] { box-shadow: 0 6px 0 #8d93a1, 0 0 0 5px #8d93a1; }
+#fate .ft-info { position: absolute; left: 0; right: 0; bottom: 0; padding: 60px 18px 16px; color: #fff; background: linear-gradient(transparent, rgb(29 12 34 / .7) 34%, rgb(24 8 28 / .96)); display: flex; flex-direction: column; gap: 4px; }
+#fate .ft-info b { font-size: 1.65em; font-weight: 900; letter-spacing: -.3px; text-transform: uppercase; line-height: 1.15; }
+#fate .ft-info b small { font-weight: 800; font-size: .8em; }
+#fate .ft-info > span:not(.ft-tags) { font-size: .86em; opacity: .9; }
+#fate .ft-info p { margin: 2px 0 0; font-size: .95em; font-style: italic; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+#fate .ft-card.more .ft-info p { -webkit-line-clamp: 8; }
+#fate .ft-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+#fate .ft-tags em, #fate .ft-taste em { font-style: normal; font-size: .8em; font-weight: 700; padding: 5px 12px; border-radius: 12px; background: #1f2d5c; color: #fff; border: 1.5px solid rgb(255 255 255 / .25); }
+#fate .ft-tags em.hit { background: var(--pink); border-color: #fff; }
+#fate .ft-tags em.miss { opacity: .55; text-decoration: line-through; }
+#fate .ft-flag { position: absolute; top: 14px; left: 14px; z-index: 1; padding: 5px 12px; border-radius: 99px; background: #ffe27a; color: var(--ink); border: var(--edge); font-size: .82em; font-weight: 800; }
+#fate .ft-rank { display: flex; flex-wrap: wrap; gap: 5px; justify-content: center; }
+#fate .ft-rank em { font-style: normal; font-size: .78em; font-weight: 800; padding: 4px 10px; border-radius: 99px; background: var(--milk); border: 1.5px solid var(--ink); color: var(--ink); }
+#fate .ft-rank em.ft-grade { background: var(--ink); color: #ffd97a; }
+#fate .ft-rank em.ok { background: #c9f5e0; }
+#fate .ft-rank.on-pic { position: absolute; top: 14px; right: 14px; z-index: 1; justify-content: flex-end; max-width: 62%; }
+#fate .ft-btns { display: flex; justify-content: center; align-items: center; gap: 20px; padding: 14px 0 4px; }
+#fate .ft-btns button { width: 60px; height: 60px; border-radius: 50%; font-size: 24px; color: var(--ink); background: var(--milk); border: var(--edge); box-shadow: 0 4px 0 var(--ink); display: grid; place-items: center; transition: transform .1s, box-shadow .1s; }
+#fate .ft-btns .zap { background: #e6d1ff; }
+#fate .ft-btns .yes { width: 70px; height: 70px; font-size: 30px; color: #fff; background: var(--ft-grad); }
+#fate .ft-btns button:active { transform: translateY(4px); box-shadow: 0 0 0 var(--ink); }
+#fate .ft-btns small { position: absolute; margin-top: 78px; font-size: 11px; font-weight: 700; opacity: .6; }
+
+/* ---------- it's a match ---------- */
+#fate .ft-match { margin: auto; width: 100%; text-align: center; display: flex; flex-direction: column; gap: 6px; align-items: center; }
+#fate .ft-pair { position: relative; width: 250px; height: 220px; margin-bottom: 6px; }
+#fate .ft-pair > span { position: absolute; width: 150px; height: 190px; border-radius: 22px; overflow: hidden; border: 3px solid var(--ink); background: var(--rose); box-shadow: 0 5px 0 var(--ink); display: grid; place-items: center; font-size: 54px; }
+#fate .ft-pair > span:first-child { left: 0; top: 0; transform: rotate(-6deg); }
+#fate .ft-pair > span:last-child { right: 0; bottom: 0; transform: rotate(5deg); z-index: 1; background: #e6d1ff; }
+#fate .ft-pair img, #fate .ft-pair svg { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
+#fate .ft-match h3 { margin: 6px 0 0; font-size: 2.1em; font-weight: 900; letter-spacing: -1px; }
+#fate .ft-match p { margin: 0; font-style: italic; opacity: .8; }
+#fate .ft-match .ft-cta { margin-top: 12px; }
+#fate .ft-quick { display: flex; gap: 8px; margin-top: 10px; }
+#fate .ft-quick button { width: 58px; height: 42px; border-radius: 99px; background: var(--milk); border: var(--edge); font-size: 20px; }
+#fate .ft-quick button:active { transform: translateY(2px); }
+
+/* ---------- faces ---------- */
+#fate .ft-big, #fate .ft-av { border-radius: 50%; overflow: hidden; display: inline-block; flex: none; border: var(--edge); background: var(--rose); padding: 0; }
+#fate .ft-big { width: 140px; height: 140px; border-width: 3px; box-shadow: 0 5px 0 var(--ink); }
+#fate .ft-big.sm { width: 92px; height: 92px; }
+#fate .ft-av { width: 36px; height: 36px; }
+#fate .ft-av.live { width: 44px; height: 44px; }
+#fate .ft-av.big { width: 56px; height: 56px; }
+#fate .ft-av.sm { width: 28px; height: 28px; border-width: 1.5px; }
+#fate .ft-av-gap { width: 28px; flex: none; }
+#fate .ft-big svg, #fate .ft-av svg, #fate .ft-big img, #fate .ft-av img { width: 100%; height: 100%; display: block; object-fit: cover; object-position: 50% 12%; }
+
+/* ---------- chat list ---------- */
+#fate .ft-row { display: flex; align-items: center; gap: 12px; padding: 10px 12px; text-align: left; border-radius: 22px; background: var(--milk); border: var(--edge); position: relative; }
+#fate .ft-row:active { transform: translateY(2px); }
+#fate .ft-row.gone { opacity: .5; }
+#fate .ft-row-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+#fate .ft-row-t small { opacity: .65; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#fate .ft-row-t b small { font-weight: 700; color: var(--red); opacity: 1; }
+#fate .ft-row .ft-like { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+#fate .ft-row .ft-like small { margin: 0; font-size: .75em; color: var(--ink); opacity: .55; }
+#fate .ft-row .ft-dot { position: absolute; top: 8px; left: 56px; }
+
+/* ---------- the chat room ---------- */
+#fate .ft-thread { display: flex; flex-direction: column; gap: 3px; }
+#fate .ft-hello { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 10px 0 18px; text-align: center; }
+#fate .ft-hello b { margin-top: 12px; font-size: 1.1em; }
+#fate .ft-hello small { opacity: .6; font-size: .82em; font-style: italic; }
+#fate .ft-msg { display: flex; align-items: flex-end; gap: 7px; }
+#fate .ft-msg.me { justify-content: flex-end; }
+#fate .ft-msg.last { margin-bottom: 9px; }
+#fate .ft-msg > span:not(.ft-av):not(.ft-av-gap) { max-width: 74%; padding: 9px 14px; border-radius: 20px; background: var(--milk); border: 1.5px solid var(--ink); line-height: 1.45; white-space: pre-wrap; word-break: break-word; }
+#fate .ft-msg.last > span:not(.ft-av):not(.ft-av-gap) { border-bottom-left-radius: 6px; }
+#fate .ft-msg.me > span:not(.ft-av):not(.ft-av-gap) { background: var(--ft-grad); color: #fff; }
+#fate .ft-msg.me.last > span:not(.ft-av):not(.ft-av-gap) { border-bottom-left-radius: 20px; border-bottom-right-radius: 6px; }
+#fate .ft-read { margin: -6px 4px 6px; text-align: right; font-size: .72em; opacity: .5; }
+#fate .ft-sys { text-align: center; font-size: .82em; opacity: .65; margin: 8px 0; }
+#fate .ft-sys.pad { padding: 4px 14px 14px; }
+#fate .ft-sys.left { text-align: left; margin: 0; font-style: italic; }
+#fate .ft-msg > .ft-typing { display: inline-flex; gap: 4px; padding: 13px 15px; }
+#fate .ft-typing i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: .4; animation: ft-dot 1s infinite; }
+#fate .ft-typing i:nth-child(2) { animation-delay: .15s; }
+#fate .ft-typing i:nth-child(3) { animation-delay: .3s; }
+@keyframes ft-dot { 50% { opacity: 1; transform: translateY(-3px); } }
+/* things sent besides words */
+#fate .ft-msg > .ft-att { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; min-width: 150px; }
+#fate .ft-att i { font-style: normal; font-size: 22px; }
+#fate .ft-att em { font-style: normal; font-size: .93em; line-height: 1.4; }
+#fate .ft-msg > span.ft-att.ph:not(.ft-av):not(.ft-av-gap) { width: 190px; min-height: 160px; justify-content: flex-end; color: #fff; background: linear-gradient(160deg, #7a5f8d, #2b1d36) center top / cover; position: relative; overflow: hidden; }
+#fate .ft-msg.me > span.ft-att.ph:not(.ft-av):not(.ft-av-gap) { background: linear-gradient(160deg, #ff9dbd, #c2184a); }
+#fate .ft-att.ph::before { content: ''; position: absolute; inset: 0; background: linear-gradient(transparent 30%, rgb(0 0 0 / .7)); }
+#fate .ft-att.ph > * { position: relative; }
+#fate .ft-att.ph i { position: absolute; top: 10px; left: 12px; }
+#fate .ft-att small { font-size: .8em; opacity: .8; }
+#fate .ft-att small.ok { opacity: 1; font-weight: 800; }
+#fate .ft-att.ch { flex-direction: row; align-items: center; gap: 10px; }
+#fate .ft-att.ch img { width: 46px; height: 46px; border-radius: 12px; object-fit: cover; border: 1.5px solid var(--ink); }
+#fate .ft-yn { display: flex; gap: 6px; }
+#fate .ft-yn button { padding: 6px 14px; border-radius: 99px; background: var(--ft-grad); color: #fff; font-size: .86em; font-weight: 800; border: 1.5px solid var(--ink); }
+#fate .ft-yn button + button { background: var(--milk); color: var(--ink); }
+#fate .ft-event { margin-top: 10px; padding: 18px 16px; border-radius: 24px; text-align: center; background: var(--milk); border: var(--edge); box-shadow: 0 5px 0 var(--ink); }
+#fate .ft-event p { margin: 6px 0 12px; font-size: .88em; opacity: .8; font-style: italic; }
+#fate .ft-event div { display: flex; flex-direction: column; gap: 4px; align-items: center; }
+/* the bar at the bottom and its sheet */
+#fate .ft-send { display: flex; align-items: center; gap: 8px; margin: 0; padding: 10px 12px 14px; border-top: var(--edge); background: rgb(255 247 250 / .7); }
+#fate .ft-send input, #fate .ft-send select { border-radius: 99px; padding: 10px 16px; min-width: 0; }
+#fate .ft-send button { flex: none; width: 42px; height: 42px; border-radius: 50%; background: var(--ft-grad); color: #fff; font-weight: 800; border: var(--edge); box-shadow: var(--pop); }
+#fate .ft-send button:active { transform: translateY(3px); box-shadow: none; }
+#fate .ft-send .ft-plus { background: var(--milk); color: var(--ink); font-size: 20px; font-weight: 500; transition: transform .15s; }
+#fate .ft-send .ft-plus.on { transform: rotate(90deg); background: var(--rose); }
+#fate .ft-sheet { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px 6px; padding: 14px 12px 6px; border-top: var(--edge); background: rgb(255 247 250 / .7); animation: ft-in .2s; }
+#fate .ft-sheet + .ft-send { border-top: 0; }
+#fate .ft-sheet button { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: .78em; font-weight: 700; }
+#fate .ft-sheet i { font-style: normal; width: 52px; height: 52px; border-radius: 18px; display: grid; place-items: center; font-size: 22px; background: var(--milk); border: var(--edge); box-shadow: var(--pop); }
+#fate .ft-sheet button:active i { transform: translateY(3px); box-shadow: none; }
+#fate .ft-sheet button[data-act="gift"] i { color: var(--red); }
+#fate .ft-two { display: flex; gap: 8px; justify-content: center; align-items: center; padding: 10px 14px 16px; }
+#fate .ft-two.col { padding: 14px 0 0; }
+/* floating: the mission and the menu */
+#fate .ft-mis, #fate .ft-menu { position: sticky; top: 0; z-index: 3; align-self: flex-end; margin-bottom: -4px; width: min(290px, 88%); padding: 14px 16px; border-radius: 22px; background: var(--milk); border: var(--edge); box-shadow: 0 5px 0 var(--ink); animation: ft-in .18s; }
+#fate .ft-mis { background: #fff0c7; }
+#fate .ft-mis p { margin: 6px 0 10px; line-height: 1.5; font-weight: 600; }
+#fate .ft-mis small { display: block; font-size: .78em; opacity: .7; line-height: 1.45; }
+#fate .ft-mis div { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
+#fate .ft-mis .ft-cta { padding: 8px 16px; font-size: .93em; border-radius: 14px; }
+#fate .ft-menu { width: 210px; padding: 6px; display: flex; flex-direction: column; }
+#fate .ft-menu button { padding: 11px 12px; text-align: left; border-radius: 14px; font-size: .93em; font-weight: 600; }
+#fate .ft-menu button:hover { background: var(--rose); }
+
+/* ---------- profile: a big picture with a dark name band, then plain sections ---------- */
+#fate .ft-hero { position: relative; height: 330px; margin: -8px -16px 4px; overflow: hidden; border-bottom: 3px solid var(--ink); background: #2a1a33; }
+#fate .ft-hero > img, #fate .ft-hero > svg { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
+#fate .ft-band { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 10px; padding: 12px 16px; color: #fff; background: rgb(20 10 24 / .72); backdrop-filter: blur(4px); }
+#fate .ft-band b { flex: 1; min-width: 0; font-size: 1.35em; font-weight: 900; line-height: 1.15; }
+#fate .ft-band b small { display: block; font-size: .56em; font-weight: 500; opacity: .8; margin-top: 2px; }
+#fate .ft-band span { flex: none; padding: 5px 11px; border-radius: 99px; background: rgb(0 0 0 / .5); font-size: .8em; font-weight: 700; }
+#fate .ft-prof { display: flex; flex-direction: column; gap: 8px; padding: 4px 0; }
+#fate .ft-prof p { margin: 0; line-height: 1.55; font-style: italic; }
+#fate .ft-prof .ft-rank { justify-content: flex-start; }
+#fate .ft-prof .ft-tags { margin: 0; }
+#fate .ft-label { margin: 14px 2px 0; font-size: .78em; font-weight: 900; letter-spacing: .5px; opacity: .85; }
+#fate .ft-qa { padding: 14px 16px; border-radius: 22px; background: var(--milk); border: var(--edge); }
+#fate .ft-qa small { font-size: .8em; font-weight: 800; opacity: .6; }
+#fate .ft-qa p { margin: 5px 0 0; font-size: 1.12em; font-weight: 700; line-height: 1.4; font-style: normal; }
+#fate .ft-vit { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5px; border-radius: 20px; overflow: hidden; background: var(--ink); border: var(--edge); }
+#fate .ft-vit > div { padding: 10px 14px; display: flex; flex-direction: column; gap: 2px; background: var(--milk); }
+#fate .ft-vit > div.wide { grid-column: 1 / -1; }
+#fate .ft-vit span { font-size: .76em; opacity: .6; }
+#fate .ft-vit b { font-size: .95em; font-weight: 700; line-height: 1.4; }
+#fate .ft-note { margin: 0; padding: 14px 16px; border-radius: 20px; background: #fff0c7; border: var(--edge); line-height: 1.55; font-size: .93em; }
+#fate .ft-cta.lock { align-self: center; margin-top: 10px; }
+
+/* ---------- me, settings, rubies ---------- */
+#fate .ft-field { display: flex; align-items: center; gap: 12px; }
+#fate .ft-field > span { flex: none; width: 128px; font-size: .92em; font-weight: 700; }
+#fate .ft-field.col { flex-direction: column; align-items: stretch; gap: 6px; }
+#fate .ft-field.col > span { width: auto; }
+#fate .ft-field > .ft-chip { flex: none; }
+#fate .ft-line { display: flex; align-items: center; gap: 10px; padding: 12px 15px; text-align: left; border-radius: 18px; background: var(--milk); border: var(--edge); color: inherit; text-decoration: none; }
+#fate button.ft-line:active, #fate a.ft-line:active { transform: translateY(2px); }
+#fate .ft-line > span { flex: none; width: 92px; opacity: .7; font-size: .92em; font-weight: 700; }
+#fate .ft-line b { flex: 1; font-weight: 600; min-width: 0; }
+#fate .ft-line.static > b:first-child { flex: 1; }
+#fate .ft-line i { opacity: .5; font-style: normal; font-weight: 800; }
+#fate .ft-line small { opacity: .65; font-size: .8em; }
+#fate .ft-line.static b small { color: var(--red); opacity: 1; font-weight: 800; }
+#fate .ft-sub { display: flex; align-items: center; gap: 10px; font-size: 1.15em; }
+#fate .ft-sub small { margin-left: auto; opacity: .6; font-size: .72em; }
+#fate .ft-taste { margin: 0; display: flex; gap: 6px; flex-wrap: wrap; }
+#fate .ft-taste em { background: var(--pink); border-color: var(--ink); }
+#fate .ft-wallet { text-align: center; padding: 18px 0 14px; border-radius: 26px; display: flex; flex-direction: column; gap: 4px; background: linear-gradient(160deg, #3a0f22, #8a1238 55%, #d42254); color: #fff; border: var(--edge); box-shadow: 0 5px 0 var(--ink); }
+#fate .ft-wallet b { font-size: 2.4em; font-weight: 900; }
+#fate .ft-wallet .ft-rb { color: #ffc3d2; }
+#fate .ft-wallet small { opacity: .85; }
+#fate .ft-body.ft-ruby > .ft-cta { align-self: center; }
+#fate .ft-drawn { text-align: center; margin: 6px 0 0; font-weight: 800; color: var(--red); animation: ft-in .3s; }
+#fate .ft-post { padding: 14px 16px; border-radius: 20px; background: var(--milk); border: var(--edge); display: flex; flex-direction: column; gap: 6px; font-size: .93em; }
+#fate .ft-post p { margin: 0; font-size: 1.05em; }
+#fate .ft-post small { opacity: .65; }
+#fate .ft-post div { padding-top: 7px; border-top: 1.5px dashed var(--ft-line); }
+#fate .ft-form { display: flex; flex-direction: column; gap: 8px; margin: 0; }
+#fate .ft-form .ft-cta { align-self: flex-start; padding: 10px 24px; }
+
+#fate .ft-post .ft-yn { align-items: center; }
+#fate .ft-post .ft-yn button.off { background: var(--milk); color: var(--ink); }
+#fate .ft-post .ft-yn em { font-style: normal; font-weight: 800; font-size: .86em; margin-left: auto; }
+#fate .ft-form.row { flex-direction: row; align-items: center; padding-top: 6px; }
+#fate .ft-form.row input { border-radius: 99px; padding: 8px 14px; }
+#fate .ft-form.row .ft-chip { flex: none; }
+#fate .ft-body.ft-board > .ft-chip { align-self: center; }
+#fate .ft-range { padding: 0; height: 28px; accent-color: var(--red); border: 0; background: none; }
+#fate button.ft-qa { text-align: left; display: block; width: 100%; }
+#fate .ft-qa em { display: block; margin-top: 8px; font-style: normal; font-size: .78em; font-weight: 800; color: var(--red); }
+#fate .ft-q { display: block; margin-bottom: 5px; padding: 0 0 5px; border-bottom: 1.5px dashed currentColor; font-size: .8em; opacity: .8; }
+#fate .ft-quote { display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-top: var(--edge); background: #fff0c7; font-size: .82em; }
+#fate .ft-quote span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#fate .ft-quote + .ft-send { border-top: 0; }
+#fate .ft-rank em.likes { background: var(--pink); color: #fff; }
+#fate .ft-pair.one { width: 170px; height: 215px; }
+#fate .ft-pair.one > span:first-child { left: 10px; transform: rotate(-4deg); filter: grayscale(.55); }
+#fate small { color: inherit; }
+#fate .ft-info b small { color: #fff; opacity: .95; }
+#fate .ft-flags { position: absolute; top: 14px; left: 14px; z-index: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+#fate .ft-flags em { font-style: normal; padding: 5px 12px; border-radius: 99px; background: #ffe27a; color: var(--ink); border: var(--edge); font-size: .8em; font-weight: 800; }
+#fate .ft-flags em.like { background: var(--pink); color: #fff; }
+#fate .ft-rank.on-pic { max-width: 46%; }
+#fate .ft-sx { display: inline-grid; place-items: center; width: 1.5em; height: 1.5em; margin-right: 5px; border-radius: 50%; border: 1.5px solid var(--ink); font-style: normal; font-size: .82em; font-weight: 800; opacity: 1; vertical-align: middle; }
+#fate .ft-sx.m { background: #cfe0ff; }
+#fate .ft-sx.f { background: var(--rose); }
+#fate .ft-post > small { opacity: 1; font-weight: 700; }
+#fate-open.ft-new span::after { content: ' •'; color: #ff3d6e; }

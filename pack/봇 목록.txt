@@ -1,0 +1,9 @@
+# 기부 봇 목록 — 한 줄에 하나
+# 파일이름.png = 원본 주소 | 기부자 닉 | 장르
+# 주소·닉·장르는 비워 둬도 돼요. 파일은 bots 폴더에 넣어요.
+
+오웬 청.png = https://kkangtong.xyz/posts/169667
+콜더 미야미.png = https://kkangtong.xyz/posts/127064
+뤠브 피타 캘러핸.png = https://kkangtong.xyz/posts/169172
+다닐 알렉산드로비치 보댜노이.png = https://kkangtong.xyz/posts/119814
+빈센트 로완.png = https://kkangtong.xyz/posts/151713
