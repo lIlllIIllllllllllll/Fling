@@ -383,3 +383,13 @@
 #fate .ft-liker b { font-size: .85em; }
 #fate .ft-liker .ft-cta { padding: 5px 10px; font-size: .78em; border-radius: 12px; }
 #fate .ft-v-likes > .ft-cta { align-self: center; }
+#fate .ft-cross { font-size: .82em; opacity: .9; }
+#fate .ft-prof .ft-cross { opacity: .75; }
+#fate .ft-btns.hide { display: none; }
+#fate .ft-send.zap { border: var(--edge); border-radius: 26px; margin: 0 2px 6px; position: relative; z-index: 2; background: #f3e8ff; }
+#fate .ft-att.al { outline: 2px dashed #ffd36e; outline-offset: -6px; }
+#fate .ft-stars { display: flex; gap: 4px; margin: 8px 0; }
+#fate .ft-stars button { font-size: 26px; color: var(--red); line-height: 1; }
+#fate .ft-mis .ft-form { flex-direction: row; align-items: center; margin-top: 4px; }
+#fate .ft-mis .ft-form input { border-radius: 99px; padding: 7px 12px; }
+#fate .ft-mis .ft-form .ft-cta { padding: 7px 14px; flex: none; }
