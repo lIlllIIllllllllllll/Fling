@@ -87,7 +87,7 @@ function data(create = true) {
 }
 const save = () => { try { const d = data(false); if (d) stamp(d); ctx().saveMetadataDebounced?.(); } catch (e) { /* saved with the next message */ } };
 
-const turnNo = () => (ctx().chat ?? []).length;
+const turnNo = () => (ctx().chat ?? []).filter((m) => !m.is_user && !m.is_system).length;
 // ---------- 🕒 time: real time, or Fate's own clock that moves a little with every swipe, text and story turn ----------
 const MIN = 60000, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -315,7 +315,7 @@ function fade(d) {
 // 💗 the men who liked me: shown on their card already, or hidden until I pay to see them
 const likers = (d) => [...d.deck, ...(d.passed ?? [])].filter((c, i, all) => c.liked && !d.people[c.id] && all.findIndex((x) => x.id === c.id) === i);
 function likeBack(d, id) {
-    const c = likers(d).find((x) => x.id === id); if (!c) return;
+    const c = likers(d).find((x) => x.id === id); if (!c) return; if (d.royal) return toast('로얄매칭 중이라 새로 이어질 수 없어요');
     d.deck = d.deck.filter((x) => x.id !== id); d.passed = (d.passed ?? []).filter((x) => x.id !== id);
     matchWith(c, d); ui.view = 'meet'; save();
 }
@@ -494,7 +494,7 @@ ${d.royal === p.id ? `You and ${u} are in a Royal Match: exclusive, neither of y
 ${p.my != null ? `How into you ${u} is right now: ${p.my}/100. You never see this number; you only pick it up from how they text, the way people do.\n` : ''}How much you like ${u} so far: ${p.like}/100 (0 = ${cfg().leave ? 'about to leave' : 'cold and barely bothering, though you stay'}, ${cfg().eventAt} = you want to meet in person, 100 = smitten).`;
 }
 async function reply(id, nudge = false, wantMission = false) {
-    const d = data(), p = d?.people?.[id]; if (!p || p.status === 'gone') return;
+    const d = data(), p = d?.people?.[id]; if (!p || p.status === 'gone' || busy(id)) return;
     const u = myName(), s = cfg();
     const claim = !nudge && p.mission?.claimed ? p.mission : null, asked = nudge ? null : p.msgs.findLast((m) => m.me && m.kind === 'date' && !m.st);
     const job = begin(id), cid = here(); render();
@@ -652,7 +652,7 @@ function reveal(id) {
 }
 
 function review(id, text) {
-    const d = data(), p = d?.people?.[id], n = Number(ui.stars) || 0; if (!p || !n) return toast('별점을 골라 주세요');
+    const d = data(), p = d?.people?.[id], n = Number(ui.stars) || 0; if (!p || !n) return toast('별점을 골라 주세요'); if (busy(id)) return toast('답장을 기다리는 중이에요');
     const v = String(text ?? '').trim().slice(0, 300);
     (trOn() && v ? tr(v, 'en') : Promise.resolve('')).then((en) => {
         p.review = { n, t: en || v, v }; for (const k of [...p.tags, p.type].filter(Boolean)) d.taste[k] = (d.taste[k] ?? 0) + (n >= 4 ? 2 : n <= 2 ? -2 : 0);
@@ -696,7 +696,7 @@ ${blindThread(b, 'Stranger', 'You') || '(nothing yet)'}
 
 ${['emoji', 'swear'].map(moodLine).filter(Boolean).join(' ')}
 Reply with ${moodLine('len')} in ${outLang()}${surf ? ', or none if you just leave' : ''}.
-Fate lets either side offer to reveal profiles; once both agree, each sees the other's real profile and the chat moves to a normal room. ${b.ask === 'me' ? 'The stranger has just offered to reveal profiles. Decide as you really would: accept only if you are curious enough to want to see who they are. Set "reveal" to "accept" or "decline" and react in your texts.' : 'If, after a real back-and-forth, you are curious enough to want to see who they are, you may offer it yourself: "reveal":"offer" (rarely, never in your first few texts). Otherwise "reveal":null.'}
+Fate lets either side offer to reveal profiles; once both agree, each sees the other's real profile and the chat moves to a normal room. ${b.ask === 'him' ? 'You have offered to reveal profiles and are waiting for their answer; do not offer again. ' : ''}${b.ask === 'me' ? 'The stranger has just offered to reveal profiles. Decide as you really would: accept only if you are curious enough to want to see who they are. Set "reveal" to "accept" or "decline" and react in your texts.' : 'If, after a real back-and-forth, you are curious enough to want to see who they are, you may offer it yourself: "reveal":"offer" (rarely, never in your first few texts). Otherwise "reveal":null.'}
 interest = how much you want to know who they are, 0 to 100.
 JSON: {${b.core ? '' : '"core":"two English sentences: who you really are, and what you want from this chat",'}"say":["..."],"leave":false,"reveal":null,"interest":0}`);
         still(cid); const o = jsonOf(res), say = (Array.isArray(o?.say) ? o.say : o?.say ? [o.say] : sayOf(res)).map((x) => String(x ?? '').trim()).filter(Boolean).slice(0, 12);
@@ -708,6 +708,7 @@ JSON: {${b.core ? '' : '"core":"two English sentences: who you really are, and w
         if (!(ui.open && ((surf && ui.view === 'surf') || (ui.view === 'note' && ui.note === key))) && say.length) b.unread = (b.unread ?? 0) + say.length;
         const rv = String(o?.reveal ?? '').toLowerCase().trim();
         if (b.ask === 'me' && rv === 'accept') { done(blindJob(key), job); return unveil(key); }
+        if (b.ask === 'me' && rv !== 'accept' && rv !== 'decline' && (b.askN = (b.askN ?? 0) + 1) >= 2) { b.ask = ''; b.askN = 0; b.msgs.push({ sys: true, t: '🤝 상대가 대답을 안 했어요' }); }
         if (b.ask === 'me' && rv === 'decline') { b.ask = ''; b.msgs.push({ sys: true, t: '🤝 상대가 프로필 공개를 거절했어요' }); }
         else if (!b.ask && rv === 'offer' && blindLive(b) >= 4) b.ask = 'him';
         if ((o?.leave && surf) || (surf && !say.length)) { b.gone = true; b.msgs.push({ sys: true, t: '상대가 나갔어요' }); }
@@ -718,7 +719,7 @@ JSON: {${b.core ? '' : '"core":"two English sentences: who you really are, and w
 // 🤝 I offer, he decides; he offers, I decide
 function revealAsk(key) {
     const d = data(), b = blindOf(d, key); if (!b || b.gone || b.ask || busy(blindJob(key))) return;
-    b.ask = 'me'; b.msgs.push({ sys: true, t: '🤝 프로필 공개를 제안했어요' }); save(); blindReply(key);
+    b.ask = 'me'; b.askN = 0; b.msgs.push({ sys: true, t: '🤝 프로필 공개를 제안했어요' }); save(); blindReply(key);
 }
 function revealAnswer(key, yes) {
     const d = data(), b = blindOf(d, key); if (!b || b.ask !== 'him') return;
@@ -751,7 +752,8 @@ JSON: {"cards":[${cardJson(u)}]}`);
         if (c.opener) p.msgs.push({ t: c.opener, ...(c.v?.opener ? { v: c.v.opener } : {}) });
         p.seenAt = now(d);
         if (key === 'surf') d.surf = null; else delete d.notes[key];
-        ui.note = ''; ui.view = 'meet'; ui.match = c.id;
+        // the reveal is shown if I am still looking at that chat; otherwise a note says it happened
+        if (ui.open && (ui.view === 'surf' || ui.view === 'note') && (key === 'surf' ? ui.view === 'surf' : ui.note === key)) { ui.note = ''; ui.view = 'meet'; ui.match = c.id; } else toast(`🤝 ${c.name}님과 정체가 공개됐어요`);
     } catch (e) { if (b) b.ask = ''; toast(`공개하지 못했어요: ${e?.message ?? e}`); }
     done(`u:${key}`, job); if (here() === cid) save(); render(); badge();
 }
@@ -898,7 +900,7 @@ const clearPeek = () => { try { ctx().setExtensionPrompt(P_PEEK, '', 1, 0, false
 async function onStoryReply(mid, type) {
     clearPeek();
     // only a real story turn counts: opening a chat that holds just its greeting also reports a "received" first message
-    if (ownCall || ['first_message', 'impersonate', 'quiet', 'command', 'extension'].includes(type)) return;
+    if (['first_message', 'impersonate', 'quiet', 'command', 'extension'].includes(type)) return;
     const m = ctx().chat?.[Number(mid)]; if (!m || m.is_user || m.is_system) return;
     const d = data(false), s = cfg(); if (!d) return;
     // a story turn takes a while; meanwhile some of the men look at Fate
@@ -1118,7 +1120,7 @@ function render() {
     const d = data();
     if (!d) { box.classList.remove('full'); box.innerHTML = '<header><span class="ft-logo">fate</span><button class="ft-x" data-act="close" aria-label="닫기">✕</button></header><div class="ft-body"><div class="ft-empty"><p>채팅을 먼저 열어 주세요</p></div></div>'; return; }
     const v = ui.view === 'talk' ? talkView(d) : ui.view === 'surf' ? surfView(d) : ui.view === 'note' ? noteView(d) : ui.view === 'board' ? boardView(d) : ui.view === 'me' ? meView(d) : { body: ui.view === 'ruby' ? rubyView(d) : ui.view === 'likes' ? likesView(d) : meetView(d) };
-    const head = v.head ?? `<span class="ft-logo">fate<svg viewBox="0 0 34 20" aria-hidden="true"><path d="M1 14c6 0 7-10 13-10 5 0 5 7 1 7-4 0-3-8 4-8 6 0 8 9 14 9"/></svg><small class="ft-clock">${clockKo(now(d))}</small></span>${likers(d).length ? `<button class="ft-likes${ui.view === 'likes' ? ' on' : ''}" data-act="view" data-k="likes" aria-label="나를 좋아한 사람">💗 ${likers(d).length}</button>` : ''}<button class="ft-ruby${ui.view === 'ruby' ? ' on' : ''}" data-act="view" data-k="ruby" aria-label="루비 ${d.rubies}개">${ruby(d.rubies)}</button>`;
+    const head = v.head ?? `<span class="ft-logo">fate<svg viewBox="0 0 34 20" aria-hidden="true"><path d="M1 14c6 0 7-10 13-10 5 0 5 7 1 7-4 0-3-8 4-8 6 0 8 9 14 9"/></svg><small class="ft-clock">${clockKo(now(d))}</small></span>${likers(d).length && !d.royal ? `<button class="ft-likes${ui.view === 'likes' ? ' on' : ''}" data-act="view" data-k="likes" aria-label="나를 좋아한 사람">💗 ${likers(d).length}</button>` : ''}<button class="ft-ruby${ui.view === 'ruby' ? ' on' : ''}" data-act="view" data-k="ruby" aria-label="루비 ${d.rubies}개">${ruby(d.rubies)}</button>`;
     const ICON = { meet: '<path d="M12 21s-7-4.6-7-10.2A4.2 4.2 0 0 1 12 8a4.2 4.2 0 0 1 7 2.8C19 16.4 12 21 12 21z"/>', talk: '<path d="M4 5h16v11H10l-6 4z"/>', surf: '<path d="M2 9c3-3 5 3 8 0s5 3 8 0 3 0 4 0M2 15c3-3 5 3 8 0s5 3 8 0 3 0 4 0"/>', board: '<path d="M5 4h14v16H5zM9 9h6M9 13h6"/>', me: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/>' };
     const nav = v.head ? '' : `<nav>${[['meet', '만나기'], ['talk', '대화'], ['surf', '서핑'], ['board', '게시판'], ['me', '나']].map(([k, l]) => `<button class="${ui.view === k ? 'on' : ''}" data-act="view" data-k="${k}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>${l}${(k === 'talk' && unreadAll()) || (k === 'board' && noteUnread(d)) || (k === 'surf' && d.surf?.unread) ? '<i class="ft-dot"></i>' : ''}</button>`).join('')}</nav>`;
     const keep = !!document.activeElement?.closest?.('#fate .ft-send');
@@ -1225,6 +1227,7 @@ function onClick(e) {
 }
 function onChange(e) {
     const t = e.target, s = cfg(), d = data();
+    if (t.dataset?.cfg === 'clock' && t.value === 'app' && d) d.clock = Math.max(d.clock ?? 0, Date.now());
     if (t.dataset?.cfg) { const k = t.dataset.cfg; if (k === 'place' || k === 'font' || k === 'fontName') setTimeout(render, 0); s[k] = k === 'ping' || k === 'leave' || k === 'welcome' || k === 'botsOnly' || k === 'useCard' ? t.value === '1' : k === 'eventAt' ? clamp(Number(t.value) || 50, 20, 100) : k === 'chatN' ? clamp(Math.round(Number(t.value)) || 0, 0, 50) : k === 'heat' ? clamp(Math.round(Number(t.value)) || 0, 0, 10) : k === 'prompt' && t.value.trim() === DEFAULT_PROMPT ? '' : t.value; if (k === 'heat') { const b = $('fate')?.querySelector('[data-heat]'); if (b) b.textContent = s.heat; } saveCfg(); }
     else if (t.dataset?.my && d?.people?.[t.dataset.my]) { d.people[t.dataset.my].my = clamp(Math.round(Number(t.value)) || 0, 0, 100); save(); setStory(); }
     else if (t.dataset?.bible !== undefined && d) { const v = String(t.value).trim().slice(0, 8000); if (v) d.bible = v; else delete d.bible; save(); }
