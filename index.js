@@ -455,7 +455,7 @@ function manText(p, d) {
 You: ${p.name}${p.age ? `, ${p.age}` : ''}${p.job ? `, ${p.job}` : ''}${p.wealth ? `, means: ${p.wealth}` : ''}. ${p.core}${p.wants || p.wish ? ` On Fate for: ${[wishOf(p.wish)?.[2], p.wants].filter(Boolean).join('; ')}.` : ''}${sheetText(p)}${p.cold ? `\nYou never liked ${u} back on Fate; ${u} paid to reach you anyway. You owe them nothing and start out a little reserved.` : ''}${p.memo ? `\nWhat you remember of the two of you from before this stretch of the thread: ${p.memo}` : ''}
 Your profile line: ${p.bio}
 Your traits: ${list(p.tags)}${p.type ? `; type: ${p.type}` : ''}. You are drawn to: ${list(p.on)}. You are put off by: ${list(p.off)}.
-${u}'s profile: ${meLine(d)}. That and this thread are all you know about ${u}${p.status === 'story' ? '' : '; you have never met'}.
+${p.blind ? `You first talked to ${u} anonymously (${p.blind === 'surf' ? 'on Surf' : 'in blind notes on the board'}); you both just agreed to reveal profiles, so you see their name and profile for the first time.\n` : ''}${u}'s profile: ${meLine(d)}. That and this thread are all you know about ${u}${p.status === 'story' ? '' : '; you have never met'}.
 ${d.royal === p.id ? `You and ${u} are in a Royal Match: exclusive, neither of you texts anyone else on Fate.` : `You are texting ${p.talking || 'no'} other${p.talking === 1 ? '' : 's'} on Fate as well; ${u} may be too.`}
 ${p.my != null ? `How into you ${u} is right now: ${p.my}/100. You never see this number; you only pick it up from how they text, the way people do.\n` : ''}How much you like ${u} so far: ${p.like}/100 (0 = ${cfg().leave ? 'about to leave' : 'cold and barely bothering, though you stay'}, ${cfg().eventAt} = you want to meet in person, 100 = smitten).`;
 }
@@ -554,7 +554,11 @@ const locked = (d, id) => d.royal && d.royal !== id;
 // my message goes out: plain words, or one of the things in the ＋ sheet
 async function push(m) {
     const d = data(); if (!d) return;
-    if (ui.view === 'surf') { if (busy('surf')) return toast('답을 기다리는 중이에요'); if (!d.surf || d.surf.gone) return; d.surf.msgs.push(m); save(); render(); return surfReply(); }
+    if (ui.view === 'surf' || ui.view === 'note') {
+        const key = ui.view === 'surf' ? 'surf' : ui.note, b = blindOf(d, key); if (!b || b.gone) return;
+        if (busy(blindJob(key)) || busy(`u:${key}`)) return toast('답을 기다리는 중이에요');
+        tick(d, 1, 3); b.msgs.push(m); save(); render(); return blindReply(key);
+    }
     const p = d.people[ui.who]; if (!p || p.status === 'gone' || locked(d, p.id)) return;
     if (busy(p.id)) return toast('답장을 기다리는 중이에요');
     if (p.status === 'knock') p.status = 'match';
@@ -563,9 +567,9 @@ async function push(m) {
 }
 async function send(text) {
     const t = String(text ?? '').trim(), k = ui.attach; if (!t) return;
-    if (ui.view !== 'surf' && (k === 'photo' || k === 'video' || k === 'location')) { const en = trOn() ? await tr(t, 'en') : ''; return push({ me: true, kind: k, t: aiText(k, en || t), v: t.slice(0, 300) }); }
+    if (ui.view === 'talk' && (k === 'photo' || k === 'video' || k === 'location')) { const en = trOn() ? await tr(t, 'en') : ''; return push({ me: true, kind: k, t: aiText(k, en || t), v: t.slice(0, 300) }); }
     const m = await mine(t);
-    if (ui.view !== 'surf' && ui.quote) { m.t = `[about your profile answer "${ui.quote}"] ${m.t}`; m.q = ui.quote; ui.quote = ''; }
+    if (ui.view === 'talk' && ui.quote) { m.t = `[about your profile answer "${ui.quote}"] ${m.t}`; m.q = ui.quote; ui.quote = ''; }
     return push(m);
 }
 function skip(k) { const d = data(), x = SKIP[k], p = d?.people?.[ui.who]; if (!x || !p || busy(p.id)) return; if (k === 'read') tick(d, 180, 420); else tick(d, 1440, 1440); return push({ me: true, kind: 'skip', t: x[1], v: x[0] }); }
@@ -620,33 +624,101 @@ async function surfStart() {
 Surf is the lawless corner of an adults-only app: two people paired at random, no names, no profiles, no moderation, nothing to lose. Hardly anyone there is decent. Most are foul-mouthed, horny, drunk, bored, trolling, creepy, unhinged, preachy, running a scam or spoiling for a fight, and they open with whatever is on their mind, however outrageous; one in ten is disarmingly sincere. Invent one such adult man who lives in this world. He usually speaks first. Write his texts in ${outLang()}.
 JSON: {"core":"two English sentences: who he is, his mood, and what he wants from Surf right now","say":[zero to two opening texts]}`);
         still(cid); const o = jsonOf(res); if (!o?.core) throw new Error('연결 실패');
-        d.surf = { core: String(o.core).slice(0, 400), msgs: [] };
+        d.surf = { core: String(o.core).slice(0, 400), msgs: [], ask: '' };
         for (const t of (Array.isArray(o.say) ? o.say : []).slice(0, 2)) if (String(t).trim()) d.surf.msgs.push(await seen(String(t).slice(0, 6000)));
     } catch (e) { toast(`${e?.message ?? e}. 다시 눌러 주세요.`); }
     done('surf', job); if (here() === cid) save(); render();
 }
-async function surfReply() {
-    const d = data(), s = d?.surf, u = myName(); if (!s || s.gone) return;
-    const job = begin('surf'), cid = here(); render();
+// ---------- ✉️ blind chats: a stranger on Surf, or the man behind a board post. Nobody sees who anyone is until both agree ----------
+// key 'surf' is the one Surf chat; any other key is a blind note thread from the board
+const blindOf = (d, key) => (key === 'surf' ? d?.surf : d?.notes?.[key]);
+const blindJob = (key) => (key === 'surf' ? 'surf' : `n:${key}`);
+const blindThread = (b, me, him) => b.msgs.filter((m) => !m.sys).slice(-30).map((m) => `${m.me ? me : him}: ${m.t}`).join('\n');
+const blindLive = (b) => b.msgs.filter((m) => !m.sys).length;
+async function blindReply(key) {
+    const d = data(), b = blindOf(d, key); if (!b || b.gone) return;
+    const surf = key === 'surf', job = begin(blindJob(key)), cid = here(); render();
     try {
-        const res = await ask('You play an anonymous stranger on Surf, the random chat inside the dating app Fate. Stay him. Answer with JSON only, no other text.', `Setting: ${d.world ?? 'the world of the current story'}
-You: ${s.core}
+        const who = surf ? `You: ${b.core}
 You know nothing about the other person except what they type. No names unless given.
-You owe them nothing and hold nothing back: swear, proposition, insult, mock, overshare, ramble, flirt badly, go cold, or warm up if they somehow earn it. You do not turn polite because they are. When you are bored, offended or done, leave mid-conversation, often with a parting shot; most chats here end that way.
+You owe them nothing and hold nothing back: swear, proposition, insult, mock, overshare, ramble, flirt badly, go cold, or warm up if they somehow earn it. You do not turn polite because they are. When you are bored, offended or done, leave mid-conversation, often with a parting shot; most chats here end that way.` : `${b.mine ? `The other person wrote this anonymous post on Fate's board: "${b.post}". You read it and sent them a blind note.` : `You wrote this anonymous post on Fate's board as "${b.who}": "${b.post}". The other person read it and sent you a blind note.`}${b.core ? `\nWho you really are: ${b.core}` : ''}
+Blind notes hide everything: neither of you sees the other's name, profile or photo. You know only what they type, and they may be making all of it up; so may you. Be who you are: curious, flirty, guarded, teasing, honest or not.`;
+        const res = await ask(surf ? 'You play an anonymous stranger on Surf, the random chat inside the dating app Fate. Stay him. Answer with JSON only, no other text.' : 'You are an anonymous man trading blind notes with a stranger on the anonymous board of the dating app Fate. Stay him. Answer with JSON only, no other text.', `Setting: ${d.world ?? cut(worldText(), 600)}
+${who}
 
 Thread (oldest first):
-${thread(s.msgs, 'You', 30).replaceAll(`${u}:`, 'Stranger:')}
+${blindThread(b, 'Stranger', 'You') || '(nothing yet)'}
 
 ${['emoji', 'swear'].map(moodLine).filter(Boolean).join(' ')}
-Reply with ${moodLine('len')} in ${outLang()}, or none if you just leave.
-JSON: {"say":["..."],"leave":false}`);
+Reply with ${moodLine('len')} in ${outLang()}${surf ? ', or none if you just leave' : ''}.
+Fate lets either side offer to reveal profiles; once both agree, each sees the other's real profile and the chat moves to a normal room. ${b.ask === 'me' ? 'The stranger has just offered to reveal profiles. Decide as you really would: accept only if you are curious enough to want to see who they are. Set "reveal" to "accept" or "decline" and react in your texts.' : 'If, after a real back-and-forth, you are curious enough to want to see who they are, you may offer it yourself: "reveal":"offer" (rarely, never in your first few texts). Otherwise "reveal":null.'}
+interest = how much you want to know who they are, 0 to 100.
+JSON: {${b.core ? '' : '"core":"two English sentences: who you really are, and what you want from this chat",'}"say":["..."],"leave":false,"reveal":null,"interest":0}`);
         still(cid); const o = jsonOf(res), say = (Array.isArray(o?.say) ? o.say : o?.say ? [o.say] : sayOf(res)).map((x) => String(x ?? '').trim()).filter(Boolean).slice(0, 12);
         if (!o && !say.length) throw new Error('답을 못 읽었어요');
-        for (const t of say) s.msgs.push(await seen(t.slice(0, 6000)));
-        if (o?.leave || !say.length) { s.gone = true; s.msgs.push({ sys: true, t: '상대가 나갔어요' }); }
+        if (!b.core && o?.core) b.core = String(o.core).slice(0, 400);
+        tick(d, .5, 3); stamp(d);
+        for (const t of say) b.msgs.push(await seen(t.slice(0, 6000)));
+        if (Number.isFinite(Number(o?.interest))) b.interest = clamp(Math.round(Number(o.interest)), 0, 100);
+        if (!(ui.open && ((surf && ui.view === 'surf') || (ui.view === 'note' && ui.note === key))) && say.length) b.unread = (b.unread ?? 0) + say.length;
+        const rv = String(o?.reveal ?? '').toLowerCase().trim();
+        if (b.ask === 'me' && rv === 'accept') { done(blindJob(key), job); return unveil(key); }
+        if (b.ask === 'me' && rv === 'decline') { b.ask = ''; b.msgs.push({ sys: true, t: '🤝 상대가 프로필 공개를 거절했어요' }); }
+        else if (!b.ask && rv === 'offer' && blindLive(b) >= 4) b.ask = 'him';
+        if ((o?.leave && surf) || (surf && !say.length)) { b.gone = true; b.msgs.push({ sys: true, t: '상대가 나갔어요' }); }
+        else if (o?.leave) { b.gone = true; b.msgs.push({ sys: true, t: '상대가 쪽지를 그만 보냈어요' }); }
     } catch (e) { toast(`답장을 못 받았어요: ${e?.message ?? e}`); }
-    done('surf', job); if (here() === cid) save(); render();
+    done(blindJob(key), job); if (here() === cid) save(); render(); badge();
 }
+// 🤝 I offer, he decides; he offers, I decide
+function revealAsk(key) {
+    const d = data(), b = blindOf(d, key); if (!b || b.gone || b.ask || busy(blindJob(key))) return;
+    b.ask = 'me'; b.msgs.push({ sys: true, t: '🤝 프로필 공개를 제안했어요' }); save(); blindReply(key);
+}
+function revealAnswer(key, yes) {
+    const d = data(), b = blindOf(d, key); if (!b || b.ask !== 'him') return;
+    if (yes) return unveil(key);
+    b.ask = ''; b.msgs.push({ me: true, t: '(declined to reveal profiles, for now)', v: '🤝 공개는 아직이요' }); save(); render();
+}
+// both agreed: his real profile is written to fit everything he showed, and the chat moves to a normal room
+async function unveil(key) {
+    const d = data(), b = blindOf(d, key); if (!b || busy(`u:${key}`)) return;
+    const job = begin(`u:${key}`), cid = here(), u = myName(); render();
+    try {
+        await packReady(); recycle(d);
+        const taken = [...Object.values(d.people).map((x) => x.name), ...d.deck.map((x) => x.name)];
+        const res = await ask('You write one dating-app profile for a story world. Answer with JSON only, no other text.', `[Story world]
+${worldText()}
+[/Story world]
+
+An anonymous man and ${u} have been ${key === 'surf' ? 'chatting at random on Surf' : 'trading blind notes on the anonymous board'} of Fate, the dating app of this world, and both just agreed to show their real profiles. Write his real profile. It fits what he has shown of himself, though he may have lied about some details; the profile is the truth.
+Who he is: ${b.core || 'unknown'}${b.post ? `\nThe board post the notes began with: "${b.post}"` : ''}
+Their chat (oldest first):
+${blindThread(b, `${u} (anonymous then)`, 'He')}
+
+He is an adult man who lives in this world and is not anyone from the story (not: ${list(taken)}).
+${packText(d, taken)}
+Write name, job, bio, badges and opener in ${outLang()}; the opener is what he texts now that he sees ${u}'s profile for the first time.
+JSON: {"cards":[${cardJson(u)}]}`);
+        still(cid); const o = jsonOf(res), x = (Array.isArray(o?.cards) ? o.cards : [o]).find((v) => v?.name); if (!x) throw new Error('프로필을 못 받았어요');
+        const [c] = await showCards([dress(norm(x, 0), d)]);
+        const p = d.people[c.id] = { ...c, like: clamp(Math.round((b.interest ?? 40) * .6), 15, 60), msgs: [...b.msgs.filter((m) => !m.sys).map((m) => ({ ...m })), { sys: true, t: '🤝 서로 프로필을 공개했어요' }], status: 'match', unread: 0, at: Date.now(), blind: key === 'surf' ? 'surf' : 'note', since: now(d), sinceTurn: turnNo() };
+        if (c.opener) p.msgs.push({ t: c.opener, ...(c.v?.opener ? { v: c.v.opener } : {}) });
+        p.on = now(d);
+        if (key === 'surf') d.surf = null; else delete d.notes[key];
+        ui.note = ''; ui.view = 'meet'; ui.match = c.id;
+    } catch (e) { if (b) b.ask = ''; toast(`공개하지 못했어요: ${e?.message ?? e}`); }
+    done(`u:${key}`, job); if (here() === cid) save(); render(); badge();
+}
+const turnNo = () => (ctx().chat ?? []).length;
+// a board post: open a blind note thread with whoever wrote it
+function noteOpen(d, postId) {
+    const p = d.board.find((x) => x.id === postId); if (!p || p.mine) return;
+    const id = `n${p.id}`; d.notes ??= {};
+    d.notes[id] ??= { id, who: p.who, post: cut(p.t, 600), msgs: [], ask: '' };
+    ui.view = 'note'; ui.note = id; d.notes[id].unread = 0; save();
+}
+const noteUnread = (d) => Object.values(d?.notes ?? {}).reduce((n, x) => n + (x.unread ?? 0), 0);
 
 // ---------- 📝 posts: likes and comments pay a few rubies ----------
 // 📋 the anonymous board: what Fate's users say when nobody knows who is talking
@@ -682,12 +754,14 @@ async function post(text) {
         const res = await ask('You write the reactions to a post on the anonymous board of the dating app Fate. Answer with JSON only, no other text.', `Setting: ${d.world ?? 'the world of the current story'}
 Someone posted this without a name: "${m.t}"
 Other users, men and women both, react under invented handles; they do not know who wrote it. Mark each comment with the writer's sex. Reactions are honest: a dull post gets little, a good one more; comments may flirt shamelessly, tease, agree, pile on or be rude. Write comments in ${outLang()}.
-JSON: {"likes":0-40,"comments":[{"who":"an invented handle","sex":"m|f","text":""}] (none to four)}`);
+Now and then (not always) one man who read it wants to talk to the writer privately and sends a blind note: "note" = {"who": his handle, "text": his first note, in ${outLang()}}; otherwise "note": null.
+JSON: {"likes":0-40,"comments":[{"who":"an invented handle","sex":"m|f","text":""}] (none to four),"note":null}`);
         still(cid); const o = jsonOf(res), likes = clamp(Math.round(Number(o?.likes)) || 0, 0, 40), cs = [];
         for (const c of (Array.isArray(o?.comments) ? o.comments : []).slice(0, 4)) if (c?.text) cs.push({ who: String(c.who ?? '익명').slice(0, 24), sex: /^m/i.test(String(c.sex ?? '')) ? 'm' : /^f/i.test(String(c.sex ?? '')) ? 'f' : '', ...(await seen(String(c.text).slice(0, 3000))) });
         const got = Math.min(15, Math.floor(likes / 5) + cs.length);
         d.board.unshift({ id: `${Date.now().toString(36)}m`, who: '익명', t: m.t, v: m.v, likes, comments: cs, mine: true, ruby: got }); d.board = d.board.slice(0, 40); d.rubies += got;
         if (got) toast(`◆ 루비 ${got}개가 들어왔어요`);
+        if (o?.note?.text) { const id = `n${Date.now().toString(36)}`; d.notes ??= {}; d.notes[id] = { id, who: String(o.note.who ?? '익명').slice(0, 24), post: cut(m.t, 600), mine: true, msgs: [await seen(String(o.note.text).slice(0, 3000))], ask: '', unread: 1 }; toast('✉️ 익명 쪽지가 왔어요'); }
     } catch (e) { toast(`못 올렸어요: ${e?.message ?? e}`); }
     done('post', job); if (here() === cid) save(); render();
 }
@@ -832,7 +906,7 @@ const royalNote = (d) => `<div class="ft-empty"><div class="ft-pulse still">👑
 function meetView(d) {
     if (ui.match && d.people[ui.match]) {
         const p = d.people[ui.match], both = [p.type, ...p.tags].find((k) => d.want.on.includes(k));
-        return `<div class="ft-match"><div class="ft-pair"><span>${pic(p)}</span><span>${myPic()}</span></div><h3>이어졌어요!</h3><p>궁합 ${compatOf(p, d)}%</p>${both ? `<p>끌린 점: ${esc(ko(both))}</p>` : ''}<button class="ft-cta wide" data-act="room" data-k="${p.id}">대화 시작</button><div class="ft-quick">${['👋', '😉', '❤️', '😍'].map((e) => `<button data-act="quick" data-k="${e}" aria-label="${e} 보내기">${e}</button>`).join('')}</div><button class="ft-quiet" data-act="keep">계속 둘러보기</button></div>`;
+        return `<div class="ft-match"><div class="ft-pair"><span>${pic(p)}</span><span>${myPic()}</span></div><h3>${p.blind ? '정체 공개!' : '이어졌어요!'}</h3><p>궁합 ${compatOf(p, d)}%</p>${both ? `<p>끌린 점: ${esc(ko(both))}</p>` : ''}<button class="ft-cta wide" data-act="room" data-k="${p.id}">대화 시작</button><div class="ft-quick">${['👋', '😉', '❤️', '😍'].map((e) => `<button data-act="quick" data-k="${e}" aria-label="${e} 보내기">${e}</button>`).join('')}</div><button class="ft-quiet" data-act="keep">계속 둘러보기</button></div>`;
     }
     if (d.royal) return royalNote(d);
     if (d.cold) return `<div class="ft-match"><div class="ft-pair one"><span>${pic(d.cold)}</span></div><h3>아직 답이 없어요</h3><p>${esc(d.cold.name)}님은 좋아요를 누르지 않았어요</p><button class="ft-cta wide" data-act="cold-go">먼저 연락하기 · ${ruby(COST.zap)}</button><button class="ft-quiet" data-act="cold-skip">넘어가기</button></div>`;
@@ -881,18 +955,33 @@ function talkView(d) {
     const all = Object.values(d.people).sort((a, b) => (b.unread ? 1 : 0) - (a.unread ? 1 : 0) || (b.at ?? 0) - (a.at ?? 0));
     return { body: all.length ? all.map((x) => `<button class="ft-row${x.status === 'gone' || locked(d, x.id) ? ' gone' : ''}" data-act="room" data-k="${x.id}"><span class="ft-av big">${pic(x, true)}</span><span class="ft-row-t"><b>${d.royal === x.id ? '👑 ' : ''}${esc(x.name)}${x.status === 'story' ? ' <small>📅 스토리</small>' : x.status === 'knock' ? ' <small>💌 먼저 연락 옴</small>' : ''}${x.mission ? ' <small>🎯</small>' : ''}</b><small>${esc(cut(sh(x.msgs.at(-1)) || '이어졌어요', 30))}</small></span><span class="ft-like">♥ ${x.like}<small>${esc(seenKo(x, d).replace(' 접속', '').replace('🟢 중', '🟢'))}</small></span>${x.unread ? '<i class="ft-dot"></i>' : ''}</button>`).join('') : '<div class="ft-empty"><p>아직 이어진 사람이 없어요</p></div>' };
 }
+// the bar under a blind chat, and his offer to reveal
+const blindFoot = (b) => (b.gone ? '' : '<form class="ft-send" data-act="send"><input placeholder="메시지" autocomplete="off" aria-label="메시지"><button aria-label="보내기">↑</button></form>');
+function blindBody(b, key, intro) {
+    const offer = b.ask === 'him' && !busy(`u:${key}`) ? `<div class="ft-event"><b>🤝 상대가 프로필 공개를 제안했어요</b><p>수락하면 서로의 진짜 프로필이 보이고 대화방으로 옮겨져요</p><div><button class="ft-cta" data-act="reveal-yes" data-k="${key}">공개하기</button><button class="ft-quiet" data-act="reveal-no" data-k="${key}">아직은 싫어요</button></div></div>` : '';
+    return `<div class="ft-thread"><p class="ft-sys">${intro}</p>${bubbles(b.msgs, null)}${busy(blindJob(key)) ? typing : ''}${busy(`u:${key}`) ? '<p class="ft-sys">🤝 서로의 프로필을 여는 중…</p>' : ''}${offer}</div>`;
+}
+const revealBtn = (b, key) => (!b.gone && !b.ask && blindLive(b) >= 4 ? `<button class="ft-quiet" data-act="reveal-ask" data-k="${key}">🤝 공개 제안</button>` : '');
 function surfView(d) {
     if (d.royal) return { body: royalNote(d) };
     const s = d.surf;
     if (busy('surf') && !s) return { body: '<div class="ft-empty"><div class="ft-pulse">🌊</div><p>아무나 찾는 중이에요</p></div>' };
     if (!s) return { body: '<div class="ft-empty"><div class="ft-pulse still">🌊</div><p>아무나와 바로 연결돼요<br>프로필도 필터도 없어요. 제정신인 사람은 드물어요</p><button class="ft-cta" data-act="surf">아무나랑 연결</button></div>' };
-    return { head: `<button class="ft-back" data-act="view" data-k="meet" aria-label="뒤로">‹</button><span class="ft-av">${anon}</span><b class="ft-name">익명</b><button class="ft-quiet" data-act="surf-out">나가기</button>`,
-        body: `<div class="ft-thread"><p class="ft-sys">누군가와 연결됐어요. 여긴 필터가 없어요</p>${bubbles(s.msgs, null)}${busy('surf') ? typing : ''}${s.gone ? '<div class="ft-two col"><button class="ft-cta" data-act="surf">다른 사람이랑 연결</button></div>' : ''}</div>`, foot: s.gone ? '' : '<form class="ft-send" data-act="send"><input placeholder="메시지" autocomplete="off" aria-label="메시지"><button aria-label="보내기">↑</button></form>' };
+    s.unread = 0;
+    return { head: `<button class="ft-back" data-act="view" data-k="meet" aria-label="뒤로">‹</button><span class="ft-av">${anon}</span><b class="ft-name">익명</b>${revealBtn(s, 'surf')}<button class="ft-quiet" data-act="surf-out">나가기</button>`,
+        body: `${blindBody(s, 'surf', '누군가와 연결됐어요. 여긴 필터가 없어요')}${s.gone ? '<div class="ft-two col"><button class="ft-cta" data-act="surf">다른 사람이랑 연결</button></div>' : ''}`, foot: blindFoot(s) };
+}
+function noteView(d) {
+    const b = d.notes?.[ui.note]; if (!b) { ui.view = 'board'; return boardView(d); }
+    b.unread = 0;
+    return { head: `<button class="ft-back" data-act="view" data-k="board" aria-label="뒤로">‹</button><span class="ft-av">${anon}</span><b class="ft-name">✉️ ${esc(b.who)}</b>${revealBtn(b, b.id)}<button class="ft-quiet" data-act="note-out" data-k="${b.id}">나가기</button>`,
+        body: blindBody(b, b.id, '익명 쪽지예요. 서로 이름도 프로필도 안 보여요'), foot: blindFoot(b) };
 }
 function boardView(d) {
     const sx = (x) => (x.sex ? `<i class="ft-sx ${x.sex}">${x.sex === 'm' ? '남' : '여'}</i>` : '');
-    const one = (p) => `<div class="ft-post"><small>${sx(p)}${esc(p.who)}${p.mine ? ' · 내 글' : ''}</small><p>${esc(sh(p))}</p><span class="ft-yn"><button class="${p.liked ? '' : 'off'}" data-act="b-like" data-k="${p.id}">${p.liked ? '♥' : '♡'} ${p.likes + (p.liked ? 1 : 0)}</button><button class="off" data-act="b-open" data-k="${p.id}">💬 ${p.comments.length}</button>${p.ruby ? `<em>${ruby(`+${p.ruby}`)}</em>` : ''}</span>${ui.post === p.id ? `${p.comments.map((x) => `<div>${sx(x)}<b>${esc(x.who)}</b> ${esc(sh(x))}</div>`).join('')}<form class="ft-form row" data-act="b-comment"><input placeholder="익명으로 댓글" autocomplete="off"><button class="ft-chip on">달기</button></form>` : ''}</div>`;
-    return { body: `<button class="ft-chip" data-act="board-more">${busy('board') ? '불러오는 중…' : '새 글 보기'}</button>${busy('post') ? '<p class="ft-sys">반응을 기다리는 중이에요</p>' : ''}${d.board.map(one).join('') || '<div class="ft-empty"><h3>익명 게시판</h3><p>이름 없이 아무 말이나 올라오는 곳이에요<br>「새 글 보기」를 눌러 보세요</p></div>'}`,
+    const one = (p) => `<div class="ft-post"><small>${sx(p)}${esc(p.who)}${p.mine ? ' · 내 글' : ''}</small><p>${esc(sh(p))}</p><span class="ft-yn"><button class="${p.liked ? '' : 'off'}" data-act="b-like" data-k="${p.id}">${p.liked ? '♥' : '♡'} ${p.likes + (p.liked ? 1 : 0)}</button><button class="off" data-act="b-open" data-k="${p.id}">💬 ${p.comments.length}</button>${!p.mine && p.sex !== 'f' ? `<button class="off" data-act="note" data-k="${p.id}">✉️ 쪽지</button>` : ''}${p.ruby ? `<em>${ruby(`+${p.ruby}`)}</em>` : ''}</span>${ui.post === p.id ? `${p.comments.map((x) => `<div>${sx(x)}<b>${esc(x.who)}</b> ${esc(sh(x))}</div>`).join('')}<form class="ft-form row" data-act="b-comment"><input placeholder="익명으로 댓글" autocomplete="off"><button class="ft-chip on">달기</button></form>` : ''}</div>`;
+    const notes = Object.values(d.notes ?? {}).map((n) => `<button class="ft-row note" data-act="note-open" data-k="${n.id}"><span class="ft-av">${anon}</span><span class="ft-row-t"><b>✉️ ${esc(n.who)}</b><small>${esc(cut(sh(n.msgs.filter((m) => !m.sys).at(-1)) || '쪽지를 보내 보세요', 30))}</small></span>${n.unread ? '<i class="ft-dot"></i>' : ''}</button>`).join('');
+    return { body: `${notes}<button class="ft-chip" data-act="board-more">${busy('board') ? '불러오는 중…' : '새 글 보기'}</button>${busy('post') ? '<p class="ft-sys">반응을 기다리는 중이에요</p>' : ''}${d.board.map(one).join('') || '<div class="ft-empty"><h3>익명 게시판</h3><p>이름 없이 아무 말이나 올라오는 곳이에요<br>「새 글 보기」를 눌러 보세요</p></div>'}`,
         foot: '<form class="ft-send" data-act="post"><input placeholder="익명으로 글 쓰기" autocomplete="off" aria-label="글 쓰기"><button aria-label="올리기">↑</button></form>' };
 }
 function rubyView(d) {
@@ -954,10 +1043,10 @@ function render() {
     applyFont(box);
     const d = data();
     if (!d) { box.classList.remove('full'); box.innerHTML = '<header><span class="ft-logo">fate</span><button class="ft-x" data-act="close" aria-label="닫기">✕</button></header><div class="ft-body"><div class="ft-empty"><p>채팅을 먼저 열어 주세요</p></div></div>'; return; }
-    const v = ui.view === 'talk' ? talkView(d) : ui.view === 'surf' ? surfView(d) : ui.view === 'board' ? boardView(d) : ui.view === 'me' ? meView(d) : { body: ui.view === 'ruby' ? rubyView(d) : meetView(d) };
+    const v = ui.view === 'talk' ? talkView(d) : ui.view === 'surf' ? surfView(d) : ui.view === 'note' ? noteView(d) : ui.view === 'board' ? boardView(d) : ui.view === 'me' ? meView(d) : { body: ui.view === 'ruby' ? rubyView(d) : meetView(d) };
     const head = v.head ?? `<span class="ft-logo">fate<svg viewBox="0 0 34 20" aria-hidden="true"><path d="M1 14c6 0 7-10 13-10 5 0 5 7 1 7-4 0-3-8 4-8 6 0 8 9 14 9"/></svg><small class="ft-clock">${clockKo(now(d))}</small></span><button class="ft-ruby${ui.view === 'ruby' ? ' on' : ''}" data-act="view" data-k="ruby" aria-label="루비 ${d.rubies}개">${ruby(d.rubies)}</button>`;
     const ICON = { meet: '<path d="M12 21s-7-4.6-7-10.2A4.2 4.2 0 0 1 12 8a4.2 4.2 0 0 1 7 2.8C19 16.4 12 21 12 21z"/>', talk: '<path d="M4 5h16v11H10l-6 4z"/>', surf: '<path d="M2 9c3-3 5 3 8 0s5 3 8 0 3 0 4 0M2 15c3-3 5 3 8 0s5 3 8 0 3 0 4 0"/>', board: '<path d="M5 4h14v16H5zM9 9h6M9 13h6"/>', me: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/>' };
-    const nav = v.head ? '' : `<nav>${[['meet', '만나기'], ['talk', '대화'], ['surf', '서핑'], ['board', '게시판'], ['me', '나']].map(([k, l]) => `<button class="${ui.view === k ? 'on' : ''}" data-act="view" data-k="${k}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>${l}${k === 'talk' && unreadAll() ? '<i class="ft-dot"></i>' : ''}</button>`).join('')}</nav>`;
+    const nav = v.head ? '' : `<nav>${[['meet', '만나기'], ['talk', '대화'], ['surf', '서핑'], ['board', '게시판'], ['me', '나']].map(([k, l]) => `<button class="${ui.view === k ? 'on' : ''}" data-act="view" data-k="${k}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>${l}${(k === 'talk' && unreadAll()) || (k === 'board' && noteUnread(d)) || (k === 'surf' && d.surf?.unread) ? '<i class="ft-dot"></i>' : ''}</button>`).join('')}</nav>`;
     const keep = !!document.activeElement?.closest?.('#fate .ft-send');
     box.innerHTML = `<header>${head}<button class="ft-x" data-act="close" aria-label="닫기">✕</button></header><div class="ft-body ft-v-${ui.view}">${v.body}</div>${v.foot ?? ''}${nav}`;
     box.classList.toggle('full', !!box.querySelector('.ft-v-meet > .ft-deck'));
@@ -1024,6 +1113,11 @@ function onClick(e) {
     else if (act === 'leave') { if (d.people[k].status === 'knock' || sure(`${d.people[k].name}님과의 대화방을 나갈까요?`)) { if (d.royal === k) d.royal = ''; delete d.people[k]; ui.who = ''; save(); setStory(); } }
     else if (act === 'surf') return surfStart();
     else if (act === 'surf-out') { d.surf = null; save(); }
+    else if (act === 'note') return render(noteOpen(d, k));
+    else if (act === 'note-open') { ui.view = 'note'; ui.note = k; }
+    else if (act === 'note-out') { if (sure('이 쪽지를 지울까요?')) { delete d.notes?.[k]; ui.view = 'board'; ui.note = ''; save(); } }
+    else if (act === 'reveal-ask') return revealAsk(k);
+    else if (act === 'reveal-yes' || act === 'reveal-no') return revealAnswer(k, act === 'reveal-yes');
     else if (act === 'm-ask') { ui.plus = false; if (!busy(k)) reply(k, true, true); return; }
     else if (act === 'draw') return draw();
     else if (act === 'redo') { ui.menu = false; return reroll(k); }
