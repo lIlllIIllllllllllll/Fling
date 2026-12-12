@@ -330,7 +330,24 @@
 #fate.full .ft-logo { color: #fff; }
 #fate.full .ft-logo svg { stroke: #fff; }
 #fate.full .ft-flags, #fate.full .ft-rank.on-pic { top: 68px; }
-#fate.full .ft-info { padding: 70px 18px 196px; }
-#fate.full .ft-btns { padding: 0 0 6px; }
+#fate.full .ft-info { padding: 46px 18px 142px; gap: 2px; background: linear-gradient(transparent, rgb(24 8 28 / .7) 40%, rgb(24 8 28 / .95)); }
+#fate.full .ft-info b { font-size: 1.4em; }
+#fate.full .ft-card:not(.more) .ft-info p, #fate.full .ft-card:not(.more) .ft-tags { display: none; }
+#fate.full .ft-card.more .ft-info { padding-top: 90px; }
+#fate.full .ft-btns { padding: 0 0 4px; gap: 14px; }
+#fate.full .ft-btns button { width: 46px; height: 46px; font-size: 18px; box-shadow: 0 3px 0 var(--ink); }
+#fate.full .ft-btns .yes { width: 54px; height: 54px; font-size: 22px; }
+#fate.full .ft-rank.on-pic em { font-size: .7em; padding: 3px 8px; }
+#fate.full .ft-flags em { font-size: .72em; padding: 4px 10px; }
+#fate.full nav { margin-bottom: 10px; padding: 4px; }
+#fate.full nav button { padding: 5px 0 3px; font-size: .68em; }
+#fate.full nav svg { width: 20px; height: 20px; }
 /* the big profile picture is shown whole, never cut */
 #fate .ft-hero > img { object-fit: contain; object-position: center top; }
+
+/* the window is a flush column from the top of the screen to the bottom: no gap, no rounded corner, no frame */
+#fate, #fate.side { top: 0; bottom: 0; height: 100dvh; border: 0; border-radius: 0; }
+#fate { translate: -50% 0; width: min(430px, 100vw); }
+#fate.side { right: 0; translate: none; width: min(400px, 100vw); }
+@media (max-width: 700px) { #fate, #fate.side { left: 0; right: 0; translate: none; width: 100vw; } }
+@keyframes ft-in { from { opacity: 0; } }
