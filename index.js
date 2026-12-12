@@ -35,6 +35,8 @@ const OLD_PROMPTS = ['Texting style on Fate:\n- Fate is an adults-only dating ap
 const DEFAULTS = { aux: '', lang: '한국어', tone: 'normal', extra: '', tr: 'off', chatN: 6, prompt: '', peek: 'some', ping: true, leave: true, welcome: false, botsOnly: false, eventAt: 50, place: 'center', font: '', fontName: '', useCard: true, heat: 5, mood: {} };
 const MOOD0 = { fwd: 'normal', hard: 'normal', len: 'normal', speech: 'auto', emoji: 'some', swear: 'some' };
 const PEEK = { off: 0, some: .06, often: .18 };
+// a phone check needs someone worth hiding, and after one it stays quiet for a while
+const PEEK_LIKE = 30, PEEK_GAP = 20;
 // the overall heat of the app; goes into every Fate call, followed by the user's own extra instructions
 const TONES = { mild: ['순한맛', 'Overall tone: light and sweet. Everyone is kind and polite; flirting stays playful and gentle.'], normal: ['보통', 'Overall tone: friendly, adult and flirty. People are courteous and want to be liked, put their best side forward and are open about attraction without being rude.'], hot: ['매운맛', 'Overall tone: bold and cheeky. People flirt hard, tease with some bite, say what they want outright and do not soften it, though they still want the other person to like them.'], wild: ['미친맛', 'Overall tone: unhinged. The boldest and worst of an adults-only app with no moderation: filthy mouths, shameless propositions, cruelty, obsession, chaos. Nobody behaves and nothing is toned down.'] };
 
@@ -713,9 +715,12 @@ function onGenStart(type, _opts, dry) {
     const c = ctx(), d = data(false), u = c.name1; setStory();
     const live = Object.values(d?.people ?? {}).filter((p) => p.status !== 'gone' && p.msgs.some((m) => !m.me && !m.sys));
     let text = '';
-    if (live.length && Math.random() < (PEEK[cfg().peek] ?? 0)) {
-        const p = live[Math.floor(Math.random() * live.length)], m = p.msgs.filter((x) => !x.me && !x.sys).at(-1);
-        text = `[This turn only: if someone who would care — a partner, someone jealous or possessive of ${u}, family — is physically with ${u}, a Fate notification shows on ${u}'s ${d.app?.what ? `Fate (${d.app.what})` : 'phone'} where that person can see it: ${p.name}: "${cut(m.t, 120)}". They may take it and look: ${live.length} ${live.length > 1 ? 'men' : 'man'} in ${u}'s Fate inbox, ${p.name} the most recent, the two ${p.like >= 40 ? 'clearly flirting' : 'chatting'}. They react in character and as their bond with ${u} warrants: hurt, furious, icy, mocking. If no such person is present, ignore this note completely.]`;
+    const warm = live.filter((p) => p.like >= PEEK_LIKE), turn = (c.chat ?? []).length;
+    if (warm.length && turn - (d.peekAt ?? -PEEK_GAP) >= PEEK_GAP && Math.random() < (PEEK[cfg().peek] ?? 0)) {
+        // the warmer he is, the likelier he is the one who gets caught
+        let r = Math.random() * warm.reduce((n, x) => n + x.like, 0), p = warm[0]; for (const x of warm) { r -= x.like; if (r <= 0) { p = x; break; } }
+        const m = p.msgs.filter((x) => !x.me && !x.sys).at(-1); d.peekAt = turn; save();
+        text = `[This turn only: if someone who would care — a partner, someone jealous or possessive of ${u}, family — is physically with ${u}, a Fate notification shows on ${u}'s ${d.app?.what ? `Fate (${d.app.what})` : 'phone'} where that person can see it: ${p.name}: "${cut(m.t, 120)}". They may take it and look: ${live.length} ${live.length > 1 ? 'men' : 'man'} in ${u}'s Fate inbox, and with ${p.name} it is ${p.like >= 60 ? 'openly flirty and getting serious' : 'clearly flirting'}. His latest texts: ${thread(p.msgs, p.name, 4).replace(/\n/g, ' / ')}. They react in character and as their bond with ${u} warrants: hurt, furious, icy, mocking. If no such person is present, ignore this note completely.]`;
     }
     try { c.setExtensionPrompt(P_PEEK, text, 1, 0, false, 0); } catch (e) { /* no chat */ }
 }
