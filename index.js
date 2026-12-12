@@ -201,18 +201,18 @@ async function readCard(url) {
 }
 // each card is opened once per browser to learn who he is; after that the note is remembered
 async function packReady() {
-    let memo = {}; try { memo = JSON.parse(localStorage.getItem('fate_pack3') ?? '{}'); } catch (e) { /* no storage */ }
+    let memo = {}; try { memo = JSON.parse(localStorage.getItem('fate_pack4') ?? '{}'); } catch (e) { /* no storage */ }
     for (const b of pack.bots) {
         if (b.name) continue;
         // the file size tells when a donor's card was replaced under the same name, so it is read again
         const len = await fetch(fileUrl(b.file), { method: 'HEAD', cache: 'no-cache' }).then((r) => (r.ok ? r.headers.get('content-length') : null)).catch(() => null);
         if (memo[b.file] && len && memo[b.file].len && memo[b.file].len !== len) delete memo[b.file];
-        if (!memo[b.file]) { const c = await readCard(fileUrl(b.file)); if (!c?.name) continue; const at = c.text.search(/(name|이름)\s*[:：]/i); memo[b.file] = { name: c.name, brief: cut(`${c.notes} ${c.text.slice(Math.max(0, at))}`, 700), notes: cut(c.notes, 200), age: Number((/Age\s*[:：]\D{0,12}(\d{2})/i.exec(c.text) ?? /\b(?:Male|Man)\b\D{0,12}(\d{2})\b/.exec(c.text))?.[1]) || '', job: cut((/Occupation\s*[:：]\s*([^\n.]+)/i.exec(c.text)?.[1] ?? '').replace(/[*_]/g, '').split(/[,(]/)[0].trim(), 38) }; }
+        if (!memo[b.file]) { const c = await readCard(fileUrl(b.file)); if (!c?.name) continue; const at = c.text.search(/(name|이름)\s*[:：]/i); memo[b.file] = { name: c.name, brief: cut(`${c.notes} ${c.text.slice(Math.max(0, at))}`, 700), notes: cut(c.notes, 200), age: Number((/(?:Age|나이)\**\s*[:：]\D{0,12}(\d{2})/i.exec(c.text) ?? /\b(?:Male|Man)\b\D{0,12}(\d{2})\b/.exec(c.text))?.[1]) || '', job: cut((/(?:Occupation|직업)\**\s*[:：]\**\s*([^\n.]+)/i.exec(c.text)?.[1] ?? '').replace(/[*_]/g, '').split(/[,(]/)[0].trim(), 38) }; }
         if (len) memo[b.file].len = len;
         Object.assign(b, memo[b.file]); b.cardName = b.name; b.name = b.file.split('/').pop().replace(/\.\w+$/, ''); if (b.cardName && b.cardName !== b.name) b.brief = `(his sheet calls him ${b.cardName}) ${memo[b.file].brief}`;
     }
     pack.bots = pack.bots.filter((b) => b.name);
-    try { localStorage.setItem('fate_pack3', JSON.stringify(memo)); } catch (e) { /* no storage */ }
+    try { localStorage.setItem('fate_pack4', JSON.stringify(memo)); } catch (e) { /* no storage */ }
 }
 // cards saved before the pack changed: pictures follow this install, donated cards follow their file, and what was removed is dropped
 let ready = null;
