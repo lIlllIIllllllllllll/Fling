@@ -318,8 +318,19 @@
 #fate .ft-post > small { opacity: 1; font-weight: 700; }
 #fate-open.ft-new span::after { content: ' •'; color: #ff3d6e; }
 
-/* donated pictures are shown whole, never cut: the card keeps a minimum height and the picture shrinks to fit */
-#fate .ft-deck { min-height: 430px; }
-#fate .ft-card > img, #fate .ft-fly > img, #fate .ft-hero > img { object-fit: contain; object-position: center top; }
-#fate .ft-info { padding-top: 34px; background: linear-gradient(transparent, rgb(24 8 28 / .82) 30%, rgb(24 8 28 / .96)); }
-#fate .ft-info p { -webkit-line-clamp: 1; }
+/* 만나기: the picture fills the whole window; the bar, the buttons and the tabs float on it */
+#fate.full .ft-body { position: static; overflow: visible; justify-content: flex-end; padding-bottom: 6px; }
+#fate.full .ft-deck { position: absolute; inset: 0; margin: 0; min-height: 0; z-index: 0; flex: none; }
+#fate.full .ft-under { display: none; }
+#fate.full .ft-card, #fate.full .ft-fly { border: 0; border-radius: 0; box-shadow: none; }
+#fate.full .ft-card::before { content: ''; position: absolute; inset: 0 0 auto; height: 120px; z-index: 1; pointer-events: none; background: linear-gradient(rgb(24 8 28 / .55), transparent); }
+#fate.full .ft-card[data-lean="yes"] { box-shadow: none; outline: 6px solid var(--red); outline-offset: -6px; }
+#fate.full .ft-card[data-lean="no"] { box-shadow: none; outline: 6px solid #8d93a1; outline-offset: -6px; }
+#fate.full header, #fate.full .ft-btns, #fate.full nav { position: relative; z-index: 2; }
+#fate.full .ft-logo { color: #fff; }
+#fate.full .ft-logo svg { stroke: #fff; }
+#fate.full .ft-flags, #fate.full .ft-rank.on-pic { top: 68px; }
+#fate.full .ft-info { padding: 70px 18px 196px; }
+#fate.full .ft-btns { padding: 0 0 6px; }
+/* the big profile picture is shown whole, never cut */
+#fate .ft-hero > img { object-fit: contain; object-position: center top; }
