@@ -711,7 +711,7 @@ ${inStory.map((p) => `- ${p.name}${p.age ? ` (${p.age}${p.job ? `, ${p.job}` : '
 }
 // now and then a notification is seen by the wrong person
 function onGenStart(type, _opts, dry) {
-    if (dry || ownCall || type === 'quiet') return;
+    if (dry || ownCall || !['normal', 'swipe', 'regenerate', 'continue', undefined].includes(type)) return;
     const c = ctx(), d = data(false), u = c.name1; setStory();
     const live = Object.values(d?.people ?? {}).filter((p) => p.status !== 'gone' && p.msgs.some((m) => !m.me && !m.sys));
     let text = '';
@@ -733,8 +733,9 @@ async function onStoryReply(mid, type) {
     const m = ctx().chat?.[Number(mid)]; if (!m || m.is_user || m.is_system) return;
     const d = data(false), s = cfg(); if (!d) return;
     const pool = Object.entries(d.people).filter(([id, p]) => !busy(id) && (p.status === 'match' || p.status === 'story') && !locked(d, id) && p.like >= 20 && p.msgs.slice(-2).some((m) => m.me));
-    if (s.ping && pool.length && Math.random() < .12) return reply(pool[Math.floor(Math.random() * pool.length)][0], true);
-    if (s.welcome && !d.royal && !busy('find') && Math.random() < .06) { try { await gen(0, 'one man'); save(); render(); badge(); } catch (e) { /* next time */ } }
+    const later = (fn) => { const cid = here(); setTimeout(() => { if (here() === cid) fn(); }, 6000 + Math.random() * 6000); };
+    if (s.ping && pool.length && Math.random() < .12) { const id = pool[Math.floor(Math.random() * pool.length)][0]; return later(() => { if (!busy(id)) reply(id, true); }); }
+    if (s.welcome && !d.royal && !busy('find') && Math.random() < .06) later(async () => { try { await gen(0, 'one man'); save(); render(); badge(); } catch (e) { /* next time */ } });
 }
 
 // ---------- screen ----------
@@ -1079,7 +1080,7 @@ function toggle(on = !ui.open) { ui.open = on; render(); if (on) mend().then((c)
 (function init() {
     const { eventSource, event_types } = ctx();
     eventSource.on(event_types.APP_READY, () => {
-        mount(); setStory(); badge(); ready = loadPack();
+        mount(); setStory(); badge(); ready = loadPack(); try { localStorage.removeItem('fate_pack3'); } catch (e) { /* no storage */ }
         try { const { SlashCommandParser, SlashCommand } = ctx(); SlashCommandParser.addCommandObject(SlashCommand.fromProps({ name: 'fate', callback: () => { toggle(); return ''; }, helpString: '페이트(소개팅 앱)를 열거나 닫아요.' })); } catch (e) { /* no slash commands */ }
     });
     eventSource.on(event_types.CHAT_CHANGED, () => { ui.who = ''; ui.prof = false; ui.menu = ui.plus = ui.mOpen = ui.myOpen = false; ui.attach = ''; ui.match = ''; ui.edit = ''; jobs.clear(); setStory(); clearPeek(); render(); badge(); });
