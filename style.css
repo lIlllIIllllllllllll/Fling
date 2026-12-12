@@ -355,3 +355,9 @@
 #fate .ft-redo:hover { opacity: 1; background: var(--milk); }
 #fate .ft-pic { align-self: flex-start; padding: 8px 14px; border-radius: 14px; background: var(--milk); border: 1.5px dashed var(--ink); font-size: .88em; font-weight: 700; cursor: pointer; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #fate .ft-thumb { width: 36px; height: 36px; border-radius: 10px; object-fit: cover; object-position: top; border: 1.5px solid var(--ink); flex: none; }
+#fate .ft-myh { flex: none; padding: 4px 9px; border-radius: 99px; background: var(--milk); border: 1.5px solid var(--ink); font-size: .85em; font-weight: 800; color: var(--pink); }
+#fate .ft-myh b { color: var(--ink); }
+#fate .ft-myh.on { background: var(--rose); }
+#fate .ft-mis.my { background: #ffe3ef; }
+#fate .ft-mis.my b span { color: var(--red); margin-left: 4px; }
+#fate .ft-mis.my .ft-range { margin: 8px 0 2px; }
