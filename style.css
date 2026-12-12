@@ -120,7 +120,6 @@
 #fate .ft-tags em, #fate .ft-taste em { font-style: normal; font-size: .8em; font-weight: 700; padding: 5px 12px; border-radius: 12px; background: #1f2d5c; color: #fff; border: 1.5px solid rgb(255 255 255 / .25); }
 #fate .ft-tags em.hit { background: var(--pink); border-color: #fff; }
 #fate .ft-tags em.miss { opacity: .55; text-decoration: line-through; }
-#fate .ft-flag { position: absolute; top: 14px; left: 14px; z-index: 1; padding: 5px 12px; border-radius: 99px; background: #ffe27a; color: var(--ink); border: var(--edge); font-size: .82em; font-weight: 800; }
 #fate .ft-rank { display: flex; flex-wrap: wrap; gap: 5px; justify-content: center; }
 #fate .ft-rank em { font-style: normal; font-size: .78em; font-weight: 800; padding: 4px 10px; border-radius: 99px; background: var(--milk); border: 1.5px solid var(--ink); color: var(--ink); }
 #fate .ft-rank em.ft-grade { background: var(--ink); color: #ffd97a; }
@@ -131,7 +130,6 @@
 #fate .ft-btns .zap { background: #e6d1ff; }
 #fate .ft-btns .yes { width: 70px; height: 70px; font-size: 30px; color: #fff; background: var(--ft-grad); }
 #fate .ft-btns button:active { transform: translateY(4px); box-shadow: 0 0 0 var(--ink); }
-#fate .ft-btns small { position: absolute; margin-top: 78px; font-size: 11px; font-weight: 700; opacity: .6; }
 
 /* ---------- it's a match ---------- */
 #fate .ft-match { margin: auto; width: 100%; text-align: center; display: flex; flex-direction: column; gap: 6px; align-items: center; }
@@ -303,7 +301,6 @@
 #fate .ft-quote { display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-top: var(--edge); background: #fff0c7; font-size: .82em; }
 #fate .ft-quote span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #fate .ft-quote + .ft-send { border-top: 0; }
-#fate .ft-rank em.likes { background: var(--pink); color: #fff; }
 #fate .ft-pair.one { width: 170px; height: 215px; }
 #fate .ft-pair.one > span:first-child { left: 10px; transform: rotate(-4deg); filter: grayscale(.55); }
 #fate small { color: inherit; }

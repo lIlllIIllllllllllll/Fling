@@ -237,7 +237,7 @@ async function mend() {
         if (pics.has(f)) c.img = fileUrl(f); else delete c.img;
         return true;
     };
-    d.deck = (d.deck ?? []).filter(fix); Object.values(d.people ?? {}).forEach(fix); fix(d.cold);
+    d.deck = (d.deck ?? []).filter(fix); d.passed = (d.passed ?? []).filter(fix); Object.values(d.people ?? {}).forEach(fix); fix(d.cold);
     const changed = was !== JSON.stringify([d.deck, d.people, d.cold]); if (changed) save();
     return changed;
 }
@@ -247,6 +247,12 @@ function packText(d, taken) {
     const pics = some(pack.pics.map((p, i) => ({ ...p, i })).filter((p) => !used.has(p.file)), 30), bots = some(pack.bots.map((b, i) => ({ ...b, i })).filter((b) => !names.has(b.name)), 8);
     const tags = (x) => `${x.tags?.length ? `; ${x.tags.join(', ')}` : ''}${x.genre?.length ? `; genre: ${x.genre.join('/')}` : ''}`;
     return `${pics.length ? `\nPortrait pool — finished pictures a card can use instead of the drawn look. Use them: every card takes a picture while any are left. Give each card "pic": the number of the closest picture, never the same number twice. A loose match is enough (hair, mood or style), and the genre tag is a hint, not a rule; write the man so that he fits the picture you gave him. "pic":null only when the list is empty. A fixed name or job comes with the picture: keep it.\n${pics.map((p) => `${p.i}: ${p.look ?? 'a man'}${tags(p)}${p.name ? `; fixed name: ${p.name}` : ''}${p.job ? `; fixed job: ${p.job}` : ''}`).join('\n')}` : ''}${bots.length ? `\nGuest pool — finished characters donated to Fate. If one belongs to the genre of this world, or can live in it without breaking who he is, make one of the cards him: keep his name, looks and nature, write his card from the note, and mark "bot": his number. At most one per batch; leave out those who do not fit.\n${bots.map((b) => `${b.i}: ${b.name} — ${cut(b.brief || b.desc, 500)}${tags(b)}`).join('\n')}` : ''}`;
+}
+const packFile = (img) => { const i = String(img ?? '').indexOf('/pack/'); if (i < 0) return ''; try { return decodeURIComponent(img.slice(i + 6)); } catch (e) { return ''; } };
+function recycle(d) {
+    const used = new Set(d.usedPics ?? []); if (pack.pics.filter((x) => !used.has(x.file)).length >= 5) return;
+    const held = new Set([...Object.values(d.people), ...d.deck, ...(d.passed ?? [])].map((x) => packFile(x.img)).filter(Boolean));
+    d.usedPics = (d.usedPics ?? []).filter((f) => held.has(f));
 }
 function dress(c, d) {
     const b = Number.isInteger(c.bot) ? pack.bots[c.bot] : null, free = () => some(pack.pics.filter((x) => !(d.usedPics ?? []).includes(x.file)), 1)[0] ?? null;
@@ -279,9 +285,9 @@ const compatOf = (c, d) => clamp(62 + (c.wish && c.wish === d.me.wish ? 8 : 0) +
 const fitOf = (c, d) => c.on.filter((k) => d.me.tags.includes(k)).length - c.off.filter((k) => d.me.tags.includes(k)).length;
 // n cards to swipe; knock = men who liked you first and write without waiting (the welcome option)
 async function gen(n, knock) {
-    const d = data(), c = ctx(), u = myName(), t = tasteWords(d), taken = [...Object.values(d.people).map((p) => p.name), ...d.deck.map((x) => x.name)];
+    const d = data(), c = ctx(), u = myName(), t = tasteWords(d), taken = [...Object.values(d.people).map((p) => p.name), ...d.deck.map((x) => x.name), ...(d.passed ?? []).map((x) => x.name)];
     const own = n && Math.random() < .5 ? d.mine.find((m) => !m.used) : null, lucky = n && d.lucky, cid = here();
-    await packReady();
+    await packReady(); recycle(d);
     const res = await ask('You create dating-app profiles for a story world. Answer with JSON only, no other text.', `[Story world]
 ${worldText()}
 [/Story world]
@@ -314,11 +320,17 @@ async function showBots(d) {
     await showCards(d.deck);
     if (!d.deck.length) toast('보여 줄 봇카드가 없어요');
 }
+// now and then one of the men I passed on shows up among the new ones
+function comeBack(d) {
+    const pool = (d.passed ?? []).filter((x) => !Object.values(d.people).some((p) => p.name === x.name)); if (!pool.length || Math.random() > .4) return;
+    const c = pool[Math.floor(Math.random() * pool.length)]; d.passed = d.passed.filter((x) => x !== c);
+    d.deck.splice(1 + Math.floor(Math.random() * d.deck.length), 0, { ...c, again: true });
+}
 async function findPeople() {
     const d = data(); if (!d || busy('find')) return;
     const job = begin('find'), cid = here(); render();
     if (cfg().botsOnly) { await showBots(d); done('find', job); ui.more = false; save(); return render(); }
-    try { const cards = await gen(5, d.royal ? '' : d.boost ? 'two or three more men' : cfg().welcome ? 'zero to two more men' : ''); d.boost = false; if (cards.length) d.deck = cards; else toast('사람을 못 찾았어요. 한 번 더 눌러 주세요.'); }
+    try { const cards = await gen(5, d.royal ? '' : d.boost ? 'two or three more men' : cfg().welcome ? 'zero to two more men' : ''); d.boost = false; if (cards.length) { d.deck = cards; comeBack(d); } else toast('사람을 못 찾았어요. 한 번 더 눌러 주세요.'); }
     catch (e) { toast(`못 찾았어요: ${e?.message ?? e}`); }
     done('find', job); ui.more = false; if (here() === cid) save(); render(); badge();
 }
@@ -327,8 +339,8 @@ async function findPeople() {
 // he joins the chat list; cold = he never liked you and you paid to reach him anyway
 function matchWith(c, d, cold = false, boost = 0) {
     const fit = fitOf(c, d);
-    d.people[c.id] = { ...c, like: cold ? 8 : clamp(15 + 5 * fit + boost, 5, 40), msgs: [], status: 'match', unread: 0, ...(cold ? { cold: true } : {}) };
-    if (!cold && c.opener && Math.random() < .5) { d.people[c.id].msgs.push({ t: c.opener, ...(c.v?.opener ? { v: c.v.opener } : {}) }); d.people[c.id].unread = 1; }
+    d.people[c.id] = { ...c, like: cold ? 8 : clamp(15 + 5 * fit + boost, 5, 40), msgs: [], status: 'match', unread: 0, at: Date.now(), ...(cold ? { cold: true } : {}) };
+    if (!cold && c.opener && (c.shown || Math.random() < .5)) { d.people[c.id].msgs.push({ t: c.opener, ...(c.v?.opener ? { v: c.v.opener } : {}) }); d.people[c.id].unread = 1; }
     ui.match = c.id; if (c.botFile) setTimeout(() => detail(c.id), 0);
 }
 function swipe(yes, sure = false) {
@@ -337,6 +349,7 @@ function swipe(yes, sure = false) {
     for (const k of c.tags) d.taste[k] = (d.taste[k] ?? 0) + (yes ? 1 : -1);
     if (c.type) d.taste[c.type] = (d.taste[c.type] ?? 0) + (yes ? 2 : -2);
     const launch = fly(yes); d.deck.shift(); ui.more = false; d.undo = yes ? null : c; d.cold = null;
+    if (!yes && !c.mine) d.passed = [...(d.passed ?? []).filter((x) => x.id !== c.id), c].slice(-20);
     if (yes) {
         const liked = c.liked ?? (c.liked = Math.random() < .5);
         if (liked || sure) matchWith(c, d, !liked, sure && liked ? 5 : 0);
@@ -354,7 +367,7 @@ function rewind() {
     const d = data(), c = d?.undo; if (!c) return;
     for (const k of c.tags) d.taste[k] = (d.taste[k] ?? 0) + 1;
     if (c.type) d.taste[c.type] = (d.taste[c.type] ?? 0) + 2;
-    d.deck.unshift(c); d.undo = null; save(); render();
+    d.deck.unshift(c); d.undo = null; d.passed = (d.passed ?? []).filter((x) => x.id !== c.id); save(); render();
 }
 // the card that was just swiped flies off: copied before the screen is redrawn, sent off after
 function fly(yes) {
@@ -388,9 +401,10 @@ Thread so far (oldest first):
 ${thread(p.msgs, p.name, 20) || '(nothing yet)'}
 
 Write the rest of his sheet: specific, lived-in details that belong to this world. Vitals, prompts, ideal, likes, dislikes and the secret texts in ${outLang()}; the sheet block in English.
-JSON: ${detailJson}`);
+JSON: ${p.botFile ? `{"job":"his job in a few words, in ${outLang()}","bio":"the line he would write on his own Fate profile, one or two sentences in his voice, in ${outLang()}","wish":"what he is on Fate for, one of: ${WISH.map((w) => `${w[0]} (${w[2]})`).join(', ')}",${detailJson.slice(1)}` : detailJson}`);
         still(cid); const o = jsonOf(res); if (!o) throw new Error('empty');
-        const n = norm({ name: p.name, ...o }, 0), got = { vitals: n.vitals, prompts: n.prompts, ideal: n.ideal, likes: n.likes, dislikes: n.dislikes, info: n.info, exes: n.exes };
+        const n = norm({ name: p.name, ...o }, 0), got = { vitals: n.vitals, prompts: n.prompts, ideal: n.ideal, likes: n.likes, dislikes: n.dislikes, info: n.info, exes: n.exes, ...(p.botFile && n.job ? { job: n.job } : {}), ...(p.botFile && n.bio ? { bio: n.bio } : {}) };
+        if (p.botFile && n.wish) p.wish = n.wish;
         await showCards([got]);
         Object.assign(p, { ...got, v: { ...(p.v ?? {}), ...(got.v ?? {}) }, sheet: n.sheet, talking: d.royal === id ? 0 : n.talking, full: true });
     } catch (e) { /* tried again on the next turn */ }
@@ -439,6 +453,7 @@ JSON: {"say":["..."],"like":0,"gift":0,"mission":null or {"text":"in ${outLang()
         const before = p.msgs.length, rub = d.rubies, back = asked ? before - p.msgs.indexOf(asked) : null, ast = asked?.st ?? null;
         const snap = JSON.parse(JSON.stringify({ like: p.like, last: p.last ?? 0, mission: p.mission ?? null, status: p.status, asked: !!p.asked, ask: !!p.ask, date: p.date ?? null, unread: p.unread ?? 0, royal: d.royal }));
         for (const t of say) p.msgs.push(await seen(t.slice(0, 6000)));
+        p.at = Date.now();
         if (!open) { p.unread = (p.unread ?? 0) + say.length; toast(`💘 ${p.name}: ${cut(sh(p.msgs.at(-1)), 40)}`); }
         const k = String(o?.send?.kind ?? ''), st = String(o?.send?.text ?? '').trim().slice(0, 2000);
         if (KIND[k] && k !== 'char' && st) { const v = await tr(st), [when, where] = st.split('@').map((x) => x.trim()); p.msgs.push({ kind: k, t: aiText(k, st), v: v || st, ...(k === 'date' ? { st: 'ask', when, where: where || '' } : {}) }); }
@@ -504,7 +519,7 @@ async function push(m) {
     const p = d.people[ui.who]; if (!p || p.status === 'gone' || locked(d, p.id)) return;
     if (busy(p.id)) return toast('답장을 기다리는 중이에요');
     if (p.status === 'knock') p.status = 'match';
-    p.msgs.push(m); ui.attach = ''; ui.plus = false; save(); render(); reply(ui.who);
+    p.msgs.push(m); p.at = Date.now(); ui.attach = ''; ui.plus = false; save(); render(); reply(ui.who);
 }
 async function send(text) {
     const t = String(text ?? '').trim(), k = ui.attach; if (!t) return;
@@ -743,7 +758,7 @@ function bubbles(msgs, p) {
         out += `<div class="ft-msg${m.me ? ' me' : ''}${last ? ' last' : ''}">${m.me ? '' : last ? `<span class="ft-av sm">${p ? pic(p, true) : anon}</span>` : '<span class="ft-av-gap"></span>'}${body(m, p, i)}</div>`;
     });
     const lm = msgs.filter((m) => !m.sys).at(-1);
-    return lm?.me && lm.kind !== 'skip' ? `${out}<p class="ft-read">전송됨</p>` : out;
+    return lm?.me && lm.kind !== 'skip' ? `${out}<p class="ft-read">${busy(p ? p.id : 'surf') ? '읽음' : '전송됨'}</p>` : out;
 }
 const typing = '<div class="ft-msg last"><span class="ft-av-gap"></span><span class="ft-typing"><i></i><i></i><i></i></span></div>';
 // the bar at the bottom: ＋ opens what else can be sent
@@ -776,7 +791,7 @@ function meetView(d) {
     if (busy('find')) return `<div class="ft-empty">${HEARTS(true)}<h3>둘러보는 중</h3><p>근처에 누가 있나 보고 있어요</p></div>`;
     const c = d.deck[0];
     if (!c) return `<div class="ft-empty">${HEARTS(false)}<h3>오늘은 누구랑 이어질까</h3><p>${d.app?.what ? esc(d.app.v ?? d.app.what) : '이 세계의 사람들을 만나 보세요'}</p><button class="ft-cta wide" data-act="find">새 사람 찾기</button>${d.undo ? '<button class="ft-quiet" data-act="rewind">↩ 방금 넘긴 사람 다시 보기</button>' : ''}</div>`;
-    return `<div class="ft-deck">${d.deck[1] ? '<div class="ft-under"></div>' : ''}<div class="ft-card${ui.more ? ' more' : ''}" data-act="more">${pic(c)}<span class="ft-flags">${c.shown ? '<em class="like">💗 나를 좋아해요</em>' : ''}${c.lucky ? '<em>✨ 운명</em>' : ''}</span><span class="ft-rank on-pic">${rank(c)}<em>💞 ${compatOf(c, d)}%</em>${c.badges ? `<em class="ok">✓ ${c.badges.split('\n').length}</em>` : ''}</span><div class="ft-info"><b>${esc(c.name)}${c.age ? `, <small>${esc(c.age)}</small>` : ''}</b><span>${esc(where(c))}</span>${wishTag(c, d)}<p>${esc(shc(c, 'bio'))}</p>${tagRow(c, d)}</div></div></div>
+    return `<div class="ft-deck">${d.deck[1] ? '<div class="ft-under"></div>' : ''}<div class="ft-card${ui.more ? ' more' : ''}" data-act="more">${pic(c)}<span class="ft-flags">${c.shown ? '<em class="like">💗 나를 좋아해요</em>' : ''}${c.lucky ? '<em>✨ 운명</em>' : ''}${c.again ? '<em>🔁 또 만났어요</em>' : ''}</span><span class="ft-rank on-pic">${rank(c)}<em>💞 ${compatOf(c, d)}%</em>${c.badges ? `<em class="ok">✓ ${c.badges.split('\n').length}</em>` : ''}</span><div class="ft-info"><b>${esc(c.name)}${c.age ? `, <small>${esc(c.age)}</small>` : ''}</b><span>${esc(where(c))}</span>${wishTag(c, d)}<p>${esc(shc(c, 'bio'))}</p>${tagRow(c, d)}</div></div></div>
 <div class="ft-btns">${d.undo ? '<button data-act="rewind" aria-label="되돌리기" title="방금 넘긴 사람 다시 보기">↩</button>' : ''}<button class="no" data-act="pass" aria-label="넘기기">✕</button><button class="zap" data-act="super" aria-label="슈퍼 라이크" title="슈퍼 라이크 · 루비 ${COST.zap} · 무조건 이어져요">⚡</button><button class="yes" data-act="heart" aria-label="좋아요">♥</button></div>`;
 }
 const rank = (p) => [p.grade ? `<em class="ft-grade">${esc(p.grade)}</em>` : '', p.rating ? `<em>★ ${p.rating}</em>` : ''].join('');
@@ -815,7 +830,7 @@ function talkView(d) {
             body: `${menu}${card}${mine}<div class="ft-thread"><div class="ft-hello"><span class="ft-big sm">${pic(p, true)}</span><b>${esc(p.name)}님과 이어졌어요</b><small>${p.msgs.length ? '얼굴을 누르면 프로필이 보여요' : '먼저 말을 걸어 보세요'}</small></div>${bubbles(p.msgs, p)}${busy(p.id) ? typing : again(p, live)}${event}</div>`,
             foot: !can ? (p.status === 'gone' ? '' : '<p class="ft-sys pad">로얄매칭 중이라 연락할 수 없어요</p>') : p.status === 'knock' ? `<div class="ft-two"><button class="ft-cta" data-act="accept" data-k="${p.id}">받기</button><button class="ft-quiet" data-act="leave" data-k="${p.id}">거절</button></div>` : footOf(p) };
     }
-    const all = Object.values(d.people).sort((a, b) => (b.unread ?? 0) - (a.unread ?? 0));
+    const all = Object.values(d.people).sort((a, b) => (b.unread ? 1 : 0) - (a.unread ? 1 : 0) || (b.at ?? 0) - (a.at ?? 0));
     return { body: all.length ? all.map((x) => `<button class="ft-row${x.status === 'gone' || locked(d, x.id) ? ' gone' : ''}" data-act="room" data-k="${x.id}"><span class="ft-av big">${pic(x, true)}</span><span class="ft-row-t"><b>${d.royal === x.id ? '👑 ' : ''}${esc(x.name)}${x.status === 'story' ? ' <small>📅 스토리</small>' : x.status === 'knock' ? ' <small>💌 먼저 연락 옴</small>' : ''}${x.mission ? ' <small>🎯</small>' : ''}</b><small>${esc(cut(sh(x.msgs.at(-1)) || '이어졌어요', 30))}</small></span><span class="ft-like">♥ ${x.like}${x.km != null ? `<small>${x.km}km</small>` : ''}</span>${x.unread ? '<i class="ft-dot"></i>' : ''}</button>`).join('') : '<div class="ft-empty"><p>아직 이어진 사람이 없어요</p></div>' };
 }
 function surfView(d) {
@@ -858,16 +873,18 @@ ${d.mine.map((m, i) => `<div class="ft-line static">${m.avatar ? `<img class="ft
     if (ui.edit === 'set') return { body: `${top('설정')}
 <label class="ft-field"><span>AI 연결</span><select data-cfg="aux"><option value="">본편과 같은 연결</option>${profiles().map((p) => `<option value="${esc(p.id)}"${p.id === s.aux ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>
 <label class="ft-field"><span>대화 언어</span><input data-cfg="lang" value="${esc(s.lang)}"></label>
+<label class="ft-field"><span>번역</span><select data-cfg="tr">${[['off', '끔 (AI가 바로 그 언어로)'], ['google', '무료 번역 (구글)'], ['st', '실리태번 번역 설정대로']].map(([k, l]) => `<option value="${k}"${s.tr === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
 <label class="ft-field"><span>띄우는 위치</span><select data-cfg="place">${[['center', '가운데'], ['side', '오른쪽에 붙이기']].map(([k, l]) => `<option value="${k}"${s.place === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
 <label class="ft-field"><span>글꼴</span><select data-cfg="font">${FONTS.map(([k, l]) => `<option value="${esc(k)}"${s.font === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
 <label class="ft-field"><span>글꼴 직접 입력</span><input data-cfg="fontName" value="${esc(s.fontName)}" placeholder="내 컴퓨터에 깔린 글꼴 이름"></label>
-<label class="ft-field"><span>번역</span><select data-cfg="tr">${[['off', '끔 (AI가 바로 그 언어로)'], ['google', '무료 번역 (구글)'], ['st', '실리태번 번역 설정대로']].map(([k, l]) => `<option value="${k}"${s.tr === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
-${[['welcome', '웰컴 (모르는 사람 선톡)'], ['ping', '먼저 연락 옴'], ['leave', '호감 0이면 상대가 나감'], ['botsOnly', '봇카드만 보기 (시험용)']].map(([k, l]) => `<label class="ft-field"><span>${l}</span><select data-cfg="${k}"><option value="1"${s[k] ? ' selected' : ''}>켬</option><option value="0"${s[k] ? '' : ' selected'}>끔</option></select></label>`).join('')}
+${[['ping', '먼저 연락 옴'], ['welcome', '웰컴 (모르는 사람 선톡)'], ['leave', '호감 0이면 상대가 나감']].map(([k, l]) => `<label class="ft-field"><span>${l}</span><select data-cfg="${k}"><option value="1"${s[k] ? ' selected' : ''}>켬</option><option value="0"${s[k] ? '' : ' selected'}>끔</option></select></label>`).join('')}
 <label class="ft-field"><span>폰 검사 연출</span><select data-cfg="peek">${[['off', '끔'], ['some', '가끔'], ['often', '자주']].map(([k, l]) => `<option value="${k}"${s.peek === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
 <label class="ft-field"><span>만남 이벤트 호감도</span><input data-cfg="eventAt" type="number" min="20" max="100" value="${s.eventAt}"></label>
 <label class="ft-field col"><span>페이트 프롬프트 (영어)</span><textarea data-cfg="prompt" rows="8">${esc(promptOf())}</textarea></label>
 <label class="ft-field col"><span>추가 지침 — 페이트의 모든 AI 호출에 붙어요</span><textarea data-cfg="extra" rows="4" placeholder="비워 두면 안 붙어요">${esc(s.extra)}</textarea></label>
-<button class="ft-quiet" data-act="reset-prompt">프롬프트 기본값으로</button><button class="ft-quiet warn" data-act="wipe">이 챗의 페이트 비우기</button>` };
+<button class="ft-quiet" data-act="reset-prompt">프롬프트 기본값으로</button>
+${[['botsOnly', '봇카드만 보기 (시험용)']].map(([k, l]) => `<label class="ft-field"><span>${l}</span><select data-cfg="${k}"><option value="1"${s[k] ? ' selected' : ''}>켬</option><option value="0"${s[k] ? '' : ' selected'}>끔</option></select></label>`).join('')}
+<button class="ft-quiet warn" data-act="wipe">이 챗의 페이트 비우기</button>` };
     const t = tasteWords(d), line = (k, label, val) => `<button class="ft-line" data-act="edit" data-k="${k}"><span>${label}</span><b>${esc(val)}</b><i>›</i></button>`;
     return { body: `<label class="ft-field"><span>페이트 이름</span><input data-me="name" value="${esc(d.me.name ?? '')}" placeholder="${esc(c.name1)}"></label>
 <div class="ft-line static wishes"><span>위시</span>${chips('wish', WISH, (k) => d.me.wish === k)}</div>
