@@ -175,6 +175,24 @@ async function packReady() {
     pack.bots = pack.bots.filter((b) => b.name);
     try { localStorage.setItem('fate_pack3', JSON.stringify(memo)); } catch (e) { /* no storage */ }
 }
+// cards saved before the pack changed: pictures follow this install, donated cards follow their file, and what was removed is dropped
+let ready = null;
+async function mend() {
+    const d = data(false); if (!d) return false;
+    await ready; await packReady(); if (!pack.bots.length && !pack.pics.length) return false;
+    const bots = new Map(pack.bots.map((b) => [b.file, b])), pics = new Set(pack.pics.map((x) => x.file)), was = JSON.stringify([d.deck, d.people, d.cold]);
+    const fix = (c) => {
+        if (!c) return true;
+        if (c.botFile) { const b = bots.get(c.botFile); if (!b) { delete c.img; return false; } c.name = b.name; c.img = fileUrl(b.file); return true; }
+        const i = String(c.img ?? '').indexOf('/pack/'); if (i < 0) return true;
+        let f = ''; try { f = decodeURIComponent(c.img.slice(i + 6)); } catch (e) { /* odd address */ }
+        if (pics.has(f)) c.img = fileUrl(f); else delete c.img;
+        return true;
+    };
+    d.deck = (d.deck ?? []).filter(fix); Object.values(d.people ?? {}).forEach(fix); fix(d.cold);
+    const changed = was !== JSON.stringify([d.deck, d.people, d.cold]); if (changed) save();
+    return changed;
+}
 const some = (arr, n) => arr.map((x) => [Math.random(), x]).sort((a, b) => a[0] - b[0]).slice(0, n).map((x) => x[1]);
 function packText(d, taken) {
     const used = new Set(d.usedPics ?? []), names = new Set(taken);
@@ -242,6 +260,7 @@ async function showBots(d) {
     await packReady();
     const have = new Set(Object.values(d.people).map((p) => p.botFile));
     d.deck = pack.bots.filter((b) => !have.has(b.file)).map((b, i) => Object.assign(norm({ name: b.name, age: b.age, job: b.job, km: 1 + Math.floor(Math.random() * 9), bio: b.notes, core: b.brief }, i), { img: fileUrl(b.file), botFile: b.file, mine: true, liked: true, shown: true, ...(b.by ? { by: b.by } : {}), ...(b.link ? { link: b.link } : {}) }));
+    await showCards(d.deck);
     if (!d.deck.length) toast('보여 줄 봇카드가 없어요');
 }
 async function findPeople() {
@@ -882,12 +901,12 @@ function mount() {
     const menu = $('extensionsMenu');
     if (menu && !$('fate-open')) { menu.insertAdjacentHTML('beforeend', '<div id="fate-open" class="list-group-item flex-container flexGap5 interactable" tabindex="0"><div class="fa-solid fa-heart extensionsMenuExtensionButton"></div><span>페이트</span></div>'); $('fate-open').addEventListener('click', () => toggle(true)); }
 }
-function toggle(on = !ui.open) { ui.open = on; render(); }
+function toggle(on = !ui.open) { ui.open = on; render(); if (on) mend().then((c) => c && render()).catch(() => {}); }
 
 (function init() {
     const { eventSource, event_types } = ctx();
     eventSource.on(event_types.APP_READY, () => {
-        mount(); setStory(); badge(); loadPack();
+        mount(); setStory(); badge(); ready = loadPack();
         try { const { SlashCommandParser, SlashCommand } = ctx(); SlashCommandParser.addCommandObject(SlashCommand.fromProps({ name: 'fate', callback: () => { toggle(); return ''; }, helpString: '페이트(소개팅 앱)를 열거나 닫아요.' })); } catch (e) { /* no slash commands */ }
     });
     eventSource.on(event_types.CHAT_CHANGED, () => { ui.who = ''; ui.prof = false; ui.menu = ui.plus = ui.mOpen = false; ui.attach = ''; ui.match = ''; ui.edit = ''; ui.busy = ''; setStory(); clearPeek(); render(); badge(); });
