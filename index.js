@@ -1192,7 +1192,7 @@ function onClick(e) {
     else if (act === 'like-back') likeBack(d, k);
     else if (act === 'review') { ui.review = ui.review === k ? '' : k; ui.stars = d.people[k]?.review?.n ?? 0; ui.menu = false; }
     else if (act === 'stars') ui.stars = Number(k);
-    else if (act === 'night') { const p = d.people[k]; if (p) { if (p.night) { delete p.night; p.msgs.push({ sys: true, t: '🌙 오늘 밤만을 껐어요' }); } else { p.night = { at: now(d), turn: turnNo() }; p.msgs.push({ sys: true, t: '🌙 오늘 밤만 · 아침이 되면 대화방이 사라져요' }); } ui.menu = false; save(); }
+    else if (act === 'night') { const p = d.people[k]; if (p) { if (p.night) { delete p.night; p.msgs.push({ sys: true, t: '🌙 오늘 밤만을 껐어요' }); } else { p.night = { at: now(d), turn: turnNo() }; p.msgs.push({ sys: true, t: '🌙 오늘 밤만 · 아침이 되면 대화방이 사라져요' }); } ui.menu = false; save(); } }
     else if (act === 'note') return render(noteOpen(d, k));
     else if (act === 'note-open') { ui.view = 'note'; ui.note = k; }
     else if (act === 'note-out') { if (sure('이 쪽지를 지울까요?')) { delete d.notes?.[k]; ui.view = 'board'; ui.note = ''; save(); } }
