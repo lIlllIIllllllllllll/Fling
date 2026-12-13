@@ -9,3 +9,7 @@
 빈센트 로완.png = https://kkangtong.xyz/posts/151713
 권해우.png = https://kkangtong.xyz/posts/96302
 서도원.png = https://kkangtong.xyz/posts/40600
+라일 가르시아.png = https://kkangtong.xyz/posts/173801
+아를로 랑닉.png = https://kkangtong.xyz/posts/173800
+리버 엔젤.png = https://kkangtong.xyz/posts/173799
+아논 피닉스.png = https://kkangtong.xyz/posts/173798
