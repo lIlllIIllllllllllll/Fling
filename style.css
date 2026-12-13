@@ -496,3 +496,294 @@
 #fate .ft-phbar button.on::before { background: #fff; }
 #fate.full .ft-card .ft-phbar { top: 64px; }
 #fate.full .ft-card:has(.ft-phbar) .ft-flags, #fate.full .ft-card:has(.ft-phbar) .ft-rank.on-pic { top: 82px; }
+
+/* ===================================================================================
+   💎 Glass skin — a phone UI: frosted glass sheets, glossy jelly buttons, pink light.
+   Everything above stays as the layout; this block only changes how things look.
+   =================================================================================== */
+#fate {
+    --ink: #2a1524;
+    --sub: rgb(42 21 36 / .56);
+    --pink: #ff5a92;
+    --red: #f2346b;
+    --rose: #ffd6e5;
+    --milk: rgb(255 255 255 / .62);
+    --hair: rgb(42 21 36 / .09);
+    --ft-grad: linear-gradient(180deg, #ff86b0, #f2346b);
+    --ft-glow: rgb(242 52 107 / .42);
+    --edge: 1px solid rgb(255 255 255 / .75);
+    --pop: 0 1px 1px rgb(255 255 255 / .9) inset, 0 8px 22px -12px rgb(160 30 80 / .38);
+    /* frosted glass: a bright rim on top, a soft pink glow under */
+    --glass-bg: linear-gradient(180deg, rgb(255 255 255 / .74), rgb(255 255 255 / .48));
+    --glass-sh: inset 0 1px 0 rgb(255 255 255 / .95), inset 0 -1px 1px rgb(255 255 255 / .35), 0 10px 26px -14px rgb(150 25 75 / .38);
+    /* glossy jelly: a white shine on the top half, a deeper tone at the bottom */
+    --jelly: radial-gradient(130% 95% at 50% -18%, rgb(255 255 255 / .7) 0 30%, rgb(255 255 255 / 0) 56%), linear-gradient(180deg, #ff86b0, #f2346b 78%);
+    --jelly-sh: inset 0 1px 1px rgb(255 255 255 / .85), inset 0 -5px 10px rgb(150 0 55 / .28), 0 10px 22px -8px rgb(242 52 107 / .55);
+    --blur: blur(22px) saturate(1.7);
+    border: 0;
+    background:
+        radial-gradient(42% 26% at 18% 10%, rgb(255 255 255 / .75) 0, transparent 70%),
+        radial-gradient(55% 34% at 88% 18%, #ffc2d9 0, transparent 72%),
+        radial-gradient(60% 40% at 12% 62%, #ffd9e6 0, transparent 72%),
+        radial-gradient(70% 45% at 85% 92%, #ff9fc2 0, transparent 70%),
+        radial-gradient(circle at 30% 40%, rgb(255 255 255 / .9) 0 1.5px, transparent 2.5px) 0 0 / 120px 140px,
+        radial-gradient(circle at 70% 20%, rgb(255 255 255 / .7) 0 1px, transparent 2px) 0 0 / 90px 110px,
+        linear-gradient(170deg, #fff1f6 0%, #ffe0ec 45%, #ffcfe0 100%);
+}
+#fate input, #fate select, #fate textarea { background: rgb(118 118 128 / .1); border: 1px solid transparent; border-radius: 14px; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+#fate input:focus, #fate select:focus, #fate textarea:focus { background: rgb(255 255 255 / .8); border-color: rgb(255 90 146 / .45); box-shadow: 0 0 0 4px rgb(255 90 146 / .14); }
+#fate input::placeholder, #fate textarea::placeholder { color: var(--sub); }
+
+/* glass surfaces: rows, cards, sheets */
+#fate .ft-line, #fate .ft-row, #fate .ft-post, #fate .ft-qa, #fate .ft-full, #fate .ft-event, #fate .ft-menu, #fate .ft-mis, #fate .ft-qopt, #fate .ft-note, #fate .ft-private, #fate .ft-pic, #fate .ft-mypic.empty {
+    background: var(--glass-bg); border: 1px solid rgb(255 255 255 / .8); box-shadow: var(--glass-sh); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
+}
+#fate .ft-line, #fate .ft-row, #fate .ft-post, #fate .ft-qa { border-radius: 20px; }
+#fate button.ft-line:hover, #fate button.ft-row:hover { transform: none; box-shadow: var(--glass-sh); background: linear-gradient(180deg, rgb(255 255 255 / .86), rgb(255 255 255 / .6)); }
+#fate button.ft-line:active, #fate button.ft-row:active, #fate .ft-qopt:active { transform: scale(.98); }
+#fate .ft-line i { opacity: .3; font-weight: 600; font-size: 1.2em; }
+#fate .ft-line > span { color: var(--sub); opacity: 1; font-weight: 600; }
+#fate .ft-mis { background: linear-gradient(180deg, rgb(255 250 232 / .92), rgb(255 240 210 / .78)); }
+#fate .ft-mis.my { background: var(--glass-bg); }
+#fate .ft-note { background: linear-gradient(180deg, rgb(255 250 232 / .9), rgb(255 243 214 / .75)); }
+#fate .ft-private, #fate .ft-pic, #fate .ft-mypic.empty { border-style: dashed; border-color: rgb(242 52 107 / .35); }
+#fate .ft-label { margin: 18px 6px 2px; font-size: .74em; font-weight: 800; letter-spacing: .4px; color: var(--sub); opacity: 1; }
+#fate .ft-post div { border-top: 1px solid var(--hair); }
+
+/* the header: a translucent bar; round glass buttons */
+#fate header { padding: 14px 14px 8px; }
+#fate .ft-x, #fate .ft-mini, #fate .ft-back, #fate .ft-ruby, #fate .ft-myh, #fate .ft-likes {
+    background: var(--glass-bg); border: 1px solid rgb(255 255 255 / .85); box-shadow: var(--glass-sh); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
+}
+#fate .ft-x, #fate .ft-back { font-size: 15px; color: var(--ink); }
+#fate .ft-back { font-size: 21px; }
+#fate .ft-x:active, #fate .ft-mini:active, #fate .ft-back:active { transform: scale(.92); }
+#fate .ft-ruby { padding: 6px 13px; }
+#fate .ft-likes { background: var(--jelly); color: #fff; box-shadow: var(--jelly-sh); border-color: rgb(255 255 255 / .6); }
+#fate .ft-pill { background: var(--jelly); border: 1px solid rgb(255 255 255 / .6); box-shadow: var(--jelly-sh); }
+#fate .ft-pill.wait { background: var(--glass-bg); box-shadow: var(--glass-sh); }
+#fate .ft-myh { border-radius: 16px; padding: 4px 10px; }
+#fate .ft-myh.on, #fate .ft-ruby.on, #fate .ft-mini.on { background: linear-gradient(180deg, #ffe3ee, #ffc7dc); }
+
+/* the tab bar: a floating glass capsule, the chosen tab a pink jelly */
+#fate nav { margin: 0 16px 14px; padding: 5px; gap: 2px; border-radius: 30px; border: 1px solid rgb(255 255 255 / .85); background: linear-gradient(180deg, rgb(255 255 255 / .7), rgb(255 255 255 / .45)); box-shadow: var(--glass-sh), 0 16px 34px -16px rgb(150 25 75 / .45); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
+#fate nav button { border-radius: 24px; opacity: .55; font-weight: 700; }
+#fate nav button.on { opacity: 1; color: #fff; background: var(--jelly); box-shadow: var(--jelly-sh); }
+#fate nav button.on svg { fill: rgb(255 255 255 / .35); }
+#fate .ft-dot { border: 1.5px solid #fff; background: #ff2d55; box-shadow: 0 1px 3px rgb(200 0 50 / .4); }
+#fate.full nav { margin: 0 16px 12px; }
+
+/* buttons: jelly for the main one, glass for the rest */
+#fate .ft-cta { background: var(--jelly); border: 1px solid rgb(255 255 255 / .6); border-radius: 999px; box-shadow: var(--jelly-sh); padding: 13px 30px; text-shadow: 0 1px 2px rgb(150 0 50 / .25); }
+#fate .ft-cta:hover { filter: brightness(1.04) saturate(1.05); }
+#fate .ft-cta:active { transform: scale(.97); box-shadow: inset 0 1px 1px rgb(255 255 255 / .8), inset 0 -3px 6px rgb(150 0 55 / .3), 0 4px 10px -6px rgb(242 52 107 / .6); }
+#fate .ft-quiet { text-decoration: none; color: var(--red); opacity: .85; font-weight: 700; }
+#fate .ft-quiet.warn { color: #ff3b30; }
+#fate .ft-chip { background: var(--glass-bg); border: 1px solid rgb(255 255 255 / .85); box-shadow: var(--glass-sh); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); font-weight: 600; }
+#fate .ft-chip.on { background: var(--jelly); color: #fff; border-color: rgb(255 255 255 / .6); box-shadow: var(--jelly-sh); }
+#fate .ft-chip:active { transform: scale(.95); }
+#fate .ft-yn button { background: var(--jelly); border: 1px solid rgb(255 255 255 / .6); box-shadow: var(--jelly-sh); }
+#fate .ft-yn button + button, #fate .ft-post .ft-yn button.off { background: var(--glass-bg); color: var(--ink); box-shadow: var(--glass-sh); border-color: rgb(255 255 255 / .85); }
+#fate .ft-redo { border: 1px solid rgb(255 255 255 / .85); background: var(--glass-bg); box-shadow: var(--glass-sh); opacity: .8; }
+#fate .ft-sw { background: rgb(120 120 128 / .2); }
+#fate .ft-sw.on { background: linear-gradient(180deg, #ff86b0, #f2346b); }
+#fate .ft-range { accent-color: var(--pink); }
+
+/* empty states */
+#fate .ft-empty p { color: var(--sub); opacity: 1; font-style: normal; }
+#fate .ft-pulse { background: var(--glass-bg); border: 1px solid rgb(255 255 255 / .85); box-shadow: var(--glass-sh), 0 18px 34px -16px rgb(150 25 75 / .45); }
+#fate .ft-hearts path[stroke] { stroke: rgb(255 255 255 / .9); }
+
+/* ---------- 만나기: the card is a glossy photo; the buttons are glass bubbles over it ---------- */
+#fate .ft-card, #fate .ft-under, #fate .ft-fly { border: 0; border-radius: 30px; box-shadow: 0 22px 44px -22px rgb(80 10 40 / .65); }
+#fate .ft-under { background: linear-gradient(180deg, #ffd3e3, #ffb2cd); }
+#fate.full .ft-card::before { height: 140px; background: linear-gradient(rgb(20 6 18 / .5), transparent); }
+#fate.full .ft-card[data-lean="yes"] { outline: 0; box-shadow: inset 0 0 0 4px rgb(255 90 146 / .9), inset 0 0 90px rgb(255 60 130 / .45); }
+#fate.full .ft-card[data-lean="no"] { outline: 0; box-shadow: inset 0 0 0 4px rgb(255 255 255 / .8), inset 0 0 90px rgb(40 20 50 / .45); }
+#fate .ft-info b { text-transform: none; letter-spacing: -.4px; text-shadow: 0 2px 10px rgb(0 0 0 / .35); }
+#fate .ft-tags em, #fate .ft-taste em { background: rgb(255 255 255 / .18); border: 1px solid rgb(255 255 255 / .4); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border-radius: 99px; }
+#fate .ft-tags em.hit { background: linear-gradient(180deg, rgb(255 134 176 / .95), rgb(242 52 107 / .95)); border-color: rgb(255 255 255 / .7); }
+#fate .ft-taste em { background: var(--jelly); color: #fff; }
+#fate .ft-wish { background: rgb(255 255 255 / .18); border: 1px solid rgb(255 255 255 / .45); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+#fate .ft-wish.hit { background: var(--jelly); border-color: rgb(255 255 255 / .6); }
+#fate .ft-rank em { border: 1px solid rgb(255 255 255 / .75); background: rgb(255 255 255 / .72); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); box-shadow: 0 4px 12px -6px rgb(0 0 0 / .3); }
+#fate .ft-rank em.ft-grade { background: rgb(30 14 28 / .72); color: #ffd97a; border-color: rgb(255 255 255 / .3); }
+#fate .ft-rank em.ok { background: rgb(210 250 230 / .85); }
+#fate .ft-flags em { border: 1px solid rgb(255 255 255 / .7); background: rgb(255 236 160 / .9); box-shadow: 0 4px 12px -6px rgb(0 0 0 / .3); }
+#fate .ft-flags em.like { background: var(--jelly); box-shadow: var(--jelly-sh); }
+/* round glass bubbles, like a control centre */
+#fate .ft-btns button, #fate.full .ft-btns button {
+    color: var(--ink); border: 1px solid rgb(255 255 255 / .75);
+    background: radial-gradient(120% 90% at 50% -10%, rgb(255 255 255 / .95) 0 32%, rgb(255 255 255 / .55) 60%), rgb(255 255 255 / .4);
+    box-shadow: inset 0 1px 1px #fff, inset 0 -4px 8px rgb(255 160 195 / .35), 0 10px 22px -10px rgb(40 0 25 / .5);
+    -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
+}
+#fate .ft-btns .zap { color: #8a4dff; background: radial-gradient(120% 90% at 50% -10%, rgb(255 255 255 / .95) 0 30%, rgb(236 222 255 / .7) 62%), rgb(220 200 255 / .5); }
+#fate .ft-btns .yes, #fate.full .ft-btns .yes { color: #fff; background: var(--jelly); box-shadow: var(--jelly-sh), 0 12px 26px -8px rgb(242 52 107 / .7); border-color: rgb(255 255 255 / .6); }
+#fate .ft-btns .no { color: #ff3b62; }
+#fate .ft-btns button:active, #fate.full .ft-btns button:active { transform: scale(.9); }
+#fate.full .ft-btns { gap: 16px; }
+#fate.full .ft-btns button { width: 50px; height: 50px; }
+#fate.full .ft-btns .yes { width: 60px; height: 60px; }
+#fate .ft-send.zap { border: 1px solid rgb(255 255 255 / .8); background: var(--glass-bg); box-shadow: var(--glass-sh); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
+/* a new top card comes up from behind */
+#fate .ft-card.deal { animation: ft-deal .32s cubic-bezier(.2, .8, .25, 1); }
+@keyframes ft-deal { from { transform: scale(.94); filter: brightness(.82); } }
+#fate .ft-fly { transition: transform .42s cubic-bezier(.4, 0, .9, .6), opacity .42s ease-in; }
+
+/* it's a match */
+#fate .ft-pair > span { border: 3px solid rgb(255 255 255 / .9); box-shadow: 0 18px 34px -16px rgb(120 10 60 / .55); }
+#fate .ft-match h3 { background: linear-gradient(180deg, #ff6f9f, #e81f5f); -webkit-background-clip: text; background-clip: text; color: transparent; }
+#fate .ft-match p { font-style: normal; color: var(--sub); opacity: 1; }
+#fate .ft-quick button { background: var(--glass-bg); border: 1px solid rgb(255 255 255 / .85); box-shadow: var(--glass-sh); }
+#fate .ft-quick button:active { transform: scale(.92); }
+
+/* faces */
+#fate .ft-big, #fate .ft-av { border: 2px solid rgb(255 255 255 / .9); box-shadow: 0 6px 14px -8px rgb(120 10 60 / .5); }
+#fate .ft-big { box-shadow: 0 16px 30px -14px rgb(120 10 60 / .55); }
+#fate .ft-av.sm { border-width: 1.5px; box-shadow: none; }
+
+/* ---------- 대화: rows like a messenger list, bubbles like iMessage ---------- */
+#fate .ft-row { padding: 10px 14px 10px 10px; }
+#fate .ft-row .ft-dot { top: 10px; left: 54px; }
+#fate .ft-row-t small { color: var(--sub); opacity: 1; }
+#fate .ft-msg > span:not(.ft-av):not(.ft-av-gap) { border: 0; border-radius: 20px; background: linear-gradient(180deg, rgb(255 255 255 / .9), rgb(255 255 255 / .72)); box-shadow: inset 0 1px 0 #fff, 0 6px 14px -10px rgb(150 25 75 / .45); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+#fate .ft-msg.me > span:not(.ft-av):not(.ft-av-gap) { background: var(--jelly); color: #fff; box-shadow: inset 0 1px 1px rgb(255 255 255 / .6), inset 0 -3px 8px rgb(150 0 55 / .22), 0 8px 16px -10px rgb(242 52 107 / .6); }
+#fate .ft-msg.last > span:not(.ft-av):not(.ft-av-gap) { border-bottom-left-radius: 6px; }
+#fate .ft-msg.me.last > span:not(.ft-av):not(.ft-av-gap) { border-bottom-left-radius: 20px; border-bottom-right-radius: 6px; }
+#fate .ft-msg > span.ft-att.ph:not(.ft-av):not(.ft-av-gap) { padding: 12px 14px; border-radius: 22px; box-shadow: 0 12px 24px -14px rgb(60 10 40 / .6); }
+#fate .ft-att.ch img { border: 1px solid rgb(255 255 255 / .8); }
+#fate .ft-read, #fate .ft-time { color: var(--sub); opacity: 1; }
+#fate .ft-sys { color: var(--sub); opacity: 1; }
+#fate .ft-hello small { color: var(--sub); opacity: 1; }
+#fate .ft-event { border-radius: 26px; }
+#fate .ft-event p { color: var(--sub); opacity: 1; font-style: normal; }
+/* the input bar: a glass strip with a round field, like Messages */
+#fate .ft-send { border-top: 0; padding: 8px 12px 14px; background: linear-gradient(180deg, rgb(255 255 255 / .35), rgb(255 255 255 / .6)); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); box-shadow: inset 0 1px 0 rgb(255 255 255 / .8); }
+#fate .ft-send input, #fate .ft-send select { background: rgb(255 255 255 / .82); border: 1px solid rgb(42 21 36 / .08); border-radius: 99px; }
+#fate .ft-send button { background: var(--jelly); border: 1px solid rgb(255 255 255 / .6); box-shadow: var(--jelly-sh); }
+#fate .ft-send button:active { transform: scale(.9); }
+#fate .ft-send .ft-plus { background: var(--glass-bg); color: var(--ink); border: 1px solid rgb(255 255 255 / .85); box-shadow: var(--glass-sh); }
+#fate .ft-send .ft-plus.on { background: linear-gradient(180deg, #ffe3ee, #ffc7dc); }
+#fate .ft-sheet { border-top: 0; background: linear-gradient(180deg, rgb(255 255 255 / .45), rgb(255 255 255 / .35)); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); box-shadow: inset 0 1px 0 rgb(255 255 255 / .8); }
+#fate .ft-sheet i { border-radius: 18px; border: 1px solid rgb(255 255 255 / .85); background: radial-gradient(120% 90% at 50% -10%, rgb(255 255 255 / .95) 0 32%, rgb(255 255 255 / .55) 62%), rgb(255 255 255 / .35); box-shadow: inset 0 1px 1px #fff, inset 0 -4px 8px rgb(255 160 195 / .35), 0 8px 16px -10px rgb(150 25 75 / .45); }
+#fate .ft-sheet button:active i { transform: scale(.92); box-shadow: var(--glass-sh); }
+#fate .ft-quote { border-top: 0; background: rgb(255 248 228 / .85); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
+#fate .ft-menu button:hover { background: rgb(255 90 146 / .1); }
+
+/* ---------- profile: one photo, then grouped glass sections like Settings ---------- */
+#fate .ft-hero { border-bottom: 0; margin: -8px -16px 6px; background: #1d0d1a; }
+#fate .ft-hero:has(> img) .ft-band { background: linear-gradient(180deg, #2a1422, #1d0d1a); }
+#fate .ft-band span { background: rgb(255 255 255 / .16); border: 1px solid rgb(255 255 255 / .25); }
+#fate .ft-prof p { font-style: normal; }
+#fate .ft-vit { gap: 0; background: var(--glass-bg); border: 1px solid rgb(255 255 255 / .8); box-shadow: var(--glass-sh); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
+#fate .ft-vit > div { background: transparent; box-shadow: inset 0 -1px 0 var(--hair); }
+#fate .ft-vit > div:not(.wide):nth-child(odd) { box-shadow: inset 0 -1px 0 var(--hair), inset -1px 0 0 var(--hair); }
+#fate .ft-vit span { color: var(--sub); opacity: 1; }
+#fate .ft-prof .ft-wish { background: var(--glass-bg); border: 1px solid rgb(255 255 255 / .85); box-shadow: var(--glass-sh); color: var(--ink); }
+#fate .ft-prof .ft-wish.hit { background: var(--jelly); color: #fff; }
+#fate .ft-qa em, #fate .ft-line.static b small, #fate .ft-row-t b small, #fate .ft-fade { color: var(--red); }
+
+/* ---------- me, rubies, board ---------- */
+#fate .ft-wallet { border: 1px solid rgb(255 255 255 / .5); border-radius: 30px; background: radial-gradient(120% 80% at 50% -20%, rgb(255 255 255 / .45) 0 30%, transparent 58%), linear-gradient(160deg, #ff7aa8, #e8245e 60%, #b4124a); box-shadow: inset 0 1px 1px rgb(255 255 255 / .7), 0 18px 34px -16px rgb(200 20 80 / .6); }
+#fate .ft-wallet .ft-rb { color: #fff; }
+#fate .ft-quizcard { background: var(--jelly); border: 1px solid rgb(255 255 255 / .6); box-shadow: var(--jelly-sh); border-radius: 22px; }
+#fate .ft-qopt { border-radius: 18px; }
+#fate .ft-qopt:hover { transform: none; background: linear-gradient(180deg, rgb(255 255 255 / .9), rgb(255 230 240 / .75)); }
+#fate .ft-quiz > span { background: rgb(120 120 128 / .16); }
+#fate .ft-quiz > span i, #fate .ft-full i { background: linear-gradient(90deg, #ff9fc0, #f2346b); }
+#fate .ft-full > span { background: rgb(120 120 128 / .16); }
+#fate .ft-auto { background: rgb(255 90 146 / .14); color: var(--red); }
+#fate .ft-sx { border: 0; box-shadow: inset 0 1px 0 rgb(255 255 255 / .8); }
+#fate .ft-sx.m { background: #d6e6ff; color: #2c5bd6; }
+#fate .ft-sx.f { background: #ffd6e5; color: #e8245e; }
+#fate .ft-pubtag { background: var(--jelly); }
+#fate .ft-post.pub { border-color: rgb(255 120 165 / .6); box-shadow: var(--glass-sh), 0 0 0 1px rgb(255 120 165 / .35); }
+#fate .ft-liker > span, #fate .ft-mypic img, #fate .ft-album img, #fate .ft-album .ft-att { border: 1px solid rgb(255 255 255 / .85); box-shadow: 0 10px 20px -12px rgb(120 10 60 / .5); }
+#fate .ft-thumb { border: 1px solid rgb(255 255 255 / .85); }
+#fate .ft-sub { padding: 2px 0 4px; }
+#fate .ft-sub small { color: var(--sub); opacity: 1; }
+#fate [data-tip]:hover::before { background: rgb(40 18 34 / .88); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border-radius: 14px; }
+/* surf keeps its sea, a little glassier */
+#fate .ft-body.ft-v-surf .ft-pulse { background: var(--glass-bg); }
+
+/* floating sheets stay readable over the thread */
+#fate .ft-mis, #fate .ft-menu { background: linear-gradient(180deg, rgb(255 255 255 / .96), rgb(255 246 250 / .93)); box-shadow: inset 0 1px 0 #fff, 0 18px 40px -16px rgb(120 15 60 / .5); }
+#fate .ft-mis:not(.my) { background: linear-gradient(180deg, rgb(255 252 238 / .98), rgb(255 244 214 / .95)); }
+/* large titles, like iOS */
+#fate .ft-title { margin: 0 4px 2px; font-size: 1.9em; font-weight: 900; letter-spacing: -.8px; line-height: 1.1; color: var(--ink); }
+/* a long label on a switch row takes the room it needs */
+#fate .ft-line[data-act="alias"] > span, #fate .ft-line[data-act="hide"] > span { flex: 1; width: auto; }
+#fate .ft-line[data-act="alias"] > b, #fate .ft-line[data-act="hide"] > b { flex: none; color: var(--sub); font-weight: 600; }
+/* the next card waits underneath, so a swipe uncovers it */
+#fate.full .ft-under { display: block; transform: none; border-radius: 0; box-shadow: none; }
+#fate .ft-under > img, #fate .ft-under > svg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top; filter: brightness(.8) saturate(.9); }
+#fate:not(.full) .ft-under > img, #fate:not(.full) .ft-under > svg { opacity: .35; }
+
+/* ===================================================================================
+   🖥 Big screen: the whole window, like a website — a glass sidebar on the left, the page in the middle
+   =================================================================================== */
+#fate.wide { inset: 0; left: 0; right: 0; top: 0; bottom: 0; translate: none; width: 100vw; height: 100dvh; flex-direction: row; border-radius: 0; box-shadow: none; }
+#fate.wide .ft-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+#fate.wide nav { flex: none; flex-direction: column; justify-content: flex-start; width: 236px; margin: 18px 0 18px 18px; padding: 16px 12px; gap: 6px; border-radius: 30px; }
+#fate.wide nav .ft-logo { flex: none; padding: 4px 14px 18px; font-size: 34px; }
+#fate.wide nav button { flex: none; flex-direction: row; justify-content: flex-start; gap: 14px; padding: 13px 18px; border-radius: 20px; font-size: 1em; opacity: .7; }
+#fate.wide nav button:hover { opacity: 1; background: rgb(255 255 255 / .5); }
+#fate.wide nav button.on:hover { background: var(--jelly); }
+#fate.wide nav svg { width: 24px; height: 24px; }
+#fate.wide nav .ft-dot { position: static; margin-left: auto; }
+#fate.wide header { padding: 20px 28px 8px; }
+#fate.wide header > .ft-logo { visibility: hidden; }
+#fate.wide .ft-body { padding: 8px 28px 24px; align-items: center; }
+#fate.wide .ft-body > * { width: 100%; max-width: 760px; }
+#fate.wide .ft-body > .ft-empty, #fate.wide .ft-body > .ft-match { width: auto; }
+#fate.wide .ft-main > .ft-send, #fate.wide .ft-main > .ft-sheet, #fate.wide .ft-main > .ft-quote { width: min(760px, calc(100% - 56px)); align-self: center; border-radius: 26px 26px 0 0; }
+/* 만나기: one big card in the middle */
+#fate.wide .ft-v-meet { justify-content: center; }
+#fate.wide .ft-v-meet > .ft-deck { flex: none; width: min(460px, 100%); height: min(700px, calc(100dvh - 230px)); }
+#fate.wide .ft-v-meet > .ft-btns, #fate.wide .ft-v-meet > .ft-send.zap { width: min(460px, 100%); }
+#fate.wide .ft-info b { font-size: 1.8em; }
+/* 대화: the list and the room side by side */
+#fate.wide .ft-v-talk { overflow: hidden; padding-bottom: 20px; }
+#fate.wide .ft-v-talk > .ft-split { max-width: 1240px; flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(280px, 360px) 1fr; gap: 18px; }
+#fate.wide .ft-list { min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 2px 4px 10px; }
+#fate.wide .ft-room { min-height: 0; display: flex; flex-direction: column; overflow: hidden; border-radius: 30px; background: linear-gradient(180deg, rgb(255 255 255 / .55), rgb(255 255 255 / .3)); border: 1px solid rgb(255 255 255 / .8); box-shadow: var(--glass-sh), 0 24px 50px -28px rgb(150 25 75 / .45); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
+#fate.wide .ft-room > .ft-empty { margin: auto; }
+#fate.wide .ft-rhead { display: flex; align-items: center; gap: 9px; padding: 14px 16px; box-shadow: inset 0 -1px 0 var(--hair); }
+#fate.wide .ft-rhead .ft-back { display: none; }
+#fate.wide .ft-rhead .ft-back[data-act="prof"], #fate.wide .ft-rhead .ft-back[data-act="album"] { display: grid; }
+#fate.wide .ft-rscroll { flex: 1; min-height: 0; overflow-y: auto; padding: 10px 20px 14px; display: flex; flex-direction: column; gap: 10px; position: relative; }
+#fate.wide .ft-rscroll > * { flex-shrink: 0; }
+#fate.wide .ft-room > .ft-send, #fate.wide .ft-room > .ft-sheet, #fate.wide .ft-room > .ft-quote, #fate.wide .ft-room > .ft-two { border-radius: 0; }
+#fate.wide .ft-rscroll .ft-hero { margin: -10px -20px 6px; }
+#fate.wide .ft-rscroll .ft-hero > img { max-height: 70vh; object-fit: contain; background: #1d0d1a; }
+#fate.wide .ft-row[data-k] { cursor: pointer; }
+/* 나 · 게시판 · 루비: two columns where it helps */
+#fate.wide .ft-likers { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+#fate.wide .ft-album { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
+#fate.wide .ft-list .ft-row.sel { background: linear-gradient(180deg, rgb(255 255 255 / .95), rgb(255 228 238 / .85)); box-shadow: var(--glass-sh), inset 0 0 0 2px rgb(255 90 146 / .55); }
+/* 📷 a photo on a board post */
+#fate .ft-postpic { margin: 2px 0 0; display: flex; flex-direction: column; gap: 5px; }
+#fate .ft-postpic img { width: 100%; max-height: 360px; object-fit: cover; border-radius: 16px; border: 1px solid rgb(255 255 255 / .85); box-shadow: 0 10px 22px -14px rgb(120 10 60 / .5); }
+#fate .ft-postpic figcaption { font-size: .8em; color: var(--sub); }
+#fate .ft-send .ft-cam { flex: none; width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; font-size: 18px; background: var(--glass-bg); border: 1px solid rgb(255 255 255 / .85); box-shadow: var(--glass-sh); }
+#fate .ft-quote input { flex: 1; min-width: 0; padding: 7px 12px; border-radius: 99px; background: rgb(255 255 255 / .85); }
+#fate .ft-quote button { flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--glass-bg); box-shadow: var(--glass-sh); }
+/* ✎ extra instructions: a small pen in the bar, a sheet under it */
+#fate .ft-pen { width: 32px; height: 32px; font-size: 14px; }
+#fate .ft-pen.on { background: var(--jelly); color: #fff; border-color: rgb(255 255 255 / .6); box-shadow: var(--jelly-sh); }
+#fate .ft-inote { position: relative; z-index: 6; margin: 0 14px 8px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; border-radius: 24px; background: linear-gradient(180deg, rgb(255 255 255 / .97), rgb(255 246 250 / .94)); border: 1px solid rgb(255 255 255 / .9); box-shadow: inset 0 1px 0 #fff, 0 18px 40px -16px rgb(120 15 60 / .5); animation: ft-in .18s; }
+#fate .ft-inote small { color: var(--sub); font-size: .78em; }
+#fate .ft-inote div { display: flex; align-items: center; gap: 8px; }
+#fate .ft-inote .ft-cta { padding: 9px 22px; }
+#fate.full .ft-inote { margin-top: 0; }
+#fate.wide .ft-inote { align-self: center; width: min(760px, calc(100% - 56px)); }
+/* 💬 comments and replies under a post */
+#fate .ft-post .ft-cmt { display: flex; flex-direction: column; gap: 3px; padding-top: 8px; }
+#fate .ft-cmt p { margin: 0; font-size: .95em; line-height: 1.5; white-space: pre-wrap; }
+#fate .ft-cmt.me > p:first-child, #fate .ft-re.me { color: var(--red); }
+#fate .ft-re { margin-left: 14px !important; padding-left: 10px; border-left: 2px solid rgb(255 90 146 / .25); font-size: .9em !important; }
+#fate .ft-reb { align-self: flex-start; font-size: .74em; font-weight: 700; color: var(--sub); padding: 2px 4px; }
+#fate .ft-reb.on { color: var(--red); }
+#fate .ft-post p { white-space: pre-wrap; }
+#fate.wide .ft-body > .ft-chip, #fate.wide .ft-body > .ft-cta, #fate.wide .ft-body > .ft-quiet { width: auto; }
