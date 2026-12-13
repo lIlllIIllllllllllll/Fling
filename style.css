@@ -917,3 +917,6 @@
 #fate.wide .ft-pcol .ft-hero { margin: 0 -12px 8px; border-radius: 22px 22px 0 0; overflow: hidden; }
 #fate.wide .ft-rhead .ft-back[data-act="prof"] { display: none; }
 #fate.wide .ft-split.three .ft-list .ft-row { padding: 8px 10px; }
+/* the photo keeps only name, job and distance; the rest is in the profile beside it */
+#fate.wide .ft-v-meet:has(> .ft-peek) .ft-card .ft-info > p, #fate.wide .ft-v-meet:has(> .ft-peek) .ft-card .ft-info > .ft-tags, #fate.wide .ft-v-meet:has(> .ft-peek) .ft-card .ft-info > .ft-wish, #fate.wide .ft-v-meet:has(> .ft-peek) .ft-card .ft-info > .ft-cross { display: none; }
+#fate.wide .ft-v-meet:has(> .ft-peek) .ft-card .ft-info { padding-bottom: 86px; }
