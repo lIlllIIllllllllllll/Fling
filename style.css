@@ -1,6 +1,6 @@
 @font-face { font-family: 'FateParkDahyeon'; src: url('https://cdn.jsdelivr.net/gh/projectnoonnu/2411-3@1.0/Ownglyph_ParkDaHyun.woff2') format('woff2'); font-weight: normal; font-display: swap; }
 
-/* 페이트 (Fate): a pink sticker of a phone. Blurry pink and lilac behind, dark outlines on everything you can touch. */
+/* 플링 (Fling): a pink sticker of a phone. Blurry pink and lilac behind, dark outlines on everything you can touch. */
 #fate {
     --ink: #1d1323;
     --pink: #ff5c93;
