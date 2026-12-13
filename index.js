@@ -1365,6 +1365,9 @@ ${cats(d).map((k) => `<div class="ft-line static"><span>${esc(k.name)}</span><in
 <label class="ft-field col"><span>새 항목</span><input data-catnew="name" placeholder="예: 발 사이즈, 마력 속성, 전생" autocomplete="off"></label>
 <label class="ft-field col"><span>내 값 (안 적어도 돼요)</span><input data-catnew="mine" placeholder="예: 240" autocomplete="off"></label>
 <button class="ft-cta" data-act="cat-add">${busy('cat') ? '만드는 중…' : '만들기'}</button>` };
+    if (ui.edit === 'saved') { const list = cfg().meSaved ?? []; return { body: `${top('💾 저장한 프로필', '', '모든 챗에서 같이 써요. 불러오면 이 챗의 내 프로필과 이끌림이 바뀌어요')}
+<button class="ft-cta" data-act="me-save">지금 프로필 저장하기</button>
+${list.map((x, i) => `<div class="ft-line static"><span class="ft-av">${x.me?.pics?.[0]?.img ? `<img src="${esc(x.me.pics[0].img)}" alt="">` : '🙂'}</span><b>${esc(x.label)}</b><button class="ft-chip" data-act="me-load" data-k="${i}">불러오기</button><button class="ft-mini" data-act="me-del" data-k="${i}" aria-label="지우기">✕</button></div>`).join('') || '<p class="ft-sys">아직 저장한 프로필이 없어요</p>'}` }; }
     if (ui.edit === 'hobby') return { body: `${top('🎨 취미 · 관심사', `${(d.me.hobbies ?? []).length}/8`, '세 개 이상 고르면 완성도가 올라가요. 상대가 보고 얘기를 꺼내요')}${chips('hobby', HOBBY, (k) => (d.me.hobbies ?? []).includes(k))}` };
     if (ui.edit === 'rated') return { body: `${top('⭐ 받은 후기', `${ratedAvg(d)}점`, '직접 만난 사람이 남긴 후기예요. 평균이 좋으면 좋아요를 더 받아요')}${ratedMe(d).map((r) => `<div class="ft-post"><small>${esc(r.who)} · ${'★'.repeat(r.n)}${'☆'.repeat(5 - r.n)}</small><p>${esc(sh(r))}</p></div>`).join('')}` };
     if (ui.edit === 'lib' || ui.edit === 'mine') {
@@ -1407,6 +1410,7 @@ ${[['ping', '먼저 연락 옴', '본편 답이 온 뒤 가끔 이어진 사람�
     const full = Math.round(fullness(d) * 100), rv = ratedMe(d);
     const quizCard = !d.me.auto && full < 30 ? '<button class="ft-quizcard" data-act="quiz-start"><b>🎲 1분 성향 검사로 자동 작성</b><small>질문 10개에 답하면 프로필이 채워져요</small></button>' : '';
     return { body: `${quizCard}<div class="ft-full" data-tip="많이 채울수록 좋아요를 더 받아요"><b>프로필 완성도 ${full}%${d.me.auto ? ' <em class="ft-auto">🎲 자동 작성</em>' : ''}${d.me.hide?.all ? ' <em class="ft-auto">🙈 비공개</em>' : ''}</b><span><i style="width:${full}%"></i></span></div>
+${line('saved', '💾 저장한 프로필', (cfg().meSaved ?? []).length ? `${cfg().meSaved.length}개` : '저장 · 불러오기', '지금 프로필을 저장해 두면 다른 챗에서 그대로 불러올 수 있어요')}
 <label class="ft-field"><span>플링 이름</span><input data-me="name" value="${esc(d.me.name ?? '')}" placeholder="${d.me.alias ? '가명 · 별명을 적어 주세요' : esc(c.name1)}"></label>
 <button class="ft-line" data-act="alias" data-tip="진짜 이름은 전달되지 않고 가명만 보여요. 상대도 가명인 걸 알아서 좋아요와 호감이 조금 줄 수 있어요"><span>🎭 가명으로 쓰기</span><b>${d.me.alias ? '켬' : '끔'}</b><i class="ft-sw${d.me.alias ? ' on' : ''}"></i></button>
 ${oriOn() ? `<div class="ft-line static wishes" data-tip="상대가 이성애 · 동성애로 정해져 있으면 이어질지가 달라져요"><span>내 성별</span>${chips('mysex', [['f', '여'], ['m', '남']], (k) => mySex(d) === k)}</div>` : ''}
@@ -1596,6 +1600,9 @@ function onClick(e) {
     else if (act === 'judge') return judge();
     else if (act === 'cat-add') { const v = (n) => document.querySelector(`#fate [data-catnew="${n}"]`)?.value ?? ''; if (!v('name').trim()) return toast('항목 이름을 적어 주세요'); catAdd(v('name'), v('mine')); }
     else if (act === 'cat-del') { if (globalThis.confirm && !globalThis.confirm('이 항목을 지울까요?')) return; d.cats = cats(d).filter((x) => x.id !== k); save(); setStory(); }
+    else if (act === 'me-save') { const s = cfg(), label = (d.me.name?.trim() || myName()) + (d.me.bio ? ` · ${cut(d.me.bio, 14)}` : ''); s.meSaved = [{ label, me: JSON.parse(JSON.stringify(d.me)), want: JSON.parse(JSON.stringify(d.want)), at: Date.now() }, ...(s.meSaved ?? [])].slice(0, 12); saveCfg(); toast('💾 프로필을 저장했어요'); }
+    else if (act === 'me-load') { const x = cfg().meSaved?.[Number(k)]; if (x && sure('이 챗의 내 프로필을 저장한 걸로 바꿀까요?')) { d.me = { ...d.me, ...JSON.parse(JSON.stringify(x.me)) }; d.want = { ...d.want, ...JSON.parse(JSON.stringify(x.want ?? {})) }; save(); setStory(); toast('불러왔어요'); ui.edit = ''; } }
+    else if (act === 'me-del') { const s = cfg(); if (s.meSaved?.[Number(k)] && sure('저장한 프로필을 지울까요?')) { s.meSaved.splice(Number(k), 1); saveCfg(); } }
     else if (act === 'mysex') { d.me.sex = k; save(); setStory(); }
     else if (act === 'wish') { d.me.wish = d.me.wish === k ? '' : k; save(); }
     else if (act === 'on') { toggleIn(d.want.on, k, 5); d.want.off = d.want.off.filter((x) => x !== k); save(); }
