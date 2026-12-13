@@ -526,7 +526,7 @@ ${u} is on Fling right now, wherever the story places them. ${u}'s profile: ${me
 ${u} is looking for men${d.want.ages.length ? ` in their ${d.want.ages.map((a) => (a === 40 ? '40s or older' : `${a}s`)).join(' or ')}` : ''}. Drawn to: ${list(d.want.on)}. Put off by: ${list(d.want.off)}.${d.want.cond ? ` Conditions ${u} set: ${cut(d.want.condEn || d.want.cond, 300)}.` : ''}
 ${d.me.area ? `${u} set Fling's search area to "${d.me.areaEn || d.me.area}": the men live there or are there now, and km is how far that is from ${u}.\n` : ''}Learned from ${u}'s swipes — keeps liking: ${list(t.up)}; keeps passing on: ${list(t.down)}.${wishOf(d.me.wish) ? `\n${u} is on Fling for ${wishOf(d.me.wish)[2]}: most of the men want the same, one or two want something else.` : ''}
 
-Invent ${n ? `${n} men ${u} could come across` : 'the men described below'}: background people who live in this world, near where ${u} is now, none of them anyone from the story so far (not: ${list(taken)}). ${n ? `Three lean toward what ${u} is drawn to and has been liking; two are different on purpose. ` : ''}Model each on a recognisable kind of figure from well-known dramas, films, novels or games of this genre, the sort a fan would place at once, with a new name and a life of his own; no existing character appears as himself. Names, jobs, money and details belong to this world. They are strangers: none of them knows anything about ${u}'s private life, the main characters' secrets, or what has happened in the story. Fling is adults-only: every man is 20 or older. Flirts, players, smooth talkers, shy ones, lonely ones and sincere ones all mix, but they came to Fling in good faith and want to be liked: bios and openers are friendly and inviting, never cold or rude unless that is truly who he is.${own ? `\nOne of the cards is this specific person, fitted into this world but keeping his name, looks and nature; mark him "mine":true — ${own.name}: ${cut(own.desc, 1500)}${own.avatar ? ' (he has his own photo; take his looks only from this description)' : ''}` : ''}${lucky ? `\nOne of the cards is an unusually strong fit for everything ${u} is drawn to; mark him "lucky":true.` : ''}
+Invent ${n ? `${n} men ${u} could come across` : 'the men described below'}: background people who live in this world, near where ${u} is now, none of them anyone from the story so far (not: ${list(taken)}). ${n ? `Three lean toward what ${u} is drawn to and has been liking; two are different on purpose. ` : ''}Model each on a recognisable kind of figure from well-known dramas, films, novels or games of this genre, the sort a fan would place at once, with a new name and a life of his own; no existing character appears as himself. Names, jobs, money and details belong to this world. They are strangers: none of them knows anything about ${u}'s private life, the main characters' secrets, or what has happened in the story. Fling is adults-only: every man is 20 or older. Flirts, players, smooth talkers, shy ones, lonely ones and sincere ones all mix, but they came to Fling in good faith and want to be liked: bios and openers are friendly and inviting, never cold or rude unless that is truly who he is.${own ? `\nOne of the cards is this specific person, fitted into this world but keeping his name, looks and nature; mark him "mine":true — ${own.name}: ${cut(own.desc, 1500)}${own.avatar ? ' (he has his own photo; take his looks only from this description)' : ''}${own.ref ? `\n[Reference the user linked for him — draw his background, the people and places he belongs to, and details from it where they fit]\n${cut(own.ref, 8000)}\n[/Reference]` : ''}` : ''}${lucky ? `\nOne of the cards is an unusually strong fit for everything ${u} is drawn to; mark him "lucky":true.` : ''}
 ${originLine()}${packText(d, taken)}
 Write name, job, bio, badges, opener and app.what in ${outLang()}. Keep every card short; no two men alike.
 JSON: {"world":"one English sentence naming the setting and era","app":{"what":"what Fling is in this world, under 12 words"},"cards":[${n ? cardJson(u) : ''}]${knock ? `,"knocks":[${knock} in the same card format who already swiped right on ${u} and write first without waiting for a match; opener is that first message${oriOn() ? `; each of them is into ${u}, never one whose orient rules ${u} out` : ''}]` : ''}}`, noteFor('meet'));
@@ -535,7 +535,7 @@ JSON: {"world":"one English sentence naming the setting and era","app":{"what":"
     const cards = await showCards(arr(o?.cards)), knocks = await showCards(arr(o?.knocks).filter((k) => intoMe(k, d)).slice(0, 2));
     if (o?.world) d.world = String(o.world).slice(0, 300);
     if (o?.app?.what) { const what = String(o.app.what).slice(0, 60); d.app = { what, v: await tr(what) || undefined }; }
-    if (own) { const mine = cards.find((x) => x.mine) ?? cards.find((x) => x.name === own.name); if (mine) { mine.name = own.name; if (own.avatar) { const i = String(mine.img ?? '').indexOf('/pack/'); if (i >= 0) { let f = ''; try { f = decodeURIComponent(mine.img.slice(i + 6)); } catch (e) { /* odd address */ } d.usedPics = (d.usedPics ?? []).filter((x) => x !== f); } mine.img = own.avatar; delete mine.by; delete mine.faces; } if (own.botFile) { mine.botFile = own.botFile; (d.libUsed ??= []).push(own.botFile); } else own.used = true; } }
+    if (own) { const mine = cards.find((x) => x.mine) ?? cards.find((x) => x.name === own.name); if (mine) { mine.name = own.name; if (own.avatar) { const i = String(mine.img ?? '').indexOf('/pack/'); if (i >= 0) { let f = ''; try { f = decodeURIComponent(mine.img.slice(i + 6)); } catch (e) { /* odd address */ } d.usedPics = (d.usedPics ?? []).filter((x) => x !== f); } mine.img = own.avatar; delete mine.by; delete mine.faces; } if (own.ref) mine.ref = cut(own.ref, 6000); if (own.botFile) { mine.botFile = own.botFile; (d.libUsed ??= []).push(own.botFile); } else own.used = true; } }
     if (lucky && cards.length) d.lucky = false;
     for (const c of cards) { c.liked = !!(c.mine || c.lucky) || Math.random() < clamp(.3 + .14 * fitOf(c, d) + (d.judge ? (d.judge.pass ? .06 : -.06) : 0) + .12 * fullness(d) - (aliasOn(d) ? .05 : 0) + (ratedMe(d).length ? (ratedAvg(d) - 3) * .04 : 0), .12, .85); if (!intoMe(c, d)) c.liked = false; c.shown = c.liked && Math.random() < .6; }
     for (const k of knocks) { d.people[k.id] = { ...k, like: clamp(22 + 5 * fitOf(k, d), 10, 40), msgs: [{ t: k.opener || '…', ...(k.v?.opener ? { v: k.v.opener } : {}) }], status: 'knock', unread: 1, since: now(d), sinceTurn: turnNo() }; if (k.botFile) setTimeout(() => detail(k.id), 0); toast(`💌 ${k.name}님이 먼저 연락했어요`); }
@@ -567,7 +567,7 @@ function comeBack(d) {
     const c = pool[Math.floor(Math.random() * pool.length)]; d.passed = d.passed.filter((x) => x !== c);
     d.deck.splice(1 + Math.floor(Math.random() * d.deck.length), 0, { ...c, again: true });
 }
-// 📚 a lorebook entry as a character: pick the book, then the entry
+// 📚 the names of all lorebooks, for the reference picker
 async function loreBooks() {
     ui.lore = { books: null };
     let names = [];
@@ -575,11 +575,14 @@ async function loreBooks() {
     if (!names.length) try { const r = await fetch('/api/settings/get', { method: 'POST', headers: ctx().getRequestHeaders(), body: '{}' }); names = (await r.json())?.world_names ?? []; } catch (e) { /* no list */ }
     ui.lore = { books: names }; if (!names.length) toast('로어북을 못 찾았어요'); render();
 }
-async function loreEntries(name) {
-    ui.lore = { ...ui.lore, book: name, entries: null }; render(); if (!name) return;
-    try { const book = await ctx().loadWorldInfo(name); ui.lore.entries = Object.values(book?.entries ?? {}).filter((e) => e.content).map((e) => ({ title: (e.comment || (e.key ?? []).join(', ') || '이름 없는 항목').slice(0, 40), name: (e.comment || e.key?.[0] || '').trim().slice(0, 24), content: e.content })); }
-    catch (e) { ui.lore.entries = []; toast('로어북을 못 읽었어요'); }
-    render();
+// 📎 a lorebook or a character card linked as reference for the profile the AI writes
+const refPick = (c) => `<div class="ft-ref"><p class="ft-label" data-tip="고른 로어북 · 카드를 AI가 참고해서 이 사람 프로필을 만들어요. 안 골라도 돼요">📎 참고 연결 (선택)</p><label class="ft-field col"><span>로어북 (월드 인포)</span><select data-ref="book"><option value="">${ui.lore?.books ? '없음' : '불러오는 중…'}</option>${(ui.lore?.books ?? []).map((x) => `<option value="${esc(x)}"${ui.ref?.book === x ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></label><label class="ft-field col"><span>캐릭터 카드</span><select data-ref="card"><option value="">없음</option>${(c.characters ?? []).map((x, i) => `<option value="${i}"${ui.ref?.card === String(i) ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label></div>`;
+async function refText() {
+    const c = ctx(), r = ui.ref ?? {}, out = [];
+    if (r.book) try { const book = await c.loadWorldInfo(r.book); const t = Object.values(book?.entries ?? {}).filter((e) => !e.disable && e.content).map((e) => `## ${e.comment || (e.key ?? []).join(', ')}\n${e.content}`).join('\n'); if (t) out.push(`Lorebook "${r.book}":\n${t}`); } catch (e) { /* book gone */ }
+    const ch = r.card !== undefined && r.card !== '' ? c.characters?.[Number(r.card)] : null;
+    if (ch) out.push(`Character card "${ch.name}":\n${[ch.description, ch.personality, ch.scenario].filter(Boolean).join('\n')}`);
+    return cut(out.join('\n\n'), 12000);
 }
 // 🧸 a character I put in: one AI call writes his card now, and he is first in the deck
 async function makeOwn(key) {
@@ -671,7 +674,7 @@ ${worldText()}
 
 He already exists. Everything below stays true; build on it and on what he has said so far.
 ${manText(p, d)}
-${src ? `\n[Source character sheet — this is who he is. The sheet you write is a faithful condensation of it: his looks, nature, voice, history and wounds stay his. Change only what cannot exist in this story's world, and nothing about {{user}} in it applies here: he has only just met ${myName()} on Fling.]\n${src.slice(0, 40000)}\n[/Source character sheet]\n` : ''}
+${p.ref ? `\n[Reference the user linked for him — keep his sheet consistent with it]\n${p.ref}\n[/Reference]\n` : ''}${src ? `\n[Source character sheet — this is who he is. The sheet you write is a faithful condensation of it: his looks, nature, voice, history and wounds stay his. Change only what cannot exist in this story's world, and nothing about {{user}} in it applies here: he has only just met ${myName()} on Fling.]\n${src.slice(0, 40000)}\n[/Source character sheet]\n` : ''}
 Thread so far (oldest first):
 ${thread(p.msgs, p.name, 20) || '(nothing yet)'}
 
@@ -1400,12 +1403,11 @@ ${list.map((x, i) => `<div class="ft-line static"><span class="ft-av">${x.me?.pi
     if (ui.edit === 'lib' || ui.edit === 'mine') {
         const l = lib(), k = ui.addKind ?? 'file', n = l.bots.length + l.pics.length + d.mine.length;
         const form = k === 'file' ? `<label class="ft-pic"><span>${busy('lib') ? '올리는 중…' : '＋ 그림 · 봇카드 파일 고르기 (여러 개)'}</span><input type="file" accept="image/*" multiple data-lib-add hidden></label>`
-            : k === 'lore' ? `<label class="ft-field col"><span>로어북 (월드 인포)</span><select data-pick="lore-book"><option value="">${ui.lore?.books ? '로어북 고르기' : '불러오는 중…'}</option>${(ui.lore?.books ?? []).map((x) => `<option value="${esc(x)}"${ui.lore?.book === x ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></label>${ui.lore?.book ? `<label class="ft-field col"><span>항목</span><select data-pick="lore-entry"><option value="">${ui.lore.entries ? '캐릭터 항목 고르기' : '불러오는 중…'}</option>${(ui.lore.entries ?? []).map((x, i) => `<option value="${i}">${esc(x.title)}</option>`).join('')}</select></label>` : ''}`
             : k === 'link' ? `<label class="ft-field col"><span>내 캐릭터 카드에서</span><select data-pick="char"><option value="">고르기</option>${(c.characters ?? []).map((x, i) => `<option value="${i}">${esc(x.name)}</option>`).join('')}</select></label>`
             : `<form class="ft-form" data-act="mine-add"><input name="name" placeholder="이름" autocomplete="off"><textarea name="desc" rows="4" placeholder="어떤 사람인지 아무렇게나 (외모 · 성격 · 하는 일 · 말투)"></textarea><label class="ft-pic"><span>📷 사진 넣기 (선택)</span><input name="pic" type="file" accept="image/*" hidden></label><button class="ft-cta">${busy('mine') ? '올리는 중…' : '넣기'}</button></form>`;
         return { body: `${top('🧸 캐릭터 넣기', `${n}개`, '넣으면 AI가 바로 한 번 프로필을 만들어 만나기 맨 앞 카드로 띄워요. 여러 개를 한꺼번에 넣었으면 「지금 만들기」를 누르세요. 그림은 사람을 찾을 때 어울리는 사람에게 붙어요. 그림 · 봇카드는 모든 챗, 설명 · 카드 연결 · 로어북은 이 챗에서 써요')}
-${chips('add-kind', [['file', '그림 · 봇카드'], ['desc', '설명 쓰기'], ['link', '카드 연결'], ['lore', '로어북']], (x) => x === k)}
-${form}
+${chips('add-kind', [['file', '그림 · 봇카드'], ['desc', '설명 쓰기'], ['link', '카드 연결']], (x) => x === k)}
+${k === 'desc' || k === 'link' ? (ui.lore ? '' : (setTimeout(loreBooks, 0), '')) + refPick(c) : ''}${form}
 ${l.bots.map((x) => `<div class="ft-line static"><img class="ft-thumb" src="${esc(x.img)}" alt=""><b>${esc(x.name)}<small> ${(d.libUsed ?? []).includes(x.img) ? '카드로 나왔어요' : '기다리는 중'}</small></b>${(d.libUsed ?? []).includes(x.img) ? '' : `<button class="ft-chip on" data-act="own-now" data-k="l:${x.id}">${busy('find') ? '만드는 중…' : '지금 만들기'}</button>`}<button class="ft-mini" data-act="lib-del" data-k="${x.id}" aria-label="빼기">✕</button></div>`).join('')}
 ${l.pics.map((x) => `<div class="ft-line static"><img class="ft-thumb" src="${esc(x.img)}" alt=""><input data-lib="${x.id}" value="${esc(x.look)}" placeholder="어떤 그림인지 (머리색 · 분위기)"><button class="ft-mini" data-act="lib-del" data-k="${x.id}" aria-label="빼기">✕</button></div>`).join('')}
 ${d.mine.map((m, i) => `<div class="ft-line static">${m.avatar ? `<img class="ft-thumb" src="${esc(m.avatar)}" alt="">` : ''}<b>${esc(m.name)}<small> ${m.used ? '카드로 나왔어요' : '기다리는 중'}</small></b>${m.used ? '' : `<button class="ft-chip on" data-act="own-now" data-k="m:${i}">${busy('find') ? '만드는 중…' : '지금 만들기'}</button>`}<button class="ft-mini" data-act="mine-del" data-k="${i}" aria-label="빼기">✕</button></div>`).join('')}` };
@@ -1611,7 +1613,7 @@ function onClick(e) {
         toast(t ? '✎ 추가 지시를 저장했어요' : '✎ 추가 지시를 지웠어요');
     }
     else if (act === 'bpic-x') { ui.bPic = ''; ui.bLook = ''; }
-    else if (act === 'add-kind') { ui.addKind = k; if (k === 'lore' && !ui.lore?.books) loreBooks(); }
+    else if (act === 'add-kind') { ui.addKind = k; if ((k === 'desc' || k === 'link') && !ui.lore?.books) loreBooks(); }
     else if (act === 'b-man') {
         const b = d.board.find((x) => x.id === k), man = b?.man; if (!man) return;
         const live = Object.values(d.people).find((p) => p.name === man && p.status !== 'gone');
@@ -1660,11 +1662,10 @@ function onChange(e) {
     else if (t.dataset?.me && d) { const k = t.dataset.me; d.me[k] = String(t.value).slice(0, k === 'more' ? 1000 : 200); if (k !== 'name' && k !== 'area') delete d.me.auto; save(); if (k === 'name') setStory(); if (k === 'more' || k === 'area' || k === 'job') tr(d.me[k], 'en').then((en) => { d.me[`${k}En`] = en || ''; save(); }); }
     else if (t.dataset?.cat && d) { const x = cats(d).find((y) => y.id === t.dataset.cat); if (x) { x.mine = String(t.value).trim().slice(0, 60); x.mineEn = ''; save(); toEn(x.mine).then((en) => { x.mineEn = en || x.mine; save(); setStory(); }); } }
     else if (t.dataset?.want && d) { d.want.cond = String(t.value).slice(0, 300); save(); tr(d.want.cond, 'en').then((en) => { d.want.condEn = en || ''; save(); }); }
-    else if (t.dataset?.pick === 'lore-book') loreEntries(t.value);
-    else if (t.dataset?.pick === 'lore-entry' && d && t.value !== '') { const e = ui.lore?.entries?.[Number(t.value)]; if (e) { d.mine.push({ name: e.name || e.title, desc: cut(e.content, 2000) }); save(); makeOwn(`m:${d.mine.length - 1}`); } }
+    else if (t.dataset?.ref) { ui.ref = { ...(ui.ref ?? {}), [t.dataset.ref]: t.value }; return; }
     else if (t.dataset?.pick === 'char' && d && t.value !== '') {
         const c = ctx(), ch = c.characters?.[Number(t.value)]; if (!ch) return;
-        d.mine.push({ name: ch.name, desc: cut(`${ch.description ?? ''} ${ch.personality ?? ''}`, 2000), avatar: ch.avatar ? (c.getThumbnailUrl?.('avatar', ch.avatar) ?? '') : '' }); save(); makeOwn(`m:${d.mine.length - 1}`);
+        refText().then((ref) => { d.mine.push({ name: ch.name, desc: cut(`${ch.description ?? ''} ${ch.personality ?? ''}`, 2000), avatar: ch.avatar ? (c.getThumbnailUrl?.('avatar', ch.avatar) ?? '') : '', ...(ref ? { ref } : {}) }); save(); makeOwn(`m:${d.mine.length - 1}`); });
     }
 }
 function onSubmit(e) {
@@ -1692,7 +1693,7 @@ async function addMine(f) {
         try { avatar = await upPic(file); } catch (e) { toast(`사진을 못 올렸어요: ${e?.message ?? e}`); }
         done('mine', job); if (!avatar) return render();
     }
-    d.mine.push({ name: name.slice(0, 24), desc: desc.slice(0, 2000), avatar }); save(); makeOwn(`m:${d.mine.length - 1}`);
+    const ref = await refText(); d.mine.push({ name: name.slice(0, 24), desc: desc.slice(0, 2000), avatar, ...(ref ? { ref } : {}) }); save(); makeOwn(`m:${d.mine.length - 1}`);
 }
 // the picture is shrunk and kept in SillyTavern's own image folder, so the chat stays small
 async function upPic(file, tag = 'mine') {

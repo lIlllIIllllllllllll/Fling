@@ -925,3 +925,5 @@
 #fate.wide .ft-v-meet:has(> .ft-peek) > .ft-deck { width: auto; height: 100%; aspect-ratio: 5 / 7; justify-self: center; }
 #fate .ft-chip.ft-inbox { position: relative; align-self: center; margin-bottom: 4px; }
 #fate .ft-chip.ft-inbox .ft-dot { position: absolute; top: -2px; right: -2px; }
+#fate .ft-ref { margin: 4px 0 8px; padding: 10px 12px 4px; border-radius: 18px; background: rgb(255 255 255 / .45); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .8); }
+#fate .ft-ref .ft-label { margin-top: 0; }
