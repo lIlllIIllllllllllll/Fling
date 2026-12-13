@@ -13,3 +13,5 @@
 아를로 랑닉.png = https://kkangtong.xyz/posts/173800
 리버 엔젤.png = https://kkangtong.xyz/posts/173799
 아논 피닉스.png = https://kkangtong.xyz/posts/173798
+기해랑.png = https://kkangtong.xyz/posts/176290
+아드리안 폰 아이젠베르크.png = https://kkangtong.xyz/posts/81234
