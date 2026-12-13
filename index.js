@@ -65,7 +65,7 @@ const hid = (d, k) => !!d.me.hide?.all || !!d.me.hide?.[k];
 // how much of my profile is filled in: 0 to 1; a fuller profile gets liked a little more often
 function fullness(d) {
     const m = d.me, i = m.info ?? {}, got = [!hid(d, 'pics') && (m.pics ?? []).length, !hid(d, 'about') && m.bio, !hid(d, 'about') && m.more, m.tags.length, m.wish, !hid(d, 'info') && m.height, !hid(d, 'info') && m.job, !hid(d, 'hobby') && (m.hobbies ?? []).length >= 3, ...INFO.map(([k]) => !hid(d, 'info') && i[k])];
-    const f = m.auto ? .5 : got.filter(Boolean).length / got.length;
+    const f = m.auto ? .5 - .08 * HIDE.slice(1).filter(([k]) => hid(d, k)).length : got.filter(Boolean).length / got.length;
     return m.hide?.all ? f * .3 : f;
 }
 // what the men I met in person said about me afterwards, newest first
@@ -576,7 +576,7 @@ async function reply(id, nudge = false, wantMission = false) {
 ${promptOf()}
 ${moodText()}
 Rubies are Fling's currency; people send them as gifts and put them up as rewards for missions.${p.mission && !claim ? `\nMission you have put up for ${u}, still open: "${p.mission.t}" (${p.mission.r} rubies).` : ''}
-Things sent besides words show in the thread in square brackets, like [sent a photo: ...]. Treat them as the real thing you just received.${keptPosts(d).length ? `\nPosts on Fling's anonymous board that everyone has been talking about — you read them too. Nobody knows who wrote what, though you may have a guess: ${keptPosts(d).slice(0, 5).map((b) => `"${cut(b.t, 140)}"`).join(' / ')}. Bring one up only if it comes naturally.` : ''}
+Things sent besides words show in the thread in square brackets, like [sent a photo: ...]. Treat them as the real thing you just received.${(() => { const ps = [...d.board.filter((x) => x.mine && x.pub), ...keptPosts(d).filter((x) => !(x.mine && x.pub))].slice(0, 6); return ps.length ? `\nPosts on Fling's board that everyone has been talking about — you read them too: ${ps.map((x) => `${x.mine && x.pub ? `(posted openly by ${u}) ` : x.man === p.name ? '(your own post, under your name) ' : x.pub && x.man ? `(posted openly by ${x.man}) ` : '(anonymous) '}"${cut(x.t, 140)}"`).join(' / ')}. Anonymous posts: nobody knows who wrote them, though you may have a guess. Bring one up only if it comes naturally.` : ''; })()}
 
 Thread (oldest first):
 ${thread(p.msgs, p.name, 30) || '(nothing yet)'}
