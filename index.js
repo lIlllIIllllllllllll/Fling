@@ -352,16 +352,51 @@ const shc = (c, k) => c?.v?.[k] ?? c?.[k] ?? '';
 
 // ---------- 📖 what Fling reads about the world ----------
 // the setting digest stands in for the lorebooks; the chat is read only as far as the setting allows
+const bookText = (book) => Object.values(book?.entries ?? {}).filter((e) => !e.disable && e.content).map((e) => `## ${e.comment || (e.key ?? []).join(', ')}\n${e.content}`).join('\n');
+async function loreAll() {
+    const c = ctx(), names = new Set(), ch = c.characters?.[c.characterId];
+    if (ch?.data?.extensions?.world) names.add(ch.data.extensions.world);
+    if (c.chatMetadata?.world_info) names.add(c.chatMetadata.world_info);
+    try { const wi = await import('/scripts/world-info.js'); for (const n of wi.selected_world_info ?? []) names.add(n); } catch (e) { /* only the card's and the chat's books */ }
+    let text = ''; for (const n of names) { try { const t = bookText(await c.loadWorldInfo(n)); if (t) text += `${t}\n`; } catch (e) { /* book gone */ } }
+    return text;
+}
+// 📚 the lorebooks as they are, not condensed: everything in them is then known on Fling, secrets included
+async function rawBible() {
+    const d = data(); if (!d || busy('bible')) return;
+    const job = begin('bible'), cid = here(); render();
+    try {
+        const who = ctx().characters?.[ctx().characterId]?.name ?? 'the main character', t = (await loreAll()).replace(/\{\{char\}\}|<BOT>/gi, who).trim(); still(cid); if (!t) throw new Error('이 챗에 켜져 있는 로어북이 없어요');
+        d.bible = t.slice(0, 60000); toast(`📚 로어북을 그대로 가져왔어요 · ${d.bible.length.toLocaleString()}자${t.length > 60000 ? ' (너무 길어 뒤는 잘렸어요)' : ''}`);
+    } catch (e) { toast(`못 가져왔어요: ${e?.message ?? e}`); }
+    done('bible', job); if (here() === cid) save(); render();
+}
+// 📚 my own profile, written once from a lorebook: only what I would put on a public dating profile
+async function meFromBook() {
+    const d = data(), c = ctx(), name = ui.ref?.book; if (!d || busy('mebook')) return; if (!name) return toast('로어북을 골라 주세요');
+    const job = begin('mebook'), cid = here(), u = c.name1; render();
+    try {
+        const t = bookText(await c.loadWorldInfo(name)); if (!t) throw new Error('읽을 내용이 없어요');
+        const persona = String(c.powerUserSettings?.persona_description ?? '').trim();
+        const o = jsonOf(await ask('You write one person\'s dating-app profile from story notes. Answer with JSON only, no other text.', `[Notes]\n${t.slice(0, 60000)}\n[/Notes]${persona ? `\n[Persona of ${u}]\n${cut(persona, 3000)}\n[/Persona]` : ''}
+
+${u} is joining Fling, a dating app, and fills in a profile. Write it from what the notes say about ${u}; ignore what is about other people or the plot. It is what ${u} would put on a public dating profile: looks, work, tastes, manner. Leave out secrets, hidden identities, private history, wounds and anything ${u} would not tell a stranger. Where the notes say nothing, pick what fits ${u} or leave it empty.
+JSON: {"bio_ko":"one short, offhand profile line in Korean","bio_en":"the same line in English","more_ko":"two or three sentences of self-introduction in Korean: age, work, looks, what they like","more_en":"the same in English","job_ko":"job in a few Korean words","job_en":"the same in English","height":cm as a number or null,"tags":[up to five of: ${keys(TRAITS).join(', ')}],"wealth":"${keys(WEALTH).join('|')} or empty","hobbies":[up to six of: ${keys(HOBBY).join(', ')}],"info":{${INFO.map(([k, , opts]) => `"${k}":"${keys(opts).join('|')} or empty"`).join(',')}}}`));
+        still(cid); if (!o) throw new Error('답을 못 읽었어요');
+        const pick = (v, pool, n) => (Array.isArray(v) ? v : []).map((x) => String(x).toLowerCase().trim()).filter((x, i, a) => pool.includes(x) && a.indexOf(x) === i).slice(0, n), low = (v) => String(v ?? '').toLowerCase().trim(), m = d.me;
+        m.bio = line1(o.bio_ko || o.bio_en).slice(0, 200); m.bioEn = line1(o.bio_en).slice(0, 300); m.more = String(o.more_ko || o.more_en || '').trim().slice(0, 1000); m.moreEn = String(o.more_en ?? '').trim().slice(0, 1500); m.job = line1(o.job_ko || o.job_en).slice(0, 200); m.jobEn = line1(o.job_en).slice(0, 200);
+        m.height = clamp(Math.round(Number(o.height)) || 0, 0, 230) || 0; m.tags = pick(o.tags, keys(TRAITS), 5); m.wealth = keys(WEALTH).includes(low(o.wealth)) ? low(o.wealth) : ''; m.hobbies = pick(o.hobbies, keys(HOBBY), 8);
+        m.info = Object.fromEntries(INFO.map(([k, , opts]) => [k, keys(opts).includes(low(o.info?.[k])) ? low(o.info[k]) : '']).filter(([, v]) => v)); delete m.auto;
+        ui.edit = ''; toast('📚 로어북으로 프로필을 채웠어요. 고칠 곳은 직접 고쳐 주세요');
+    } catch (e) { toast(`못 만들었어요: ${e?.message ?? e}`); }
+    done('mebook', job); if (here() === cid) { save(); setStory(); } render();
+}
 async function makeBible() {
     const c = ctx(), d = data(); if (!d || busy('bible')) return;
     const job = begin('bible'), cid = here(); render();
     try {
-        const names = new Set(), ch = c.characters?.[c.characterId];
-        if (ch?.data?.extensions?.world) names.add(ch.data.extensions.world);
-        if (c.chatMetadata?.world_info) names.add(c.chatMetadata.world_info);
-        try { const wi = await import('/scripts/world-info.js'); for (const n of wi.selected_world_info ?? []) names.add(n); } catch (e) { /* only the card's and the chat's books */ }
-        let text = ch ? `## Main character card: ${ch.name}\n${ch.description ?? ''}\n${ch.scenario ?? ''}\n` : '';
-        for (const n of names) { const book = await c.loadWorldInfo(n); for (const e of Object.values(book?.entries ?? {})) if (!e.disable && e.content) text += `## ${e.comment || (e.key ?? []).join(', ')}\n${e.content}\n`; }
+        const ch = c.characters?.[c.characterId];
+        const text = `${ch ? `## Main character card: ${ch.name}\n${ch.description ?? ''}\n${ch.scenario ?? ''}\n` : ''}${await loreAll()}`;
         if (!text.trim()) throw new Error('읽을 로어북이나 카드가 없어요');
         const res = await ask('You condense world notes into a short setting digest. Plain text only.', `[Lorebook]\n${text.slice(0, 80000)}\n[/Lorebook]\n\nWrite a setting digest that a dating app living inside this world needs, in English, under 350 words: era and place; how society is ordered (classes, factions, laws on courtship); how people send messages and meet; money and what counts as poor or rich; common jobs; how names sound; notable places to meet; anything dangerous or forbidden. Facts only, no story.\nWrite only what an ordinary stranger living there would know. Where the notes hold a secret, a twist, a hidden identity, a private history or anything about the main characters' personal lives, leave it out completely; do not hint that something was left out.`);
         still(cid); if (!String(res ?? '').trim()) throw new Error('빈 답');
@@ -1732,6 +1767,7 @@ ${cats(d).map((k) => `<div class="ft-line static"><span>${esc(nm(k))}</span><inp
 ${list.map((x, i) => `<div class="ft-line static"><span class="ft-av">${x.me?.pics?.[0]?.img ? `<img src="${esc(x.me.pics[0].img)}" alt="">` : '🙂'}</span><b>${esc(x.label)}</b><button class="ft-chip" data-act="me-load" data-k="${i}">불러오기</button><button class="ft-mini" data-act="me-del" data-k="${i}" aria-label="지우기">✕</button></div>`).join('') || '<p class="ft-sys">아직 저장한 프로필이 없어요</p>'}` }; }
     if (ui.edit === 'cards') { const list = cfg().cardSaved ?? []; return { body: `${top('💾 저장한 카드', '', '모든 챗에서 같이 써요. 불러오면 만나기 맨 앞에 떠요')}
 ${list.map((x, i) => `<div class="ft-line static"><span class="ft-av">${pic(x, true)}</span><b>${esc(nm(x))}${x.age ? `, ${esc(x.age)}` : ''}</b><button class="ft-chip" data-act="card-load" data-k="${i}">불러오기</button><button class="ft-mini" data-act="card-del" data-k="${i}" aria-label="지우기">✕</button></div>`).join('') || '<p class="ft-sys">아직 저장한 카드가 없어요. 만나기의 💾 나 대화방 ⋯ 메뉴에서 저장해요</p>'}` }; }
+    if (ui.edit === 'mybook') { if (!ui.lore) setTimeout(loreBooks, 0); return { body: `${top('📚 로어북으로 내 프로필', '', '로어북에서 나에 대한 내용을 읽고 소개 · 특성 · 취미 · 신상을 한 번에 채워요 (AI 호출 1번). 비밀이나 남에게 안 할 얘기는 빼고, 페르소나 설명도 같이 봐요')}<label class="ft-field col"><span>로어북</span><select data-ref="book"><option value="">${ui.lore?.books ? '고르기' : '불러오는 중…'}</option>${(ui.lore?.books ?? []).map((x) => `<option value="${esc(x)}"${ui.ref?.book === x ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></label><button class="ft-cta" data-act="me-book">${busy('mebook') ? '만드는 중…' : '프로필 만들기'}</button>` }; }
     if (ui.edit === 'hobby') return { body: `${top('🎨 취미 · 관심사', `${(d.me.hobbies ?? []).length}/8`, '세 개 이상 고르면 완성도가 올라가요. 상대가 보고 얘기를 꺼내요')}${chips('hobby', HOBBY, (k) => (d.me.hobbies ?? []).includes(k))}` };
     if (ui.edit === 'rated') return { body: `${top('⭐ 받은 후기', `${ratedAvg(d)}점`, '직접 만난 사람이 남긴 후기예요. 평균이 좋으면 좋아요를 더 받아요')}${ratedMe(d).map((r) => `<div class="ft-post"><small>${esc(r.who)} · ${'★'.repeat(r.n)}${'☆'.repeat(5 - r.n)}</small><p>${esc(sh(r))}</p></div>`).join('')}` };
     if (ui.edit === 'lib' || ui.edit === 'mine') {
@@ -1749,7 +1785,7 @@ ${d.mine.map((m, i) => `<div class="ft-line static">${m.avatar ? `<img class="ft
     if (ui.edit === 'mood') return { body: `${top('분위기')}<p class="ft-label" data-tip="0은 전혀 없음, 5는 대놓고 플러팅, 10은 다들 대놓고 밝힘">달아오른 정도 <b data-heat>${s.heat}</b> / 10</p><input class="ft-range" data-cfg="heat" type="range" min="0" max="10" step="1" value="${s.heat}"><p class="ft-label">말의 수위</p>${chips('mood', Object.entries(TONES).map(([k, v]) => [`tone:${k}`, v[0]]), (k) => `tone:${s.tone}` === k)}${Object.entries(MOODS).map(([key, [label, opts]]) => `<p class="ft-label">${label}</p>${chips('mood', Object.entries(opts).map(([k, v]) => [`${key}:${k}`, v[0]]), (k) => `${key}:${s.mood[key]}` === k)}`).join('')}` };
     if (ui.edit === 'bible') return { body: `${top('설정집', '', '플링 사람들이 아는 세계는 여기 적힌 것뿐이에요. 비밀 · 반전 · 주인공들의 사생활은 빼고 만들어요')}
 <textarea data-bible rows="12" placeholder="비어 있어요. 직접 쓰거나 아래 버튼으로 만들어요 (영어 권장)">${esc(d.bible ?? '')}</textarea>
-<button class="ft-cta" data-act="bible">${busy('bible') ? '만드는 중…' : '로어북 · 카드로 만들기'}</button>
+<span class="ft-tags"><button class="ft-cta" data-act="bible" data-tip="비밀 · 반전 · 주인공들의 사생활은 빼고 짧게 줄여요 (AI 호출 1번)">${busy('bible') ? '만드는 중…' : '요약해서 만들기'}</button><button class="ft-chip" data-act="bible-raw" data-tip="요약 없이 이 챗의 로어북 내용을 통째로 가져와요 (AI 호출 없음). 비밀까지 플링 사람들이 알 수 있고, 플링이 AI를 부를 때마다 전부 들어가요">📚 로어북 그대로 가져오기</button></span>
 <label class="ft-field"><span data-tip="설정집이 있을 때 카드도 같이 볼지 정해요">캐릭터 카드 직접 참고</span><select data-cfg="useCard"><option value="0"${s.useCard ? '' : ' selected'}>설정집이 있으면 설정집만</option><option value="1"${s.useCard ? ' selected' : ''}>설정집이 있어도 같이 봄</option></select></label>
 <label class="ft-field"><span data-tip="사람을 만들 때 최근 본편 대화를 몇 개까지 볼지. 0이면 안 봐요">챗 참고 (최근 몇 개)</span><input data-cfg="chatN" type="number" min="0" max="50" value="${s.chatN}"></label>
 <p class="ft-label">💾 저장한 설정집 · 모든 챗에서 같이 써요</p>
@@ -1803,7 +1839,7 @@ ${line('off', '깨는 것', d.want.off.length ? d.want.off.map(ko).join(' · ') 
 <div class="ft-line static"><span>나이</span>${chips('age', AGES, (k) => d.want.ages.includes(Number(k)))}</div>
 ${t.up.length ? `<p class="ft-label">요즘 취향</p><p class="ft-taste">${t.up.map((k) => `<em>${esc(ko(k))}</em>`).join('')}</p>` : ''}
 <p class="ft-label">더 보기</p>
-${line('secret', '🤫 몰래 원하는 것', (d.me.secret ?? []).length ? (d.me.secret ?? []).map((k) => DESIRES.find((x) => x[0] === k)?.[1]).join(' · ') : '골라 보기', '서로 맞물릴 때만 「서로 통해요」로 보여요')}${line('mood', '🎚 분위기', `${(TONES[s.tone] ?? TONES.normal)[0]} · 🔥 ${s.heat}`, '순한맛~미친맛, 말투 · 적극성 · 답장 길이')}${line('bible', '📖 설정집', d.bible ? '있음' : '카드 참고 중', '플링이 아는 세계 정리')}${line('quiz', '🎲 성향 검사', d.me.auto ? '다시 하기' : '자동 작성', '질문 10개로 프로필을 자동으로 채워요')}${line('hide', '🙈 비공개', HIDE.filter(([k]) => d.me.hide?.[k]).map(([, l]) => l).join(' · ') || '없음', '보여 주기 싫은 부분을 숨겨요. 점수는 내려가요')}${line('lib', '🧸 캐릭터 넣기', (lib().pics.length + lib().bots.length + d.mine.length) ? `${lib().pics.length + lib().bots.length + d.mine.length}개` : '그림 · 봇카드 · 설명', '넣어 두면 사람을 찾을 때 AI가 한 번 프로필로 만들어 카드로 띄워요')}${line('set', '⚙️ 설정', '')}` };
+${line('secret', '🤫 몰래 원하는 것', (d.me.secret ?? []).length ? (d.me.secret ?? []).map((k) => DESIRES.find((x) => x[0] === k)?.[1]).join(' · ') : '골라 보기', '서로 맞물릴 때만 「서로 통해요」로 보여요')}${line('mood', '🎚 분위기', `${(TONES[s.tone] ?? TONES.normal)[0]} · 🔥 ${s.heat}`, '순한맛~미친맛, 말투 · 적극성 · 답장 길이')}${line('bible', '📖 설정집', d.bible ? '있음' : '카드 참고 중', '플링이 아는 세계 정리')}${line('quiz', '🎲 성향 검사', d.me.auto ? '다시 하기' : '자동 작성', '질문 10개로 프로필을 자동으로 채워요')}${line('mybook', '📚 로어북으로 내 프로필', '자동 작성', '로어북에 적힌 내 설정으로 프로필을 채워요')}${line('hide', '🙈 비공개', HIDE.filter(([k]) => d.me.hide?.[k]).map(([, l]) => l).join(' · ') || '없음', '보여 주기 싫은 부분을 숨겨요. 점수는 내려가요')}${line('lib', '🧸 캐릭터 넣기', (lib().pics.length + lib().bots.length + d.mine.length) ? `${lib().pics.length + lib().bots.length + d.mine.length}개` : '그림 · 봇카드 · 설명', '넣어 두면 사람을 찾을 때 AI가 한 번 프로필로 만들어 카드로 띄워요')}${line('set', '⚙️ 설정', '')}` };
 }
 function render() {
     const box = $('fate'); if (!box) return; trList.length = 0;
@@ -1959,6 +1995,8 @@ function onClick(e) {
     else if (act === 'retry') { if (!busy(k)) reply(k); return; }
     else if (act === 'blind-retry') { if (!busy(blindJob(k)) && !busy(`u:${k}`)) blindReply(k); return; }
     else if (act === 'bible') return makeBible();
+    else if (act === 'bible-raw') { if (!d.bible || sure('지금 설정집을 로어북 내용으로 바꿀까요?')) rawBible(); return; }
+    else if (act === 'me-book') { const m = d.me; if (!(m.bio || m.more || m.tags.length) || sure('지금 적어 둔 소개 · 특성 · 취미 · 신상이 로어북 내용으로 바뀌어요. 할까요?')) meFromBook(); return; }
     else if (act === 'bible-del') { delete d.bible; save(); }
     else if (act === 'bible-save') { if (!d.bible) return; const c = ctx(), s = cfg(), label = cut(c.groupId ? (c.groups?.find((g) => g.id === c.groupId)?.name ?? '그룹') : (c.characters?.[c.characterId]?.name ?? '설정집'), 20); s.bibleSaved = [{ label, t: d.bible, at: Date.now() }, ...(s.bibleSaved ?? []).filter((x) => x.label !== label)].slice(0, 20); saveCfg(); toast('💾 설정집을 저장했어요'); }
     else if (act === 'bible-load') { const x = cfg().bibleSaved?.[Number(k)]; if (x && (!d.bible || sure('이 챗의 설정집을 저장한 걸로 바꿀까요?'))) { d.bible = x.t; save(); setStory(); toast('불러왔어요'); } }
@@ -2052,7 +2090,7 @@ function onChange(e) {
     if (t.dataset?.cfg === 'clock' && t.value === 'app' && d) d.clock = Math.max(d.clock ?? 0, Date.now());
     if (t.dataset?.cfg) { const k = t.dataset.cfg; if (k === 'place' || k === 'font' || k === 'fontName') setTimeout(render, 0); s[k] = k === 'ping' || k === 'orient' || k === 'leave' || k === 'welcome' || k === 'botsOnly' || k === 'useCard' || k === 'autopic' || k === 'see' || k === 'crossed' || k === 'solo' ? t.value === '1' : k === 'eventAt' ? clamp(Number(t.value) || 50, 20, 100) : k === 'chatN' ? clamp(Math.round(Number(t.value)) || 0, 0, 50) : k === 'boardN' ? clamp(Math.round(Number(t.value)) || 6, 3, 15) : k === 'heat' ? clamp(Math.round(Number(t.value)) || 0, 0, 10) : k === 'prompt' && t.value.trim() === DEFAULT_PROMPT ? '' : t.value; if (k === 'heat') { const b = $('fate')?.querySelector('[data-heat]'); if (b) b.textContent = s.heat; } saveCfg(); }
     else if (t.dataset?.my && d?.people?.[t.dataset.my]) { const p = d.people[t.dataset.my], v = clamp(Math.round(Number(t.value)) || 0, 0, 100); p.myD = (p.myD ?? 0) + v - (p.my ?? 50); if (!p.myD) delete p.myD; p.my = v; save(); setStory(); render(); }
-    else if (t.dataset?.bible !== undefined && d) { const v = String(t.value).trim().slice(0, 8000); if (v) d.bible = v; else delete d.bible; save(); }
+    else if (t.dataset?.bible !== undefined && d) { const v = String(t.value).trim().slice(0, 60000); if (v) d.bible = v; else delete d.bible; save(); }
     else if (t.dataset?.pick === 'send-char' && t.value !== '') return sendChar(t.value);
     else if (t.name === 'pic' && t.files?.[0]) { const l = t.closest('.ft-pic')?.querySelector('span'); if (l) l.textContent = `📷 ${t.files[0].name}`; }
     else if (t.dataset?.me && d) { const k = t.dataset.me; d.me[k] = String(t.value).slice(0, k === 'more' ? 1000 : 200); if (k !== 'name' && k !== 'area') delete d.me.auto; save(); if (k === 'name') setStory(); if (k === 'more' || k === 'area' || k === 'job' || k === 'bio') { const v = d.me[k]; d.me[`${k}En`] = ''; toEn(v).then((en) => { if (d.me[k] === v) { d.me[`${k}En`] = en || ''; save(); } }); } }
