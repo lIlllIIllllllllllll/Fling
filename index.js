@@ -320,8 +320,10 @@ async function loadPack() {
     const genre = (g) => String(g ?? '').split(',').map((x) => x.trim()).filter(Boolean);
     const [bots, pics] = await Promise.all([get('봇 목록.txt'), get('그림 목록.txt')]);
     const more = (x) => String(x ?? '').split(',').map((y) => y.trim()).filter(Boolean).map((y) => `bots/${y}`);
-    pack = { okBots: bots !== null, okPics: pics !== null, bots: rows(bots).map(([file, link, by, g, ph]) => ({ file: `bots/${file}`, link: /^https?:\/\//.test(link ?? '') ? link : '', by: by || '', genre: genre(g), pics: more(ph) })),
+    pack = { okBots: bots !== null, okPics: pics !== null, bots: rows(bots).map(([file, link, by, g, ph, face]) => ({ file: `bots/${file}`, link: /^https?:\/\//.test(link ?? '') ? link : '', by: by || '', genre: genre(g), pics: more(ph), ...(face ? { face: face.includes('/') ? face : `bots/${face}` } : {}) })),
         pics: rows(pics).filter((r) => r[1]).map(([file, look, by, g, faces]) => ({ file: `pics/${file}`, look, by: by || '', genre: genre(g), faces: !!faces })) };
+    // a picture a donated bot uses as his face is his alone
+    pack.pics = pack.pics.filter((x) => !pack.bots.some((b) => b.face === x.file));
     mergeLib();
 }
 // a donated character is a real card file: his name and sheet are read straight out of the picture
@@ -374,7 +376,7 @@ async function mend() {
     const bots = new Map(pack.bots.map((b) => [b.file, b])), pics = new Set(pack.pics.map((x) => x.file)), was = JSON.stringify([d.deck, d.people, d.cold]);
     const fix = (c) => {
         if (!c) return true;
-        if (c.botFile) { const b = bots.get(c.botFile); if (!b) { if (!pack.okBots) return true; delete c.img; return false; } c.name = b.name; c.img = fileUrl(b.file); if (b.pics?.length) c.pics = b.pics.map(fileUrl); else delete c.pics; return true; }
+        if (c.botFile) { const b = bots.get(c.botFile); if (!b) { if (!pack.okBots) return true; delete c.img; return false; } c.name = b.name; c.img = fileUrl(b.face || b.file); if (b.pics?.length) c.pics = b.pics.map(fileUrl); else delete c.pics; return true; }
         const i = String(c.img ?? '').indexOf('/pack/'); if (i < 0) return true;
         let f = ''; try { f = decodeURIComponent(c.img.slice(i + 6)); } catch (e) { /* odd address */ }
         if (pics.has(f)) c.img = fileUrl(f); else if (pack.okPics) delete c.img;
@@ -399,7 +401,7 @@ function recycle(d) {
 }
 function dress(c, d) {
     const b = Number.isInteger(c.bot) ? pack.bots[c.bot] : null, free = () => some(pack.pics.filter((x) => !(d.usedPics ?? []).includes(x.file)), 1)[0] ?? null;
-    let p = b?.file || b?.pic ? { file: b.file || b.pic, by: b.by, own: true } : Number.isInteger(c.pic) ? pack.pics[c.pic] : null;
+    let p = b?.file || b?.pic ? { file: b.face || b.file || b.pic, by: b.by, own: true } : Number.isInteger(c.pic) ? pack.pics[c.pic] : null;
     if (!b && (!p?.file || (d.usedPics ?? []).includes(p.file))) p = free();   // no pick, or one already taken: any picture still unused
     if (b) { c.name = b.name; if (b.file) c.botFile = b.file; if (b.pics?.length) c.pics = b.pics.map(fileUrl); if (b.by) c.by = b.by; if (/^https?:\/\//.test(b.link ?? '')) c.link = b.link; }
     if (p?.file && (p.own || !(d.usedPics ?? []).includes(p.file))) { c.img = fileUrl(p.file); if (p.by) c.by = p.by; if (p.name) c.name = p.name; if (p.faces) c.faces = true; if (!p.own) (d.usedPics ??= []).push(p.file); }
@@ -514,7 +516,7 @@ JSON: {"world":"one English sentence naming the setting and era","app":{"what":"
     return cards;
 }
 // test view: the donated characters straight from their card files, no AI involved
-const botCard = (b, i) => Object.assign(norm({ name: b.name, age: b.age, job: b.job, km: 1 + Math.floor(Math.random() * 9), bio: b.notes, core: b.brief }, i), { img: fileUrl(b.file), botFile: b.file, ...(b.pics?.length ? { pics: b.pics.map(fileUrl) } : {}), mine: true, liked: true, shown: true, ...(b.by ? { by: b.by } : {}), ...(b.link ? { link: b.link } : {}) });
+const botCard = (b, i) => Object.assign(norm({ name: b.name, age: b.age, job: b.job, km: 1 + Math.floor(Math.random() * 9), bio: b.notes, core: b.brief }, i), { img: fileUrl(b.face || b.file), botFile: b.file, ...(b.pics?.length ? { pics: b.pics.map(fileUrl) } : {}), mine: true, liked: true, shown: true, ...(b.by ? { by: b.by } : {}), ...(b.link ? { link: b.link } : {}) });
 // a donated card added after I looked through them comes to the front of that deck on its own
 async function freshBots(d) {
     if (!d.deck.some((c) => c.mine && c.botFile)) return false;
