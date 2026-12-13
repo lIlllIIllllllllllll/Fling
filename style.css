@@ -787,3 +787,6 @@
 #fate .ft-reb.on { color: var(--red); }
 #fate .ft-post p { white-space: pre-wrap; }
 #fate.wide .ft-body > .ft-chip, #fate.wide .ft-body > .ft-cta, #fate.wide .ft-body > .ft-quiet { width: auto; }
+/* settings rows: the label keeps one line, the value sits on the right like a phone's settings */
+#fate button.ft-line > span, #fate a.ft-line > span { width: auto; min-width: 92px; flex: 0 0 auto; white-space: nowrap; }
+#fate button.ft-line > b, #fate a.ft-line > b { text-align: right; }
