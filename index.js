@@ -1879,7 +1879,12 @@ function render() {
     const inote = np || nk ? `<div class="ft-inote"><b>✎ ${np ? `${esc(nm(np))}님에게` : `${NOTE_TAB[nk]} 탭`} 추가 지시</b><small>AI에게만 전해져요. 비워 두면 안 붙어요</small><textarea data-inote rows="4" placeholder="${np ? '예: 반말로, 질투가 많게, 회사 얘기는 피하기' : '예: 다들 좀 더 적극적으로, 대학생이 많게'}">${esc(np ? np.noteT ?? '' : cfg().notes?.[nk]?.t ?? '')}</textarea><div><button class="ft-cta" data-act="inote-save">저장</button><button class="ft-quiet" data-act="inote-x">닫기</button></div></div>` : '';
     const main = `<header>${head}<button class="ft-x" data-act="close" aria-label="닫기">✕</button></header>${inote}<div class="ft-body ft-v-${first ? 'first' : ce ? 'cedit' : ui.view}">${v.body}</div>${v.foot ?? ''}`;
     const keepY = ui.del ? box.querySelector('.ft-thread')?.parentElement?.scrollTop ?? null : null;
+    // the same page redrawn (a button, a toggle, an answer arriving) stays where it was scrolled to
+    const SCROLLERS = ['.ft-body', '.ft-list', '.ft-pcol', '.ft-rscroll'], page = [where, ui.prof, ui.album, ui.match, first, wide].join('|');
+    const ys = box.dataset.page === page ? SCROLLERS.map((q) => box.querySelector(q)?.scrollTop ?? 0) : null;
     box.innerHTML = wide ? `${nav}<div class="ft-main">${main}</div>` : `${main}${nav}`;
+    box.dataset.page = page;
+    if (ys) SCROLLERS.forEach((q, i) => { const el = box.querySelector(q); if (el && ys[i]) el.scrollTop = ys[i]; });
     box.classList.toggle('full', !wide && !!box.querySelector('.ft-v-meet > .ft-deck'));
     if (wide && ui.who) box.querySelector(`.ft-list .ft-row[data-k="${CSS.escape(ui.who)}"]`)?.classList.add('sel');
     const th = box.querySelector('.ft-thread'); if (th) th.parentElement.scrollTop = keepY ?? th.parentElement.scrollHeight;
