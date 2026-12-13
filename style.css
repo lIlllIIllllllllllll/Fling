@@ -927,3 +927,5 @@
 #fate .ft-chip.ft-inbox .ft-dot { position: absolute; top: -2px; right: -2px; }
 #fate .ft-ref { margin: 4px 0 8px; padding: 10px 12px 4px; border-radius: 18px; background: rgb(255 255 255 / .45); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .8); }
 #fate .ft-ref .ft-label { margin-top: 0; }
+/* big screen: things that hug the left edge on a phone line up with the column instead */
+#fate.wide .ft-body > .ft-pic, #fate.wide .ft-body > .ft-ref, #fate.wide .ft-body > .ft-form, #fate.wide .ft-body > .ft-field, #fate.wide .ft-body > .ft-label, #fate.wide .ft-body > .ft-sys { align-self: center; width: 100%; max-width: 640px; }
