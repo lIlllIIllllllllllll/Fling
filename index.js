@@ -775,7 +775,7 @@ async function boardMore() {
     const job = begin('board'), cid = here(); render();
     try {
         // the men everyone on Fate has been seeing: anyone who turned up as a card, the best-rated first; a few are the ones I talk to
-        const seen = new Set(), all = [...Object.values(d.people).filter((p) => p.status !== 'gone'), ...d.deck, ...(d.passed ?? [])].filter((x) => x.name && !seen.has(x.name) && seen.add(x.name));
+        const got = new Set(), all = [...Object.values(d.people).filter((p) => p.status !== 'gone'), ...d.deck, ...(d.passed ?? [])].filter((x) => x.name && !got.has(x.name) && got.add(x.name));
         const hot = all.sort((a, b) => (Number(b.rating) || 3) - (Number(a.rating) || 3) + Math.random() - .5).slice(0, 8).map((p) => `${p.name}${p.age ? `, ${p.age}` : ''}${p.job ? `, ${p.job}` : ''}${p.bio ? ` — "${cut(p.bio, 60)}"` : ''}`);
         const u = myName();
         const res = await ask('You write the anonymous board of the dating app Fate inside a story world. Answer with JSON only, no other text.', `Setting: ${d.world ?? cut(worldText(), 600)}
