@@ -19,8 +19,8 @@ const AGES = [[20, '20대'], [30, '30대'], [40, '40대 이상']];
 const WISH = [['now', '당장 만나요', 'meeting up in person soon'], ['hot', '화끈한 대화', 'hot, flirty, steamy texting'], ['deal', '달콤한 거래', 'a sweet arrangement: gifts or money in return for company and attention'], ['slow', '천천히 알아가요', 'getting to know someone slowly, maybe something real'], ['friend', '친구 구해요', 'a friend first, nothing pushed']];
 const wishOf = (k) => WISH.find((w) => w[0] === k);
 // 🤫 secret desires: chosen privately, shown only where both chose the same
-// 🏳️ whom he is into: set only when his profile or card says it outright; everyone else is still finding out
-const ORIENT = [['straight', '이성애', 'straight, only into women'], ['gay', '동성애', 'gay, only into men'], ['bi', '양성애', 'bisexual, into women and men'], ['open', '탐색중', 'has never put a label on it']];
+// 🏳️ whom he is into: set only when his profile or card says it outright; everyone else is left unset
+const ORIENT = [['straight', '이성애', 'straight, only into women'], ['gay', '동성애', 'gay, only into men'], ['bi', '양성애', 'bisexual, into women and men'], ['open', '미정', 'has never put a label on it']];
 const mySex = (d) => (d?.me?.sex === 'm' ? 'm' : 'f');
 const intoMe = (c, d) => !((c.orient === 'straight' && mySex(d) === 'm') || (c.orient === 'gay' && mySex(d) === 'f'));
 function orientText(p, d) {
@@ -430,6 +430,10 @@ function likeBack(d, id) {
     d.deck = d.deck.filter((x) => x.id !== id); d.passed = (d.passed ?? []).filter((x) => x.id !== id);
     matchWith(c, d); ui.view = 'meet'; save();
 }
+// 🎯 the more he likes me, and the better my profile does on Fling, the fewer others he keeps texting
+const focusOf = (p, d) => clamp((p.like - 20) / 60 + (d.judge ? (d.judge.score - 3) * .12 : 0) + (ratedMe(d).length ? (ratedAvg(d) - 3) * .06 : 0), 0, 1);
+const others = (p, d) => (d.royal === p.id ? 0 : Math.round((p.talking ?? 0) * (1 - focusOf(p, d))));
+const onlyMe = (p, d) => d.royal === p.id || ((p.talking ?? 0) > 0 && others(p, d) === 0);
 // a day's worth of free searches; more cost a few rubies
 const dayOf = (d) => [now(d), Date.now()].map((t) => { const x = new Date(t); return `${x.getFullYear()}-${x.getMonth()}-${x.getDate()}`; }).join('|');
 function findsLeft(d) { if (d.finds?.day !== dayOf(d)) d.finds = { day: dayOf(d), n: 0 }; return Math.max(0, FREE_FINDS - d.finds.n); }
@@ -648,7 +652,7 @@ You: ${p.name}${p.age ? `, ${p.age}` : ''}${p.job ? `, ${p.job}` : ''}${p.wealth
 Your profile line: ${p.bio}${(p.private ?? []).length ? `\nYou keep these off your public profile on purpose: ${p.private.map((k) => ({ vitals: 'your personal details', prompts: 'your profile answers', likes: 'what you like and dislike', ideal: 'what you want in a partner' })[k]).join(', ')}. You may tell ${myName()} in your own time, once you trust them.` : ''}
 Your traits: ${list(p.tags)}${p.type ? `; type: ${p.type}` : ''}. You are drawn to: ${list(p.on)}. You are put off by: ${list(p.off)}.
 ${p.blind ? `You first talked to ${u} anonymously (${p.blind === 'surf' ? 'on Surf' : 'in blind notes on the board'})${p.msgs.filter((m) => !m.sys).length - (p.blindN ?? 0) < 6 ? '; you both just agreed to reveal profiles, so you see their name and profile for the first time' : ' and later agreed to reveal profiles'}.\n` : ''}${u}'s profile: ${meLine(d)}. That and this thread are all you know about ${u}${p.status === 'story' ? '' : '; you have never met'}.
-${d.royal === p.id ? `You and ${u} are in a Royal Match: exclusive, neither of you texts anyone else on Fling.` : `You are texting ${p.talking || 'no'} other${p.talking === 1 ? '' : 's'} on Fling as well; ${u} may be too.`}
+${d.royal === p.id ? `You and ${u} are in a Royal Match: exclusive, neither of you texts anyone else on Fling.` : others(p, d) ? `You are texting ${others(p, d)} other${others(p, d) === 1 ? '' : 's'} on Fling as well${others(p, d) < (p.talking ?? 0) ? ` (fewer than before: ${u} has been taking up more of your attention)` : ''}; ${u} may be too.` : `You have stopped texting anyone else on Fling: ${u} has all your attention now, though nothing exclusive has been said; ${u} may still be texting others.`}
 ${p.my != null ? `How into you ${u} is right now: ${p.my}/100. You never see this number; you only pick it up from how they text, the way people do.\n` : ''}How much you like ${u} so far: ${p.like}/100 (0 = ${cfg().leave ? 'about to leave' : 'cold and barely bothering, though you stay'}, ${cfg().eventAt} = you want to meet in person, 100 = smitten).`;
 }
 async function reply(id, nudge = false, wantMission = false) {
@@ -702,6 +706,8 @@ ${nudge && p.afterDate ? `rate_me = how ${u} was as a date, the way people leave
             const dl = clamp(Math.round(Number(o?.like)) || 0, -8, 5) - fine; p.like = clamp(p.like + dl, 0, intoMe(p, d) ? 100 : Math.min(40, cfg().eventAt - 1)); p.last = dl;
             if (p.like <= 0 && cfg().leave) { p.was = p.status; p.status = 'gone'; if (d.royal === id) d.royal = ''; p.msgs.push({ sys: true, t: `${p.name}님이 대화방을 나갔어요` }); }
             else if (p.like >= s.eventAt && p.status === 'match' && !p.asked) { p.asked = true; p.ask = true; }
+            if (onlyMe(p, d) && d.royal !== id && !p.focusTold) { p.focusTold = true; p.msgs.push({ sys: true, t: `🎯 ${p.name}님이 다른 사람과의 연락을 정리했어요. 이제 나에게만 집중해요` }); }
+            else if (!onlyMe(p, d)) delete p.focusTold;
         }
         // old texts fall off the front; the memory marker moves with them so that remembering goes on
         const added = p.msgs.length - before, cutN = Math.max(0, p.msgs.length - 200);
@@ -1018,7 +1024,7 @@ async function judge() {
     try {
         const res = await ask('You write reviews of a new profile on the dating app Fling inside a story world. Answer with JSON only, no other text.', `Setting: ${d.world ?? cut(worldText(), 600)}
 New profile — ${u}: ${meLine({ ...d, judge: null })}
-Three men of this world who review new profiles on Fling rate it honestly from 1.0 to 5.0, each with a one-line comment in ${outLang()} under an invented handle: what catches the eye, what is missing, what they would say to ${u}. An empty or lazy profile scores low.
+Three men of this world who review new profiles on Fling rate it honestly from 1.0 to 5.0, each with a one-line comment in ${outLang()} under an invented handle: what catches the eye, what is missing, what they would say to ${u}. An empty or lazy profile scores low; a charming one — attractive photos, wit, a vivid sense of who they are — scores high.
 JSON: {"reviews":[{"who":"","score":0,"text":""}]}`);
         still(cid); const o = jsonOf(res), rs = [];
         for (const r of (Array.isArray(o?.reviews) ? o.reviews : []).slice(0, 3)) if (r?.text) rs.push({ who: String(r.who ?? '익명').slice(0, 24), score: clamp(Math.round(Number(r.score) * 10) / 10 || 3, 1, 5), ...(await seen(String(r.text).slice(0, 400))) });
@@ -1209,11 +1215,11 @@ function profView(p, d) {
     const priv = (k) => (p.private ?? []).includes(k), lockNote = (l) => `<p class="ft-label">${l}</p><p class="ft-private">🙈 비공개예요. 친해지면 직접 말해 줄지도</p>`;
     const pr = priv('prompts') ? [] : shc(p, 'prompts').split('\n'), qa = []; for (let k = 0; k + 1 < pr.length; k += 2) qa.push(`<button class="ft-qa" data-act="quote" data-k="${esc(`${pr[k]} — ${pr[k + 1]}`)}"><small>${esc(pr[k])}</small><p>${esc(pr[k + 1])}</p><em>💬 이 답에 말 걸기</em></button>`);
     return `<div class="ft-hero">${pic(p, false, true, phAt(p))}${phBar(p)}<div class="ft-band"><b>${esc(p.name)}${p.age ? `, ${esc(p.age)}` : ''}<small>${esc(shc(p, 'job'))}</small></b>${p.km != null ? `<span>${p.km}km</span>` : ''}</div></div>
-<div class="ft-prof"><span class="ft-rank">${rank(p)}<em>💞 ${compatOf(p, d)}%</em>${oriTag(p, d, true)}${checks(p)}</span>${wishTag(p, d)}${sharedTag(p, d)}${crossTag(p)}<p>${esc(shc(p, 'bio'))}</p>${tagRow(p, d)}</div>
+<div class="ft-prof"><span class="ft-rank">${rank(p)}<em>💞 ${compatOf(p, d)}%</em>${oriTag(p, d, true)}${d.people[p.id] && onlyMe(p, d) ? '<em class="ok">🎯 나만 봐요</em>' : ''}${checks(p)}</span>${wishTag(p, d)}${sharedTag(p, d)}${crossTag(p)}<p>${esc(shc(p, 'bio'))}</p>${tagRow(p, d)}</div>
 ${isFull(p) ? '' : `<p class="ft-sys">${busy(`f:${p.id}`) ? '자세한 프로필을 불러오는 중이에요' : '몇 마디 더 나누면 자세한 프로필이 열려요'}</p>`}${qa.join('')}
 ${priv('prompts') ? lockNote('질문 답') : ''}${priv('vitals') ? lockNote('신상') : `<p class="ft-label">신상</p><div class="ft-vit">${grid([['하는 일', shc(p, 'job')], ['거리', p.km != null ? `${p.km}km` : ''], ...(vit.some(([, v]) => v) ? vit : [['키', p.height ? `${p.height}cm` : ''], ['재산', p.wealth ? ko(p.wealth) : '']]), ...cats(d).map((k) => [k.name, p.cx?.[k.id] ?? ''])])}</div>`}
 ${priv('likes') ? row('좋아하는 것', '🙈 비공개') : `${row('좋아하는 것', shc(p, 'likes'))}${row('싫어하는 것', shc(p, 'dislikes'))}`}${row('희망 상대', priv('ideal') ? '🙈 비공개' : shc(p, 'ideal'))}${row('제공', p.by)}${p.link ? `<a class="ft-line" href="${esc(p.link)}" target="_blank" rel="noopener noreferrer"><span>원본 봇카드</span><b>보러 가기</b><i>›</i></a>` : ''}
-${p.open ? `<p class="ft-label">🔓 숨긴 정보</p><p class="ft-note">${esc(shc(p, 'info') || '적어 둔 게 없어요')}</p>${row('지금 연락 중', d.royal === p.id ? '나뿐' : `나 말고 ${p.talking}명`)}${row('예전 상대', shc(p, 'exes'))}` : !isFull(p) ? '' : `<button class="ft-cta lock" data-act="reveal" data-k="${p.id}">🔒 숨긴 정보 보기 · ${d.tickets ? '열람권' : ruby(COST.info)}</button><p class="ft-sys">진짜 이상형, 지금 몇 명과 연락 중인지, 예전 상대</p>`}`;
+${p.open ? `<p class="ft-label">🔓 숨긴 정보</p><p class="ft-note">${esc(shc(p, 'info') || '적어 둔 게 없어요')}</p>${row('지금 연락 중', others(p, d) ? `나 말고 ${others(p, d)}명${others(p, d) < (p.talking ?? 0) ? ` (처음엔 ${p.talking}명)` : ''}` : '나뿐')}${row('예전 상대', shc(p, 'exes'))}` : !isFull(p) ? '' : `<button class="ft-cta lock" data-act="reveal" data-k="${p.id}">🔒 숨긴 정보 보기 · ${d.tickets ? '열람권' : ruby(COST.info)}</button><p class="ft-sys">진짜 이상형, 지금 몇 명과 연락 중인지, 예전 상대</p>`}`;
 }
 // under the thread: take his last answer back, or, when my message is still unanswered (a failed reply), ask for one
 function again(p, live) {
