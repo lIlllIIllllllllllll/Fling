@@ -33,7 +33,11 @@ function orientText(p, d) {
     return `\nYou are ${o[2]}.`;
 }
 const DESIRES = [['lead', '리드하기', 'taking the lead'], ['led', '리드당하기', 'being led'], ['tease', '애태우기', 'slow teasing'], ['praise', '칭찬받기', 'praise'], ['rough', '거칠게', 'rough play'], ['roleplay', '상황극', 'roleplay'], ['risky', '아슬아슬한 곳', 'risky places'], ['talk', '야한 말', 'dirty talk'], ['touch', '스킨십', 'lots of touch and cuddling']];
-const shared = (p, d) => (p.desires ?? []).filter((k) => (d.me.secret ?? []).includes(k));
+// leading and being led fit each other, not themselves; everything else fits when both chose it
+const FITS = { lead: 'led', led: 'lead' };
+const shared = (p, d) => (p.desires ?? []).filter((k) => (d.me.secret ?? []).includes(FITS[k] ?? k));
+const desKo = (k) => DESIRES.find((x) => x[0] === k)?.[1] ?? k, desEn = (k) => DESIRES.find((x) => x[0] === k)?.[2] ?? k;
+const sharedKo = (p, d) => shared(p, d).map((k) => (FITS[k] ? `${desKo(FITS[k])} ↔ ${desKo(k)}` : desKo(k))).join(', ');
 // 📋 the rest of my profile: all optional; the Korean is shown, the English goes to the AI
 const INFO = [
     ['body', '체형', [['slim', '마른', 'slim'], ['avg', '보통', 'average build'], ['fit', '탄탄', 'fit and toned'], ['curvy', '글래머', 'curvy'], ['soft', '통통', 'soft and plump']]],
@@ -736,7 +740,7 @@ JSON: ${p.botFile ? `{"job":"his job in a few words, in ${outLang()}","bio":"the
         if (p.botFile && o.orient && !pack.bots.find((b) => b.file === p.botFile)?.orient) p.orient = n.orient;
         p.cx = { ...n.cx, ...(p.cx ?? {}) };
         p.desires = n.desires;
-        if (shared(p, d).length && !p.sharedTold) { p.sharedTold = true; p.msgs.push({ sys: true, t: `🤫 서로 통하는 게 있어요 · ${shared(p, d).map((k) => DESIRES.find((x) => x[0] === k)[1]).join(', ')}` }); }
+        if (shared(p, d).length && !p.sharedTold) { p.sharedTold = true; p.msgs.push({ sys: true, t: `🤫 서로 통하는 게 있어요 · ${sharedKo(p, d)}` }); }
         await showCards([got]);
         Object.assign(p, { ...got, v: { ...(p.v ?? {}), ...(got.v ?? {}) }, sheet: n.sheet, talking: d.royal === id ? 0 : n.talking, full: true });
     } catch (e) { /* tried again on the next turn */ }
@@ -751,7 +755,7 @@ const hobEn = (ks) => (ks ?? []).map((k) => HOBBY.find((x) => x[0] === k)?.[2]).
 function manText(p, d) {
     const u = myName();
     return `Setting: ${d.world ?? 'the world of the current story'}. Fling there: ${d.app?.what ?? 'a dating app'}.
-You: ${p.name}${p.age ? `, ${p.age}` : ''}${p.job ? `, ${p.job}` : ''}${p.wealth ? `, means: ${p.wealth}` : ''}. ${p.core}${p.wants || p.wish ? ` On Fling for: ${[wishOf(p.wish)?.[2], p.wants].filter(Boolean).join('; ')}.` : ''}${sheetText(p)}${orientText(p, d)}${catLine(p, d) ? `\nAlso on your profile: ${catLine(p, d)}.` : ''}${p.crossed ? `\nYou and ${u} have crossed paths before without talking: ${p.crossed}.` : ''}${shared(p, d).length ? `\nFling told you both that you share a secret desire: ${shared(p, d).map((k) => DESIRES.find((x) => x[0] === k)[2]).join(', ')}. Neither of you sees the other's other secret choices.` : ''}${p.night ? '\nThis chat is set to Tonight Only: Fling deletes it by morning, and you both know it. No tomorrow and no strings, so there is no point holding back.' : ''}${p.cold ? `\nYou never liked ${u} back on Fling; ${u} paid to reach you anyway. You owe them nothing and start out a little reserved.` : ''}${p.memo ? `\nWhat you remember of the two of you from before this stretch of the thread: ${p.memo}` : ''}
+You: ${p.name}${p.age ? `, ${p.age}` : ''}${p.job ? `, ${p.job}` : ''}${p.wealth ? `, means: ${p.wealth}` : ''}. ${p.core}${p.wants || p.wish ? ` On Fling for: ${[wishOf(p.wish)?.[2], p.wants].filter(Boolean).join('; ')}.` : ''}${sheetText(p)}${orientText(p, d)}${catLine(p, d) ? `\nAlso on your profile: ${catLine(p, d)}.` : ''}${p.crossed ? `\nYou and ${u} have crossed paths before without talking: ${p.crossed}.` : ''}${shared(p, d).length ? `\nFling told you both that your secret desires fit: ${shared(p, d).map((k) => (FITS[k] ? `you want ${desEn(k)}, ${u} wants ${desEn(FITS[k])}` : `both of you want ${desEn(k)}`)).join('; ')}. Neither of you sees the other's other secret choices.` : ''}${p.night ? '\nThis chat is set to Tonight Only: Fling deletes it by morning, and you both know it. No tomorrow and no strings, so there is no point holding back.' : ''}${p.cold ? `\nYou never liked ${u} back on Fling; ${u} paid to reach you anyway. You owe them nothing and start out a little reserved.` : ''}${p.memo ? `\nWhat you remember of the two of you from before this stretch of the thread: ${p.memo}` : ''}
 Your profile line: ${p.bio}${(p.private ?? []).length ? `\nYou keep these off your public profile on purpose: ${p.private.map((k) => ({ vitals: 'your personal details', prompts: 'your profile answers', likes: 'what you like and dislike', ideal: 'what you want in a partner' })[k]).join(', ')}. You may tell ${myName()} in your own time, once you trust them.` : ''}
 Your traits: ${list(p.tags)}${p.type ? `; type: ${p.type}` : ''}.${hobEn(p.hobbies).length ? ` Interests on your profile: ${hobEn(p.hobbies).join(', ')}${hobEn(sharedHob(p, d)).length ? `; Fling shows that ${u} lists ${hobEn(sharedHob(p, d)).join(', ')} too` : ''}.` : ''} You are drawn to: ${list(p.on)}. You are put off by: ${list(p.off)}.
 ${p.blind ? `You first talked to ${u} anonymously (${p.blind === 'surf' ? 'on Surf' : 'in blind notes on the board'})${p.msgs.filter((m) => !m.sys).length - (p.blindN ?? 0) < 6 ? '; you both just agreed to reveal profiles, so you see their name and profile for the first time' : ' and later agreed to reveal profiles'}.\n` : ''}${u}'s profile: ${meLine(d)}. That and this thread are all you know about ${u}${p.status === 'story' ? '' : '; you have never met'}.
@@ -1272,7 +1276,7 @@ ${c.link ? `<a class="ft-line" href="${esc(c.link)}" target="_blank" rel="noopen
 }
 function tagRow(c, d) { return `<span class="ft-tags">${c.type ? `<em class="type${d.want.on.includes(c.type) ? ' hit' : d.want.off.includes(c.type) ? ' miss' : ''}">${esc(ko(c.type))}</em>` : ''}${c.tags.map((k) => `<em class="${d.want.on.includes(k) ? 'hit' : d.want.off.includes(k) ? 'miss' : ''}">${esc(ko(k))}</em>`).join('')}</span>`; }
 const crossTag = (c) => (c.crossed ? `<span class="ft-cross">👣 ${esc(shc(c, 'crossed'))}</span>` : '');
-const sharedTag = (p, d) => (shared(p, d).length ? `<span class="ft-wish hit">🤫 서로 통해요 · ${esc(shared(p, d).map((k) => DESIRES.find((x) => x[0] === k)[1]).join(', '))}</span>` : '');
+const sharedTag = (p, d) => (shared(p, d).length ? `<span class="ft-wish hit">🤫 서로 통해요 · ${esc(sharedKo(p, d))}</span>` : '');
 const where = (c) => [shc(c, 'job'), c.km != null ? `📍 ${c.km}km` : '', c.by ? `🎁 ${c.by}` : ''].filter(Boolean).join(' · ');
 // one message: words, or a card for a photo, a video, a place, a proposal to meet, a shared profile
 function body(m, p, i) {
