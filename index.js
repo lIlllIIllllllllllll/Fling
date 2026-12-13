@@ -511,12 +511,12 @@ async function showCards(cards) { if (trOn()) await Promise.all(cards.map(async 
 const compatOf = (c, d) => clamp(62 + (c.wish && c.wish === d.me.wish ? 8 : 0) + 10 * (c.on.filter((k) => d.me.tags.includes(k)).length - c.off.filter((k) => d.me.tags.includes(k)).length) + [...String(c.id)].reduce((n, ch) => n + ch.charCodeAt(0), 0) % 13, 31, 99);
 const fitOf = (c, d) => c.on.filter((k) => d.me.tags.includes(k)).length - c.off.filter((k) => d.me.tags.includes(k)).length;
 // n cards to swipe; knock = men who liked you first and write without waiting (the welcome option)
-async function gen(n, knock) {
+async function gen(n, knock, force = null) {
     const d = data(), c = ctx(), u = myName(), t = tasteWords(d), taken = [...Object.values(d.people).map((p) => p.name), ...d.deck.map((x) => x.name), ...(d.passed ?? []).map((x) => x.name)];
     await packReady(); recycle(d);
     // what I put in myself waits here until the AI writes his profile once; then he turns up as a card
     const queue = [...d.mine.filter((m) => !m.used), ...pack.bots.filter((b) => b.lib && !(d.libUsed ?? []).includes(b.file)).map((b) => ({ name: b.name, desc: b.brief, avatar: b.file, botFile: b.file }))];
-    const own = n && queue.length && Math.random() < .5 ? queue[Math.floor(Math.random() * queue.length)] : null, lucky = n && d.lucky, cid = here();
+    const own = force ?? (n && queue.length && Math.random() < .5 ? queue[Math.floor(Math.random() * queue.length)] : null), lucky = n && d.lucky, cid = here();
     const res = await ask('You create dating-app profiles for a story world. Answer with JSON only, no other text.', `[Story world]
 ${worldText()}
 [/Story world]
@@ -566,6 +566,19 @@ function comeBack(d) {
     const pool = (d.passed ?? []).filter((x) => !Object.values(d.people).some((p) => p.name === x.name)); if (!pool.length || Math.random() > .4) return;
     const c = pool[Math.floor(Math.random() * pool.length)]; d.passed = d.passed.filter((x) => x !== c);
     d.deck.splice(1 + Math.floor(Math.random() * d.deck.length), 0, { ...c, again: true });
+}
+// 🧸 a character I put in: one AI call writes his card now, and he is first in the deck
+async function makeOwn(key) {
+    const d = data(); if (!d || busy('find')) return;
+    await packReady();
+    let item = null;
+    if (key.startsWith('m:')) { const m = d.mine[Number(key.slice(2))]; if (m && !m.used) item = m; }
+    else { const x = lib().bots.find((y) => y.id === key.slice(2)), b = x && pack.bots.find((y) => y.lib && y.file === x.img); if (b && !(d.libUsed ?? []).includes(b.file)) item = { name: b.name, desc: b.brief, avatar: b.file, botFile: b.file }; }
+    if (!item) return;
+    const job = begin('find'), cid = here(); ui.edit = ''; ui.view = 'meet'; ui.match = ''; render();
+    try { const cards = await gen(1, '', item); const him = cards.find((c) => c.mine) ?? cards[0]; if (him) { d.deck = [him, ...d.deck.filter((c) => c.id !== him.id)]; toast(`🧸 ${him.name}님 카드가 나왔어요`); } else toast('카드를 못 만들었어요. 한 번 더 눌러 주세요'); }
+    catch (e) { toast(`못 만들었어요: ${e?.message ?? e}`); }
+    done('find', job); if (here() === cid) save(); render();
 }
 // 🎁 the donated characters, straight from their files: looking through them never calls the AI
 async function findBots() {
@@ -1375,12 +1388,12 @@ ${list.map((x, i) => `<div class="ft-line static"><span class="ft-av">${x.me?.pi
         const form = k === 'file' ? `<label class="ft-pic"><span>${busy('lib') ? '올리는 중…' : '＋ 그림 · 봇카드 파일 고르기 (여러 개)'}</span><input type="file" accept="image/*" multiple data-lib-add hidden></label>`
             : k === 'link' ? `<label class="ft-field col"><span>내 캐릭터 카드에서</span><select data-pick="char"><option value="">고르기</option>${(c.characters ?? []).map((x, i) => `<option value="${i}">${esc(x.name)}</option>`).join('')}</select></label>`
             : `<form class="ft-form" data-act="mine-add"><input name="name" placeholder="이름" autocomplete="off"><textarea name="desc" rows="4" placeholder="어떤 사람인지 아무렇게나 (외모 · 성격 · 하는 일 · 말투)"></textarea><label class="ft-pic"><span>📷 사진 넣기 (선택)</span><input name="pic" type="file" accept="image/*" hidden></label><button class="ft-cta">${busy('mine') ? '올리는 중…' : '넣기'}</button></form>`;
-        return { body: `${top('🧸 캐릭터 넣기', `${n}개`, '바로 카드가 되지 않아요. 나중에 사람을 찾을 때 AI가 이걸로 한 번 프로필을 만들어 카드로 띄워요. 그림 · 봇카드는 모든 챗, 설명 · 카드 연결은 이 챗에서 써요')}
+        return { body: `${top('🧸 캐릭터 넣기', `${n}개`, '넣으면 AI가 바로 한 번 프로필을 만들어 만나기 맨 앞 카드로 띄워요. 여러 개를 한꺼번에 넣었으면 「지금 만들기」를 누르세요. 그림은 사람을 찾을 때 어울리는 사람에게 붙어요. 그림 · 봇카드는 모든 챗, 설명 · 카드 연결은 이 챗에서 써요')}
 ${chips('add-kind', [['file', '그림 · 봇카드'], ['desc', '설명 쓰기'], ['link', '카드 연결']], (x) => x === k)}
 ${form}
-${l.bots.map((x) => `<div class="ft-line static"><img class="ft-thumb" src="${esc(x.img)}" alt=""><b>${esc(x.name)}<small> ${(d.libUsed ?? []).includes(x.img) ? '카드로 나왔어요' : '기다리는 중'}</small></b><button class="ft-mini" data-act="lib-del" data-k="${x.id}" aria-label="빼기">✕</button></div>`).join('')}
+${l.bots.map((x) => `<div class="ft-line static"><img class="ft-thumb" src="${esc(x.img)}" alt=""><b>${esc(x.name)}<small> ${(d.libUsed ?? []).includes(x.img) ? '카드로 나왔어요' : '기다리는 중'}</small></b>${(d.libUsed ?? []).includes(x.img) ? '' : `<button class="ft-chip on" data-act="own-now" data-k="l:${x.id}">${busy('find') ? '만드는 중…' : '지금 만들기'}</button>`}<button class="ft-mini" data-act="lib-del" data-k="${x.id}" aria-label="빼기">✕</button></div>`).join('')}
 ${l.pics.map((x) => `<div class="ft-line static"><img class="ft-thumb" src="${esc(x.img)}" alt=""><input data-lib="${x.id}" value="${esc(x.look)}" placeholder="어떤 그림인지 (머리색 · 분위기)"><button class="ft-mini" data-act="lib-del" data-k="${x.id}" aria-label="빼기">✕</button></div>`).join('')}
-${d.mine.map((m, i) => `<div class="ft-line static">${m.avatar ? `<img class="ft-thumb" src="${esc(m.avatar)}" alt="">` : ''}<b>${esc(m.name)}<small> ${m.used ? '카드로 나왔어요' : '기다리는 중'}</small></b><button class="ft-mini" data-act="mine-del" data-k="${i}" aria-label="빼기">✕</button></div>`).join('')}` };
+${d.mine.map((m, i) => `<div class="ft-line static">${m.avatar ? `<img class="ft-thumb" src="${esc(m.avatar)}" alt="">` : ''}<b>${esc(m.name)}<small> ${m.used ? '카드로 나왔어요' : '기다리는 중'}</small></b>${m.used ? '' : `<button class="ft-chip on" data-act="own-now" data-k="m:${i}">${busy('find') ? '만드는 중…' : '지금 만들기'}</button>`}<button class="ft-mini" data-act="mine-del" data-k="${i}" aria-label="빼기">✕</button></div>`).join('')}` };
     }
     if (ui.edit === 'mood') return { body: `${top('분위기')}<p class="ft-label" data-tip="0은 전혀 없음, 5는 대놓고 플러팅, 10은 다들 대놓고 밝힘">달아오른 정도 <b data-heat>${s.heat}</b> / 10</p><input class="ft-range" data-cfg="heat" type="range" min="0" max="10" step="1" value="${s.heat}"><p class="ft-label">말의 수위</p>${chips('mood', Object.entries(TONES).map(([k, v]) => [`tone:${k}`, v[0]]), (k) => `tone:${s.tone}` === k)}${Object.entries(MOODS).map(([key, [label, opts]]) => `<p class="ft-label">${label}</p>${chips('mood', Object.entries(opts).map(([k, v]) => [`${key}:${k}`, v[0]]), (k) => `${key}:${s.mood[key]}` === k)}`).join('')}` };
     if (ui.edit === 'bible') return { body: `${top('설정집', '', '플링 사람들이 아는 세계는 여기 적힌 것뿐이에요. 비밀 · 반전 · 주인공들의 사생활은 빼고 만들어요')}
@@ -1603,6 +1616,7 @@ function onClick(e) {
     else if (act === 'me-save') { const s = cfg(), label = (d.me.name?.trim() || myName()) + (d.me.bio ? ` · ${cut(d.me.bio, 14)}` : ''); s.meSaved = [{ label, me: JSON.parse(JSON.stringify(d.me)), want: JSON.parse(JSON.stringify(d.want)), at: Date.now() }, ...(s.meSaved ?? [])].slice(0, 12); saveCfg(); toast('💾 프로필을 저장했어요'); }
     else if (act === 'me-load') { const x = cfg().meSaved?.[Number(k)]; if (x && sure('이 챗의 내 프로필을 저장한 걸로 바꿀까요?')) { d.me = { ...d.me, ...JSON.parse(JSON.stringify(x.me)) }; d.want = { ...d.want, ...JSON.parse(JSON.stringify(x.want ?? {})) }; save(); setStory(); toast('불러왔어요'); ui.edit = ''; } }
     else if (act === 'me-del') { const s = cfg(); if (s.meSaved?.[Number(k)] && sure('저장한 프로필을 지울까요?')) { s.meSaved.splice(Number(k), 1); saveCfg(); } }
+    else if (act === 'own-now') makeOwn(k);
     else if (act === 'mysex') { d.me.sex = k; save(); setStory(); }
     else if (act === 'wish') { d.me.wish = d.me.wish === k ? '' : k; save(); }
     else if (act === 'on') { toggleIn(d.want.on, k, 5); d.want.off = d.want.off.filter((x) => x !== k); save(); }
@@ -1633,7 +1647,7 @@ function onChange(e) {
     else if (t.dataset?.want && d) { d.want.cond = String(t.value).slice(0, 300); save(); tr(d.want.cond, 'en').then((en) => { d.want.condEn = en || ''; save(); }); }
     else if (t.dataset?.pick === 'char' && d && t.value !== '') {
         const c = ctx(), ch = c.characters?.[Number(t.value)]; if (!ch) return;
-        d.mine.push({ name: ch.name, desc: cut(`${ch.description ?? ''} ${ch.personality ?? ''}`, 2000), avatar: ch.avatar ? (c.getThumbnailUrl?.('avatar', ch.avatar) ?? '') : '' }); save(); render();
+        d.mine.push({ name: ch.name, desc: cut(`${ch.description ?? ''} ${ch.personality ?? ''}`, 2000), avatar: ch.avatar ? (c.getThumbnailUrl?.('avatar', ch.avatar) ?? '') : '' }); save(); makeOwn(`m:${d.mine.length - 1}`);
     }
 }
 function onSubmit(e) {
@@ -1661,7 +1675,7 @@ async function addMine(f) {
         try { avatar = await upPic(file); } catch (e) { toast(`사진을 못 올렸어요: ${e?.message ?? e}`); }
         done('mine', job); if (!avatar) return render();
     }
-    d.mine.push({ name: name.slice(0, 24), desc: desc.slice(0, 2000), avatar }); save(); render(); toast(`${name}님을 넣었어요. 언젠가 카드로 떠요`);
+    d.mine.push({ name: name.slice(0, 24), desc: desc.slice(0, 2000), avatar }); save(); makeOwn(`m:${d.mine.length - 1}`);
 }
 // the picture is shrunk and kept in SillyTavern's own image folder, so the chat stays small
 async function upPic(file, tag = 'mine') {
@@ -1693,6 +1707,7 @@ async function addLib(files) {
         } catch (e) { bad++; }
     }
     done('lib', job); saveCfg(); mergeLib(); render();
+    if (nb === 1 && np === 0) { makeOwn(`l:${l.bots.at(-1).id}`); return; }
     toast([nb ? `봇카드 ${nb}개` : '', np ? `그림 ${np}장` : ''].filter(Boolean).join(', ') + (nb || np ? '을 넣었어요' : '') + (bad ? ` (${bad}개는 못 올렸어요)` : ''));
 }
 // 📷 my own profile photos: two at most, each with a line the men read
