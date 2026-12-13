@@ -325,7 +325,17 @@ async function tr(text, to) {
 }
 // a text the AI wrote: t is what the AI keeps reading, v is what the screen shows
 const seen = async (t) => { const v = await tr(t); return v ? { t, v } : { t }; };
-const sh = (m) => m?.v ?? m?.t ?? '';
+const sh = (m) => (m?.raw ? m.t : m?.v ?? m?.t) ?? '';
+// 🌐 one small button on a translated text: 원문 shows the original, then 번역 translates it again
+const trList = [];
+const trBtn = (m) => (m && !m.me && !m.kind && m.v && m.t && m.v !== m.t ? `<button class="ft-trb" data-act="tr" data-k="${trList.push(m) - 1}" title="${m.raw ? '다시 번역해서 보기' : '원문 보기'}">${m.raw ? '번역' : '원문'}</button>` : '');
+async function reTr(m, b) {
+    if (!m.raw) { m.raw = true; save(); return render(); }
+    b.disabled = true; b.textContent = '…';
+    const v = (await tr(m.t)) || (await toKo(m.t));
+    if (v) m.v = v; else toast('번역을 못 했어요');
+    delete m.raw; save(); render();
+}
 const shc = (c, k) => c?.v?.[k] ?? c?.[k] ?? '';
 
 // ---------- 📖 what Fling reads about the world ----------
@@ -1401,7 +1411,7 @@ const sharedTag = (p, d) => (shared(p, d).length ? `<span class="ft-wish hit">�
 const where = (c) => [shc(c, 'job'), c.km != null ? `📍 ${c.km}km` : '', c.by ? `🎁 ${c.by}` : ''].filter(Boolean).join(' · ');
 // one message: words, or a card for a photo, a video, a place, a proposal to meet, a shared profile
 function body(m, p, i) {
-    if (!m.kind) return `<span>${m.q ? `<small class="ft-q">${esc(m.q)}</small>` : ''}${m.zap ? '<small class="ft-q">⚡ 슈퍼 라이크</small>' : ''}${esc(sh(m))}</span>`;
+    if (!m.kind) return `<span>${m.q ? `<small class="ft-q">${esc(m.q)}</small>` : ''}${m.zap ? '<small class="ft-q">⚡ 슈퍼 라이크</small>' : ''}${esc(sh(m))}${trBtn(m)}</span>`;
     const cap = `<em>${esc(sh(m))}</em>`;
     if (m.kind === 'photo' || m.kind === 'video' || m.kind === 'album') return `<span class="ft-att ph${m.kind === 'album' ? ' al' : ''}${m.img ? ' real' : ''}${m.art && !m.img ? ' draw' : ''}"${m.art && !m.img ? ` data-act="snap" data-k="${esc(m.aid)}"` : ''}${m.img ? ` style="background-image:url('${esc(m.img)}')"` : !m.me && p?.img ? ` style="background-image:url('${esc(p.img)}')"` : ''}><i>${m.art && !m.img ? (apBusy.has(m.aid) ? '⏳ 사진 받는 중…' : '↻ 눌러서 사진 받기') : m.kind === 'video' ? '▶' : m.kind === 'album' ? '🔐 비밀 앨범' : KIND.photo[0]}</i>${cap}</span>`;
     if (m.kind === 'location') return `<span class="ft-att loc"><i>📍</i>${cap}</span>`;
@@ -1545,7 +1555,7 @@ function boardGem(x, d, post = null) {
 }
 function boardView(d) {
     const sx = (x) => (x.sex ? `<i class="ft-sx ${x.sex}">${x.sex === 'm' ? '남' : '여'}</i>` : '');
-    const one = (p) => `<div class="ft-post${p.pub ? ' pub' : ''}"><small>${sx(p)}${boardGem(p, d, p)}${p.pub ? '<i class="ft-pubtag">공개</i>' : ''}${esc(p.who)}${p.mine ? ' · 내 글' : ''}</small>${p.img ? `<figure class="ft-postpic"><img src="${esc(p.img)}" alt="" loading="lazy"><figcaption>📷 ${esc(p.look)}</figcaption></figure>` : ''}${sh(p) ? `<p>${esc(sh(p))}</p>` : ''}<span class="ft-yn"><button class="${p.liked ? '' : 'off'}" data-act="b-like" data-k="${p.id}">${p.liked ? '♥' : '♡'} ${p.likes + (p.liked ? 1 : 0)}</button><button class="off" data-act="b-open" data-k="${p.id}">💬 ${p.comments.length}</button>${!p.mine && p.pub && p.man ? `<button class="off" data-act="b-man" data-k="${p.id}">👤 프로필</button>` : !p.mine && !p.pub && p.sex !== 'f' ? `<button class="off" data-act="note" data-k="${p.id}">✉️ 쪽지</button>` : ''}${p.ruby ? `<em>${ruby(`+${p.ruby}`)}</em>` : ''}</span>${ui.post === p.id ? `${p.comments.map((x, ci) => `<div class="ft-cmt${x.me ? ' me' : ''}"><p>${sx(x)}${boardGem(x, d)}<b>${esc(x.who)}</b> ${esc(sh(x))}</p>${(x.re ?? []).map((r) => `<p class="ft-re${r.me ? ' me' : ''}">↳ ${sx(r)}${boardGem(r, d)}<b>${esc(r.who)}</b> ${esc(sh(r))}</p>`).join('')}<button class="ft-reb${ui.reTo === ci ? ' on' : ''}" data-act="b-re" data-k="${ci}">↳ 답글</button></div>`).join('')}${busy(`c:${p.id}`) ? '<p class="ft-sys left">답글이 달리는 중…</p>' : ''}<form class="ft-form row" data-act="b-comment"><input placeholder="${ui.reTo != null && p.comments[ui.reTo] ? `↳ ${esc(p.comments[ui.reTo].who)}에게 답글` : '익명으로 댓글'}" autocomplete="off"><button class="ft-chip on">달기</button></form>` : ''}</div>`;
+    const one = (p) => `<div class="ft-post${p.pub ? ' pub' : ''}"><small>${sx(p)}${boardGem(p, d, p)}${p.pub ? '<i class="ft-pubtag">공개</i>' : ''}${esc(p.who)}${p.mine ? ' · 내 글' : ''}</small>${p.img ? `<figure class="ft-postpic"><img src="${esc(p.img)}" alt="" loading="lazy"><figcaption>📷 ${esc(p.look)}</figcaption></figure>` : ''}${sh(p) ? `<p>${esc(sh(p))}${trBtn(p)}</p>` : ''}<span class="ft-yn"><button class="${p.liked ? '' : 'off'}" data-act="b-like" data-k="${p.id}">${p.liked ? '♥' : '♡'} ${p.likes + (p.liked ? 1 : 0)}</button><button class="off" data-act="b-open" data-k="${p.id}">💬 ${p.comments.length}</button>${!p.mine && p.pub && p.man ? `<button class="off" data-act="b-man" data-k="${p.id}">👤 프로필</button>` : !p.mine && !p.pub && p.sex !== 'f' ? `<button class="off" data-act="note" data-k="${p.id}">✉️ 쪽지</button>` : ''}${p.ruby ? `<em>${ruby(`+${p.ruby}`)}</em>` : ''}</span>${ui.post === p.id ? `${p.comments.map((x, ci) => `<div class="ft-cmt${x.me ? ' me' : ''}"><p>${sx(x)}${boardGem(x, d)}<b>${esc(x.who)}</b> ${esc(sh(x))}${trBtn(x)}</p>${(x.re ?? []).map((r) => `<p class="ft-re${r.me ? ' me' : ''}">↳ ${sx(r)}${boardGem(r, d)}<b>${esc(r.who)}</b> ${esc(sh(r))}${trBtn(r)}</p>`).join('')}<button class="ft-reb${ui.reTo === ci ? ' on' : ''}" data-act="b-re" data-k="${ci}">↳ 답글</button></div>`).join('')}${busy(`c:${p.id}`) ? '<p class="ft-sys left">답글이 달리는 중…</p>' : ''}<form class="ft-form row" data-act="b-comment"><input placeholder="${ui.reTo != null && p.comments[ui.reTo] ? `↳ ${esc(p.comments[ui.reTo].who)}에게 답글` : '익명으로 댓글'}" autocomplete="off"><button class="ft-chip on">달기</button></form>` : ''}</div>`;
     const nn = Object.keys(d.notes ?? {}).length, inbox = nn ? `<button class="ft-chip ft-inbox" data-act="view" data-k="inbox">✉️ 쪽지함 ${nn}${noteUnread(d) ? `<i class="ft-dot"></i>` : ''}</button>` : '';
     return { body: `${inbox}<button class="ft-chip" data-act="board-more">${busy('board') ? '불러오는 중…' : '새 글 보기'}</button>${d.board.length ? '<p class="ft-sys">♡ 누른 글만 남고, 플링 사람들이 기억해요</p>' : ''}${busy('post') ? '<p class="ft-sys">반응을 기다리는 중이에요</p>' : ''}${d.board.map(one).join('') || '<div class="ft-empty"><h3>게시판</h3><p>이름을 걸고도, 숨기고도 글이 올라와요<br>「새 글 보기」를 눌러 보세요</p></div>'}`,
         foot: `${ui.bPic || busy('bpic') ? `<div class="ft-quote">${ui.bPic ? `<img class="ft-thumb" src="${esc(ui.bPic)}" alt=""><input data-blook value="${esc(ui.bLook ?? '')}" placeholder="어떤 사진인지 (다들 이 글로 봐요)" autocomplete="off"><button data-act="bpic-x" aria-label="사진 빼기">✕</button>` : '<span>사진 올리는 중…</span>'}</div>` : ''}<form class="ft-send" data-act="post"><button type="button" class="ft-plus${ui.pub ? ' on' : ''}" data-act="pub" data-tip="${ui.pub ? '내 플링 프로필로 올라가요' : '이름 없이 올라가요'}" aria-label="공개 · 익명 바꾸기"><small class="ft-pubsw">${ui.pub ? '공개' : '익명'}</small></button><label class="ft-plus ft-cam" aria-label="사진 올리기">📷<input type="file" accept="image/*" data-bpic hidden></label><input placeholder="${ui.pub ? '내 이름으로 글 쓰기' : '익명으로 글 쓰기'}" autocomplete="off" aria-label="글 쓰기"><button aria-label="올리기">↑</button></form>` };
@@ -1660,7 +1670,7 @@ ${t.up.length ? `<p class="ft-label">요즘 취향</p><p class="ft-taste">${t.up
 ${line('secret', '🤫 몰래 원하는 것', (d.me.secret ?? []).length ? (d.me.secret ?? []).map((k) => DESIRES.find((x) => x[0] === k)?.[1]).join(' · ') : '골라 보기', '서로 맞물릴 때만 「서로 통해요」로 보여요')}${line('mood', '🎚 분위기', `${(TONES[s.tone] ?? TONES.normal)[0]} · 🔥 ${s.heat}`, '순한맛~미친맛, 말투 · 적극성 · 답장 길이')}${line('bible', '📖 설정집', d.bible ? '있음' : '카드 참고 중', '플링이 아는 세계 정리')}${line('quiz', '🎲 성향 검사', d.me.auto ? '다시 하기' : '자동 작성', '질문 10개로 프로필을 자동으로 채워요')}${line('hide', '🙈 비공개', HIDE.filter(([k]) => d.me.hide?.[k]).map(([, l]) => l).join(' · ') || '없음', '보여 주기 싫은 부분을 숨겨요. 점수는 내려가요')}${line('lib', '🧸 캐릭터 넣기', (lib().pics.length + lib().bots.length + d.mine.length) ? `${lib().pics.length + lib().bots.length + d.mine.length}개` : '그림 · 봇카드 · 설명', '넣어 두면 사람을 찾을 때 AI가 한 번 프로필로 만들어 카드로 띄워요')}${line('set', '⚙️ 설정', '')}` };
 }
 function render() {
-    const box = $('fate'); if (!box) return;
+    const box = $('fate'); if (!box) return; trList.length = 0;
     // 🖥 the big-screen version: the whole window, like a website; only where the screen is wide enough
     const wide = cfg().place === 'wide' && innerWidth >= 900;
     box.classList.toggle('open', ui.open); box.classList.toggle('side', cfg().place === 'side'); box.classList.toggle('wide', wide); if (!ui.open) return;
@@ -1726,6 +1736,7 @@ const sure = (q) => !globalThis.confirm || globalThis.confirm(q);
 function onClick(e) {
     const b = e.target.closest?.('[data-act]'); if (!b || b.tagName === 'FORM') return;
     const act = b.dataset.act, k = b.dataset.k, d = data();
+    if (act === 'tr') { const m = trList[Number(k)]; if (m && !b.disabled) reTr(m, b); return; }
     if (act === 'close') ui.open = false;
     else if (act === 'view') { ui.inote = ''; ui.view = k; ui.who = ''; ui.prof = false; ui.album = false; ui.attPic = ''; ui.edit = ''; ui.match = ''; ui.drawn = ''; ui.zap = false; ui.review = ''; ui.menu = ui.plus = ui.mOpen = ui.myOpen = false; ui.attach = ''; }
     else if (!d) return;

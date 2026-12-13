@@ -993,3 +993,47 @@
 /* 🖼 a photo still to be drawn: tap to ask for it again */
 #fate .ft-att.ph.draw { cursor: pointer; }
 #fate .ft-att.ph.draw i { font-size: .82em; font-weight: 700; opacity: .9; }
+
+/* ---------- 🤏 compact: smaller buttons and type everywhere, so it reads like a phone app, not a large-print one ---------- */
+#fate { font-size: 13.5px; }
+#fate.hand { font-size: 15.5px; }
+#fate header { padding: 10px 12px 6px; min-height: 32px; gap: 7px; }
+#fate .ft-logo { font-size: 23px; }
+#fate .ft-logo svg { width: 30px; height: 18px; }
+#fate .ft-x, #fate .ft-mini, #fate .ft-back { width: 30px; height: 30px; font-size: 13px; }
+#fate .ft-back { font-size: 18px; }
+#fate .ft-ruby { padding: 4px 11px; }
+#fate .ft-pill { padding: 4px 9px; font-size: .82em; }
+#fate nav { margin: 0 12px 10px; padding: 4px; }
+#fate nav button { padding: 5px 0 4px; font-size: .7em; gap: 1px; }
+#fate nav svg { width: 19px; height: 19px; }
+#fate .ft-body { gap: 8px; padding: 6px 12px 12px; }
+#fate .ft-cta { padding: 9px 20px; }
+#fate .ft-chip { padding: 5px 11px; font-size: .88em; }
+#fate .ft-quiet { padding: 6px 10px; font-size: .86em; }
+#fate .ft-yn button { padding: 4px 10px; font-size: .8em; }
+#fate input, #fate select, #fate textarea { padding: 8px 12px; border-radius: 12px; }
+#fate .ft-row { padding: 8px 10px; gap: 10px; }
+#fate .ft-line { padding: 9px 12px; }
+#fate .ft-post { padding: 11px 13px; }
+#fate .ft-av.big { width: 46px; height: 46px; }
+#fate .ft-btns { gap: 14px; padding: 10px 0 2px; }
+#fate .ft-btns button, #fate.full .ft-btns button { width: 46px; height: 46px; font-size: 19px; }
+#fate .ft-btns .yes, #fate.full .ft-btns .yes { width: 54px; height: 54px; font-size: 23px; }
+#fate .ft-quick button { width: 48px; height: 34px; font-size: 16px; }
+#fate .ft-send { gap: 6px; padding: 7px 10px 10px; }
+#fate .ft-send input, #fate .ft-send select { padding: 8px 13px; }
+#fate .ft-send button, #fate .ft-send .ft-cam { width: 34px; height: 34px; font-size: 15px; }
+#fate .ft-sheet { gap: 10px 6px; padding: 10px 10px 4px; }
+#fate .ft-sheet i { width: 42px; height: 42px; font-size: 18px; border-radius: 14px; }
+#fate .ft-msg > span:not(.ft-av):not(.ft-av-gap) { padding: 7px 12px; border-radius: 18px; }
+#fate .ft-menu button { padding: 8px 10px; }
+#fate .ft-mis .ft-cta { padding: 6px 13px; }
+@media (min-width: 1051px) { #fate.wide nav button { padding: 10px 14px; font-size: .95em; gap: 11px; } }
+#fate.wide nav svg { width: 20px; height: 20px; }
+#fate.wide nav .ft-logo { font-size: 28px; }
+
+/* 🌐 원문 / 번역: a tiny tag at the end of a translated text */
+#fate .ft-trb { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 99px; font-size: .68em; font-weight: 700; line-height: 1.6; vertical-align: middle; opacity: .45; border: 1px solid currentColor; }
+#fate .ft-trb:hover { opacity: .8; }
+#fate .ft-trb:disabled { opacity: .3; cursor: default; }
