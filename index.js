@@ -575,7 +575,14 @@ function norm(x, i) {
         cx: catOf(x, data()), orient: keys(ORIENT).includes(low(x.orient)) ? low(x.orient) : 'open', crossed: x.crossed && String(x.crossed).toLowerCase() !== 'null' ? line1(x.crossed).slice(0, 60) : '', desires: (Array.isArray(x.desires) ? x.desires : []).map((k) => String(k).toLowerCase().trim()).filter((k) => keys(DESIRES).includes(k)).slice(0, 5),
         info: String(x.secret?.info ?? '').slice(0, 400), talking: x.secret ? clamp(Math.round(Number(x.secret.talking)) || 0, 0, 9) : Math.floor(Math.random() * 5), exes: String(x.secret?.exes ?? '').slice(0, 200), ...(x.lucky ? { lucky: true } : {}), ...(x.mine ? { mine: true } : {}), ...(Number.isInteger(x.pic) ? { pic: x.pic } : {}), ...(Number.isInteger(x.bot) ? { bot: x.bot } : {}) };
 }
-async function showCards(cards) { if (trOn() || foreign()) await Promise.all(cards.map(async (c) => { const ks = ['name', 'bio', 'job', ...(trOn() ? ['opener'] : []), 'crossed', 'info', 'exes', 'likes', 'dislikes', 'ideal', 'badges', 'vitals', 'prompts', 'poll', 'friend'], vs = await Promise.all(ks.map((k) => disp(c[k]))); c.v = { ...Object.fromEntries(ks.map((k, i) => [k, vs[i]]).filter(([, v]) => v)), ...(c.v ?? {}) }; })); return cards; }
+// one card's texts go to the translator in a single request, cut apart again at a marker line; if the marker does not survive, each goes alone
+const CUT = '\n@@@\n';
+async function dispAll(list) {
+    const ts = list.map((x) => String(x ?? '').trim()), idx = ts.map((t, i) => (t ? i : -1)).filter((i) => i >= 0), out = ts.map(() => '');
+    if (idx.length > 1) { const got = String(await disp(idx.map((i) => ts[i]).join(CUT)) ?? '').split(/\s*@\s?@\s?@\s*/); if (got.length === idx.length && got.every((x) => x.trim())) { idx.forEach((i, n) => { out[i] = got[n].trim(); }); return out; } }
+    await Promise.all(idx.map(async (i) => { out[i] = await disp(ts[i]); })); return out;
+}
+async function showCards(cards) { if (trOn() || foreign()) await Promise.all(cards.map(async (c) => { const ks = ['name', 'bio', 'job', ...(trOn() ? ['opener'] : []), 'crossed', 'info', 'exes', 'likes', 'dislikes', 'ideal', 'badges', 'vitals', 'prompts', 'poll', 'friend'], vs = await dispAll(ks.map((k) => c[k])); c.v = { ...Object.fromEntries(ks.map((k, i) => [k, vs[i]]).filter(([, v]) => v)), ...(c.v ?? {}) }; })); return cards; }
 // how well the two fit, as the number the card shows: his turn-ons and turn-offs against my traits, steady per card
 const compatOf = (c, d) => clamp(62 + (c.wish && c.wish === d.me.wish ? 8 : 0) + 10 * (c.on.filter((k) => d.me.tags.includes(k)).length - c.off.filter((k) => d.me.tags.includes(k)).length) + [...String(c.id)].reduce((n, ch) => n + ch.charCodeAt(0), 0) % 13, 31, 99);
 const fitOf = (c, d) => c.on.filter((k) => d.me.tags.includes(k)).length - c.off.filter((k) => d.me.tags.includes(k)).length;
