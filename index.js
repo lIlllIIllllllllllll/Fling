@@ -1136,7 +1136,7 @@ const ruby = (n) => `<i class="ft-rb">◆</i> ${n}`;
 const chips = (act, pool, on) => `<div class="ft-chips">${pool.map(([k, l]) => `<button class="ft-chip${on(k) ? ' on' : ''}" data-act="${act}" data-k="${k}">${esc(l)}</button>`).join('')}</div>`;
 // big screen: the side menu also keeps the people I am texting and my own card in reach
 const navSide = (d) => {
-    const ps = Object.values(d.people).filter((p) => p.status !== 'gone').sort((a, b) => (b.unread ?? 0) - (a.unread ?? 0) || (b.at ?? 0) - (a.at ?? 0)).slice(0, 6);
+    const ps = Object.values(d.people).filter((p) => p.status !== 'gone').sort((a, b) => (b.unread ?? 0) - (a.unread ?? 0) || (b.at ?? 0) - (a.at ?? 0)).slice(0, 4);
     return `${ps.length && ui.view !== 'talk' ? `<p class="ft-navlbl">대화 중</p>${ps.map((p) => `<button class="ft-navp" data-act="room" data-k="${p.id}"><span class="ft-av">${pic(p, true)}</span><b>${esc(p.name)}</b>${p.unread ? '<i class="ft-dot"></i>' : `<small>♥ ${p.like}</small>`}</button>`).join('')}` : ''}<button class="ft-navme" data-act="view" data-k="me"><span class="ft-av">${myPic()}</span><span><b>${esc(myName())}</b><small>프로필 ${Math.round(fullness(d) * 100)}%</small></span></button>`;
 };
 const unreadAll = () => Object.values(data(false)?.people ?? {}).reduce((n, p) => n + (p.unread ?? 0), 0);
