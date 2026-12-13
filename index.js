@@ -404,6 +404,22 @@ function mergeLib() {
     pack.bots = [...pack.bots.filter((x) => !x.lib), ...l.bots.map((x) => ({ file: x.img, name: x.name, cardName: x.name, brief: x.brief, notes: x.notes, age: x.age, job: x.job, link: '', by: '', genre: [], lib: true }))];
 }
 // the free translator, whatever the translation setting: descriptions the user types go to the AI in English
+// 🈯 the men may text in a foreign language while the screen stays Korean: names and profiles are then shown in Korean,
+// and the AI keeps reading the originals
+const foreign = () => !trOn() && !/한국|korean/i.test(cfg().lang);
+async function toKo(text) {
+    if (!String(text ?? '').trim()) return '';
+    try { trMod ??= await import('/scripts/extensions/translate/index.js'); return (await trMod.translate(String(text), 'ko', 'google')) || ''; } catch (e) { return ''; }
+}
+// men made before this, with foreign-language profiles, get their Korean view once
+async function koCatchUp() {
+    const d = data(false); if (!d || !foreign()) return false;
+    const l = [...d.deck, ...Object.values(d.people)].filter((c) => !c.v?.name && !c.koTried && !/[가-힣]/.test(c.name)).slice(0, 12); if (!l.length) return false;
+    for (const c of l) c.koTried = true; await showCards(l); save(); return true;
+}
+const disp = (t) => (trOn() ? tr(t) : foreign() ? toKo(t) : '');
+// the name as the screen shows it; the AI always gets p.name
+const nm = (p) => p?.v?.name || p?.name || '';
 async function toEn(text) {
     if (!String(text ?? '').trim()) return '';
     try { trMod ??= await import('/scripts/extensions/translate/index.js'); return (await trMod.translate(String(text), 'en', 'google')) || ''; } catch (e) { return ''; }
@@ -470,8 +486,8 @@ function fade(d) {
     const t = now(d), n = turnNo(), out = [];
     for (const p of Object.values(d.people)) {
         if (d.royal === p.id || p.status === 'story' || p.status === 'gone') continue;
-        if (p.night && (t - p.night.at >= 8 * HOUR || n - p.night.turn >= 10)) out.push([p, `🌙 밤이 지나 ${p.name}님과의 대화방이 사라졌어요`]);
-        else if (!wrote(p) && p.since != null && (t - p.since >= DAY || n - (p.sinceTurn ?? n) >= 20)) out.push([p, `⏳ 말을 걸지 않아 ${p.name}님과의 매칭이 사라졌어요`]);
+        if (p.night && (t - p.night.at >= 8 * HOUR || n - p.night.turn >= 10)) out.push([p, `🌙 밤이 지나 ${nm(p)}님과의 대화방이 사라졌어요`]);
+        else if (!wrote(p) && p.since != null && (t - p.since >= DAY || n - (p.sinceTurn ?? n) >= 20)) out.push([p, `⏳ 말을 걸지 않아 ${nm(p)}님과의 매칭이 사라졌어요`]);
     }
     for (const [p, msg] of out) { delete d.people[p.id]; if (ui.who === p.id) ui.who = ''; toast(msg); }
     if (out.length) { save(); setStory(); }
@@ -495,7 +511,7 @@ const sameCard = (a, b) => a.name === b.name && (a.botFile ?? '') === (b.botFile
 function keepCard(id) {
     const d = data(), c = d?.people?.[id] ?? [...(d?.deck ?? []), ...(d?.passed ?? [])].find((x) => x.id === id); if (!c) return;
     const s = cfg(), card = JSON.parse(JSON.stringify(Object.fromEntries(KEEP.filter((k) => c[k] != null).map((k) => [k, c[k]]))));
-    s.cardSaved = [{ ...card, at: Date.now() }, ...(s.cardSaved ?? []).filter((x) => !sameCard(x, card))].slice(0, 40); saveCfg(); toast(`💾 ${c.name}님 카드를 저장했어요`);
+    s.cardSaved = [{ ...card, at: Date.now() }, ...(s.cardSaved ?? []).filter((x) => !sameCard(x, card))].slice(0, 40); saveCfg(); toast(`💾 ${nm(c)}님 카드를 저장했어요`);
 }
 function loadCard(i) {
     const d = data(), x = cfg().cardSaved?.[i]; if (!d || !x) return;
@@ -504,7 +520,7 @@ function loadCard(i) {
     Object.assign(c, { id: `${Date.now().toString(36)}k${Math.floor(Math.random() * 999)}`, tags: c.tags ?? [], on: c.on ?? [], off: c.off ?? [], cx: {}, kept: true, liked: true, shown: true });
     const f = packFile(c.img); if (f && !(d.usedPics ?? []).includes(f)) (d.usedPics ??= []).push(f);
     d.passed = (d.passed ?? []).filter((y) => !sameCard(y, c)); d.deck.unshift(c); d.cold = null;
-    ui.view = 'meet'; ui.edit = ''; ui.match = ''; ui.more = false; ui.dealt = true; save(); toast(`${c.name}님이 만나기에 떴어요`);
+    ui.view = 'meet'; ui.edit = ''; ui.match = ''; ui.more = false; ui.dealt = true; save(); toast(`${nm(c)}님이 만나기에 떴어요`);
 }
 // a day's worth of free searches; more cost a few rubies
 const dayOf = (d) => [now(d), Date.now()].map((t) => { const x = new Date(t); return `${x.getFullYear()}-${x.getMonth()}-${x.getDate()}`; }).join('|');
@@ -559,7 +575,7 @@ function norm(x, i) {
         cx: catOf(x, data()), orient: keys(ORIENT).includes(low(x.orient)) ? low(x.orient) : 'open', crossed: x.crossed && String(x.crossed).toLowerCase() !== 'null' ? line1(x.crossed).slice(0, 60) : '', desires: (Array.isArray(x.desires) ? x.desires : []).map((k) => String(k).toLowerCase().trim()).filter((k) => keys(DESIRES).includes(k)).slice(0, 5),
         info: String(x.secret?.info ?? '').slice(0, 400), talking: x.secret ? clamp(Math.round(Number(x.secret.talking)) || 0, 0, 9) : Math.floor(Math.random() * 5), exes: String(x.secret?.exes ?? '').slice(0, 200), ...(x.lucky ? { lucky: true } : {}), ...(x.mine ? { mine: true } : {}), ...(Number.isInteger(x.pic) ? { pic: x.pic } : {}), ...(Number.isInteger(x.bot) ? { bot: x.bot } : {}) };
 }
-async function showCards(cards) { if (trOn()) await Promise.all(cards.map(async (c) => { const ks = ['bio', 'job', 'opener', 'crossed', 'info', 'exes', 'likes', 'dislikes', 'ideal', 'badges', 'vitals', 'prompts', 'poll', 'friend'], vs = await Promise.all(ks.map((k) => tr(c[k]))); c.v = { ...Object.fromEntries(ks.map((k, i) => [k, vs[i]]).filter(([, v]) => v)), ...(c.v ?? {}) }; })); return cards; }
+async function showCards(cards) { if (trOn() || foreign()) await Promise.all(cards.map(async (c) => { const ks = ['name', 'bio', 'job', ...(trOn() ? ['opener'] : []), 'crossed', 'info', 'exes', 'likes', 'dislikes', 'ideal', 'badges', 'vitals', 'prompts', 'poll', 'friend'], vs = await Promise.all(ks.map((k) => disp(c[k]))); c.v = { ...Object.fromEntries(ks.map((k, i) => [k, vs[i]]).filter(([, v]) => v)), ...(c.v ?? {}) }; })); return cards; }
 // how well the two fit, as the number the card shows: his turn-ons and turn-offs against my traits, steady per card
 const compatOf = (c, d) => clamp(62 + (c.wish && c.wish === d.me.wish ? 8 : 0) + 10 * (c.on.filter((k) => d.me.tags.includes(k)).length - c.off.filter((k) => d.me.tags.includes(k)).length) + [...String(c.id)].reduce((n, ch) => n + ch.charCodeAt(0), 0) % 13, 31, 99);
 const fitOf = (c, d) => c.on.filter((k) => d.me.tags.includes(k)).length - c.off.filter((k) => d.me.tags.includes(k)).length;
@@ -587,11 +603,11 @@ JSON: {"world":"one English sentence naming the setting and era","app":{"what":"
     const o = jsonOf(res), arr = (v) => (Array.isArray(v) ? v : []).filter((x) => x?.name).slice(0, 6).map(norm).map((x) => dress(x, d));
     const cards = await showCards(arr(o?.cards)), knocks = await showCards(arr(o?.knocks).filter((k) => intoMe(k, d)).slice(0, 2));
     if (o?.world) d.world = String(o.world).slice(0, 300);
-    if (o?.app?.what) { const what = String(o.app.what).slice(0, 60); d.app = { what, v: await tr(what) || undefined }; }
+    if (o?.app?.what) { const what = String(o.app.what).slice(0, 60); d.app = { what, v: await disp(what) || undefined }; }
     if (own) { const mine = cards.find((x) => x.mine) ?? cards.find((x) => x.name === own.name); if (mine) { mine.name = own.name; if (own.avatar) { const i = String(mine.img ?? '').indexOf('/pack/'); if (i >= 0) { let f = ''; try { f = decodeURIComponent(mine.img.slice(i + 6)); } catch (e) { /* odd address */ } d.usedPics = (d.usedPics ?? []).filter((x) => x !== f); } mine.img = own.avatar; delete mine.by; delete mine.faces; } if (own.ref) mine.ref = cut(own.ref, 6000); if (own.botFile) { mine.botFile = own.botFile; (d.libUsed ??= []).push(own.botFile); } else own.used = true; } }
     if (lucky && cards.length) d.lucky = false;
     for (const c of cards) { c.liked = !!(c.mine || c.lucky) || Math.random() < clamp(.3 + .14 * fitOf(c, d) + (d.judge ? (d.judge.pass ? .06 : -.06) : 0) + .12 * fullness(d) - (aliasOn(d) ? .05 : 0) + (ratedMe(d).length ? (ratedAvg(d) - 3) * .04 : 0), .12, .85); if (!intoMe(c, d)) c.liked = false; c.shown = c.liked && Math.random() < .6; }
-    for (const k of knocks) { d.people[k.id] = { ...k, like: clamp(22 + 5 * fitOf(k, d), 10, 40), msgs: [{ t: k.opener || '…', ...(k.v?.opener ? { v: k.v.opener } : {}) }], status: 'knock', unread: 1, since: now(d), sinceTurn: turnNo() }; if (k.botFile) setTimeout(() => detail(k.id), 0); toast(`💌 ${k.name}님이 먼저 연락했어요`); }
+    for (const k of knocks) { d.people[k.id] = { ...k, like: clamp(22 + 5 * fitOf(k, d), 10, 40), msgs: [{ t: k.opener || '…', ...(k.v?.opener ? { v: k.v.opener } : {}) }], status: 'knock', unread: 1, since: now(d), sinceTurn: turnNo() }; if (k.botFile) setTimeout(() => detail(k.id), 0); toast(`💌 ${nm(k)}님이 먼저 연락했어요`); }
     return cards;
 }
 // test view: the donated characters straight from their card files, no AI involved
@@ -629,7 +645,7 @@ async function loreBooks() {
     ui.lore = { books: names }; if (!names.length) toast('로어북을 못 찾았어요'); render();
 }
 // 📎 a lorebook or a character card linked as reference for the profile the AI writes
-const refPick = (c) => `<div class="ft-ref"><p class="ft-label" data-tip="고른 로어북 · 카드를 AI가 참고해서 이 사람 프로필을 만들어요. 안 골라도 돼요">📎 참고 연결 (선택)</p><label class="ft-field col"><span>로어북 (월드 인포)</span><select data-ref="book"><option value="">${ui.lore?.books ? '없음' : '불러오는 중…'}</option>${(ui.lore?.books ?? []).map((x) => `<option value="${esc(x)}"${ui.ref?.book === x ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></label><label class="ft-field col"><span>캐릭터 카드</span><select data-ref="card"><option value="">없음</option>${(c.characters ?? []).map((x, i) => `<option value="${i}"${ui.ref?.card === String(i) ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label></div>`;
+const refPick = (c) => `<div class="ft-ref"><p class="ft-label" data-tip="고른 로어북 · 카드를 AI가 참고해서 이 사람 프로필을 만들어요. 안 골라도 돼요">📎 참고 연결 (선택)</p><label class="ft-field col"><span>로어북 (월드 인포)</span><select data-ref="book"><option value="">${ui.lore?.books ? '없음' : '불러오는 중…'}</option>${(ui.lore?.books ?? []).map((x) => `<option value="${esc(x)}"${ui.ref?.book === x ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></label><label class="ft-field col"><span>캐릭터 카드</span><select data-ref="card"><option value="">없음</option>${(c.characters ?? []).map((x, i) => `<option value="${i}"${ui.ref?.card === String(i) ? ' selected' : ''}>${esc(nm(x))}</option>`).join('')}</select></label></div>`;
 async function refText() {
     const c = ctx(), r = ui.ref ?? {}, out = [];
     if (r.book) try { const book = await c.loadWorldInfo(r.book); const t = Object.values(book?.entries ?? {}).filter((e) => !e.disable && e.content).map((e) => `## ${e.comment || (e.key ?? []).join(', ')}\n${e.content}`).join('\n'); if (t) out.push(`Lorebook "${r.book}":\n${t}`); } catch (e) { /* book gone */ }
@@ -646,7 +662,7 @@ async function makeOwn(key) {
     else { const x = lib().bots.find((y) => y.id === key.slice(2)), b = x && pack.bots.find((y) => y.lib && y.file === x.img); if (b && !(d.libUsed ?? []).includes(b.file)) item = { name: b.name, desc: b.brief, avatar: b.file, botFile: b.file }; }
     if (!item) return;
     const job = begin('find'), cid = here(); ui.edit = ''; ui.view = 'meet'; ui.match = ''; render();
-    try { const cards = await gen(1, '', item); const him = cards.find((c) => c.mine) ?? cards[0]; if (him) { d.deck = [him, ...d.deck.filter((c) => c.id !== him.id)]; toast(`🧸 ${him.name}님 카드가 나왔어요`); } else toast('카드를 못 만들었어요. 한 번 더 눌러 주세요'); }
+    try { const cards = await gen(1, '', item); const him = cards.find((c) => c.mine) ?? cards[0]; if (him) { d.deck = [him, ...d.deck.filter((c) => c.id !== him.id)]; toast(`🧸 ${nm(him)}님 카드가 나왔어요`); } else toast('카드를 못 만들었어요. 한 번 더 눌러 주세요'); }
     catch (e) { toast(`못 만들었어요: ${e?.message ?? e}`); }
     done('find', job); if (here() === cid) save(); render();
 }
@@ -797,30 +813,30 @@ ${nudge && p.afterDate ? `rate_me = how ${u} was as a date, the way people leave
         for (const t of say) p.msgs.push(await seen(t.slice(0, 6000)));
         p.seenAt = now(d);
         p.at = Date.now();
-        if (!open) { p.unread = (p.unread ?? 0) + say.length; toast(`💘 ${p.name}: ${cut(sh(p.msgs.at(-1)), 40)}`); }
+        if (!open) { p.unread = (p.unread ?? 0) + say.length; toast(`💘 ${nm(p)}: ${cut(sh(p.msgs.at(-1)), 40)}`); }
         const k = String(o?.send?.kind ?? ''), st = String(o?.send?.text ?? '').trim().slice(0, 2000);
         if (KIND[k] && k !== 'char' && st) { const v = await tr(st), [when, where] = st.split('@').map((x) => x.trim()); const pn = Math.round(Number(o.send.pic)), real = (k === 'photo' || k === 'album') && pn >= 1 ? photos(p)[pn - 1] : ''; p.msgs.push({ kind: k, t: aiText(k, st), v: k === 'date' ? (v || st).replace(/\s*@\s*/, ' · ') : v || st, ...(real ? { img: real } : {}), ...(k === 'date' ? { st: 'ask', when, where: where || '' } : {}) }); }
         // no clear answer leaves the proposal open for the next turn
         const ans = String(o?.date ?? '').toLowerCase().trim();
         if (asked && (ans === 'accept' || ans === 'decline')) { const yes = ans === 'accept'; asked.st = yes ? 'ok' : 'no'; if (yes) { p.date = { when: asked.when, where: asked.where, plan: '' }; p.msgs.push({ sys: true, t: `📅 약속이 잡혔어요 · ${asked.v}` }); if (p.status === 'match') p.ask = true; } }
         const gift = clamp(Math.round(Number(o?.gift)) || 0, 0, 10);
-        if (gift) { d.rubies += gift; p.msgs.push({ sys: true, t: `◆ ${p.name}님이 루비 ${gift}개를 선물했어요` }); }
+        if (gift) { d.rubies += gift; p.msgs.push({ sys: true, t: `◆ ${nm(p)}님이 루비 ${gift}개를 선물했어요` }); }
         let fine = 0;
         const ok = o?.mission_ok === true || String(o?.mission_ok).toLowerCase() === 'true', bad = o?.mission_ok === false || String(o?.mission_ok).toLowerCase() === 'false';
         if (claim && (ok || bad)) { if (ok) { d.rubies += claim.r; p.msgs.push({ sys: true, t: `🎯 미션 인정 · ◆ +${claim.r}` }); } else { fine = 6; p.msgs.push({ sys: true, t: `🎯 안 한 걸 들켰어요 · ♥ -${fine}` }); } p.mission = null; ui.mOpen = false; }
         if (o?.mission?.text && !p.mission) { const mt = String(o.mission.text).slice(0, 2000); p.mission = { ...(await seen(mt)), r: clamp(Math.round(Number(o.mission.ruby)) || 5, 3, 30) }; }
         if (!nudge) {
             const dl = clamp(Math.round(Number(o?.like)) || 0, -8, 5) - fine; p.like = clamp(p.like + dl, 0, intoMe(p, d) ? 100 : Math.min(40, cfg().eventAt - 1)); p.last = dl;
-            if (p.like <= 0 && cfg().leave) { p.was = p.status; p.status = 'gone'; if (d.royal === id) d.royal = ''; p.msgs.push({ sys: true, t: `${p.name}님이 대화방을 나갔어요` }); }
+            if (p.like <= 0 && cfg().leave) { p.was = p.status; p.status = 'gone'; if (d.royal === id) d.royal = ''; p.msgs.push({ sys: true, t: `${nm(p)}님이 대화방을 나갔어요` }); }
             else if (p.like >= s.eventAt && p.status === 'match' && !p.asked) { p.asked = true; p.ask = true; }
-            if (onlyMe(p, d) && d.royal !== id && !p.focusTold) { p.focusTold = true; p.msgs.push({ sys: true, t: `🎯 ${p.name}님이 다른 사람과의 연락을 정리했어요. 이제 나에게만 집중해요` }); }
+            if (onlyMe(p, d) && d.royal !== id && !p.focusTold) { p.focusTold = true; p.msgs.push({ sys: true, t: `🎯 ${nm(p)}님이 다른 사람과의 연락을 정리했어요. 이제 나에게만 집중해요` }); }
             else if (!onlyMe(p, d)) delete p.focusTold;
         }
         // old texts fall off the front; the memory marker moves with them so that remembering goes on
         const added = p.msgs.length - before, cutN = Math.max(0, p.msgs.length - 200);
         if (cutN && p.memoAt) p.memoAt = Math.max(0, p.memoAt - p.msgs.slice(0, cutN).filter((m) => !m.sys).length);
         p.msgs = p.msgs.slice(-200);
-        if (nudge && p.afterDate && o?.rate_me?.text) { const rt = String(o.rate_me.text).slice(0, 300); p.rated = { n: clamp(Math.round(Number(o.rate_me.stars)) || 3, 1, 5), ...(await seen(rt)), at: Date.now() }; toast(`⭐ ${p.name}님이 후기를 남겼어요`); }
+        if (nudge && p.afterDate && o?.rate_me?.text) { const rt = String(o.rate_me.text).slice(0, 300); p.rated = { n: clamp(Math.round(Number(o.rate_me.stars)) || 3, 1, 5), ...(await seen(rt)), at: Date.now() }; toast(`⭐ ${nm(p)}님이 후기를 남겼어요`); }
         if (nudge) delete p.afterDate;
         p.redo = { ...snap, n: added, len: p.msgs.length, gain: d.rubies - rub, back, st: ast, nudge, wantMission };
     } catch (e) { oops('답장을 못 받았어요: ', e); }
@@ -919,8 +935,8 @@ function royal(id) {
     const d = data(), p = d?.people?.[id]; if (!p || p.status === 'gone') return;
     if (d.royal === id) { if (globalThis.confirm && !globalThis.confirm('로얄매칭을 풀까요? 호감도가 크게 떨어져요.')) return; d.royal = ''; p.like = clamp(p.like - 15, 0, 100); p.msgs.push({ sys: true, t: '로얄매칭을 풀었어요' }); }
     else if (d.royal) return toast('이미 로얄매칭 중이에요');
-    else if (p.like >= 40) { d.royal = id; p.talking = 0; p.msgs.push({ sys: true, t: `👑 ${p.name}님과 로얄매칭이 됐어요. 서로 다른 사람과는 연락할 수 없어요` }); }
-    else { p.like = clamp(p.like - 3, 0, 100); p.msgs.push({ sys: true, t: `👑 ${p.name}님이 로얄매칭을 거절했어요. 아직 그 정도는 아니래요` }); }
+    else if (p.like >= 40) { d.royal = id; p.talking = 0; p.msgs.push({ sys: true, t: `👑 ${nm(p)}님과 로얄매칭이 됐어요. 서로 다른 사람과는 연락할 수 없어요` }); }
+    else { p.like = clamp(p.like - 3, 0, 100); p.msgs.push({ sys: true, t: `👑 ${nm(p)}님이 로얄매칭을 거절했어요. 아직 그 정도는 아니래요` }); }
     save(); setStory(); render();
 }
 function reveal(id) {
@@ -1041,7 +1057,7 @@ JSON: {"cards":[${cardJson(u)}]}`, noteFor(key === 'surf' ? 'surf' : 'board'));
         p.seenAt = now(d);
         if (key === 'surf') d.surf = null; else delete d.notes[key];
         // the reveal is shown if I am still looking at that chat; otherwise a note says it happened
-        if (ui.open && (ui.view === 'surf' || ui.view === 'note') && (key === 'surf' ? ui.view === 'surf' : ui.note === key)) { ui.note = ''; ui.view = 'meet'; ui.match = c.id; } else toast(`🤝 ${c.name}님과 정체가 공개됐어요`);
+        if (ui.open && (ui.view === 'surf' || ui.view === 'note') && (key === 'surf' ? ui.view === 'surf' : ui.note === key)) { ui.note = ''; ui.view = 'meet'; ui.match = c.id; } else toast(`🤝 ${nm(c)}님과 정체가 공개됐어요`);
     } catch (e) { if (b) b.ask = ''; toast(`공개하지 못했어요: ${e?.message ?? e}`); }
     done(`u:${key}`, job); if (here() === cid) save(); render(); badge();
 }
@@ -1211,7 +1227,7 @@ async function invite(id) {
     p.ask = false; render();
     try {
         await detail(id); still(cid); stillHim(d, p);
-        if (p.date?.when) { const when = await tr(p.date.when) || p.date.when, where = await tr(p.date.where) || p.date.where; still(cid); stillHim(d, p); p.status = 'story'; p.msgs.push({ sys: true, t: `📅 ${when}${where ? ` · ${where}` : ''}` }); toast(`${p.name}님이 스토리에 들어와요`); done(id, job); save(); setStory(); return render(); }
+        if (p.date?.when) { const when = await tr(p.date.when) || p.date.when, where = await tr(p.date.where) || p.date.where; still(cid); stillHim(d, p); p.status = 'story'; p.msgs.push({ sys: true, t: `📅 ${when}${where ? ` · ${where}` : ''}` }); toast(`${nm(p)}님이 스토리에 들어와요`); done(id, job); save(); setStory(); return render(); }
         const res = await ask('You plan a first date inside a story world. Answer with JSON only, no other text.', `[Story world]
 ${worldText()}
 [/Story world]
@@ -1228,7 +1244,7 @@ JSON: {"when":"the time, in ${outLang()}","where":"the place, in ${outLang()}","
         p.date = { when, where, plan: String(o.plan ?? '').slice(0, 400) };
         p.status = 'story'; if (o.text) p.msgs.push(await seen(String(o.text).slice(0, 6000)));
         p.msgs.push({ sys: true, t: `📅 ${await tr(when) || when} · ${await tr(where) || where}` });
-        toast(`${p.name}님이 스토리에 들어와요`);
+        toast(`${nm(p)}님이 스토리에 들어와요`);
     } catch (e) { p.ask = true; if (e?.message !== LEFT) toast(`${e?.message ?? e}. 다시 눌러 주세요.`); }
     done(id, job); if (here() === cid) { save(); setStory(); } render();
 }
@@ -1290,7 +1306,7 @@ const chips = (act, pool, on) => `<div class="ft-chips">${pool.map(([k, l]) => `
 // big screen: the side menu also keeps the people I am texting and my own card in reach
 const navSide = (d) => {
     const ps = Object.values(d.people).filter((p) => p.status !== 'gone').sort((a, b) => (b.unread ?? 0) - (a.unread ?? 0) || (b.at ?? 0) - (a.at ?? 0)).slice(0, 3);
-    return `${ps.length && ui.view !== 'talk' ? `<p class="ft-navlbl">대화 중</p>${ps.map((p) => `<button class="ft-navp" data-act="room" data-k="${p.id}" data-lbl="${esc(p.name)}"><span class="ft-av">${pic(p, true)}</span><b>${esc(p.name)}</b>${p.unread ? '<i class="ft-dot"></i>' : `<small>♥ ${p.like}</small>`}</button>`).join('')}` : ''}<button class="ft-navme" data-act="view" data-k="me" data-lbl="내 프로필"><span class="ft-av">${myPic()}</span><span><b>${esc(myName())}</b><small>프로필 ${Math.round(fullness(d) * 100)}%</small></span></button>`;
+    return `${ps.length && ui.view !== 'talk' ? `<p class="ft-navlbl">대화 중</p>${ps.map((p) => `<button class="ft-navp" data-act="room" data-k="${p.id}" data-lbl="${esc(nm(p))}"><span class="ft-av">${pic(p, true)}</span><b>${esc(nm(p))}</b>${p.unread ? '<i class="ft-dot"></i>' : `<small>♥ ${p.like}</small>`}</button>`).join('')}` : ''}<button class="ft-navme" data-act="view" data-k="me" data-lbl="내 프로필"><span class="ft-av">${myPic()}</span><span><b>${esc(myName())}</b><small>프로필 ${Math.round(fullness(d) * 100)}%</small></span></button>`;
 };
 const unreadAll = () => Object.values(data(false)?.people ?? {}).reduce((n, p) => n + (p.unread ?? 0), 0);
 function badge() { const b = $('fate-open'); if (b) b.classList.toggle('ft-new', unreadAll() > 0); }
@@ -1299,7 +1315,7 @@ const isWide = () => cfg().place === 'wide' && innerWidth >= 900;
 // big screen: the free space beside the card shows the rest of his card, the way dating sites do on a computer
 function peek(c, d) {
     const chip = (ks) => ks.map((k) => `<em>${esc(ko(k))}</em>`).join('');
-    return `<aside class="ft-peek"><p class="ft-peek-k">프로필 미리보기</p><h3>${esc(c.name)}${c.age ? `<small>${esc(c.age)}</small>` : ''}</h3>${shc(c, 'job') ? `<p class="ft-peek-job">${esc(shc(c, 'job'))}</p>` : ''}<p class="ft-peek-sub">${[c.km != null ? `📍 ${c.km}km` : '', c.by ? `🎁 ${esc(c.by)}` : ''].filter(Boolean).join(' · ')}</p>
+    return `<aside class="ft-peek"><p class="ft-peek-k">프로필 미리보기</p><h3>${esc(nm(c))}${c.age ? `<small>${esc(c.age)}</small>` : ''}</h3>${shc(c, 'job') ? `<p class="ft-peek-job">${esc(shc(c, 'job'))}</p>` : ''}<p class="ft-peek-sub">${[c.km != null ? `📍 ${c.km}km` : '', c.by ? `🎁 ${esc(c.by)}` : ''].filter(Boolean).join(' · ')}</p>
 <span class="ft-rank">${rank(c)}<em>💞 ${compatOf(c, d)}%</em>${oriTag(c, d, true)}${checks(c)}</span>${wishTag(c, d)}${crossTag(c)}
 ${shc(c, 'bio') ? `<blockquote>${esc(shc(c, 'bio'))}</blockquote>` : ''}
 ${c.type || c.tags.length ? `<p class="ft-label">특성</p>${tagRow(c, d)}` : ''}${c.vitals && !(c.private ?? []).includes('vitals') ? `<p class="ft-label">신상</p><div class="ft-peekv">${shc(c, 'vitals').split('\n').slice(0, 8).map((x) => { const i = x.indexOf(':'); return i > 0 ? `<span><small>${esc(x.slice(0, i))}</small>${esc(x.slice(i + 1).trim())}</span>` : ''; }).join('')}</div>` : ''}${c.ideal && !(c.private ?? []).includes('ideal') ? `<p class="ft-label">희망 상대</p><p class="ft-peek-job">${esc(shc(c, 'ideal'))}</p>` : ''}
@@ -1344,7 +1360,7 @@ const typing = '<div class="ft-msg last"><span class="ft-av-gap"></span><span cl
 function footOf(p) {
     const x = '<button type="button" class="ft-plus on" data-act="att" data-k="" aria-label="취소">✕</button>';
     if (ui.attach === 'date') return `<form class="ft-send" data-act="date-send">${x}<input name="when" placeholder="언제" autocomplete="off"><input name="where" placeholder="어디서" autocomplete="off"><button aria-label="보내기">↑</button></form>`;
-    if (ui.attach === 'char') return `<div class="ft-send">${x}<select data-pick="send-char"><option value="">보낼 캐릭터 고르기</option>${(ctx().characters ?? []).map((c, i) => `<option value="${i}">${esc(c.name)}</option>`).join('')}</select></div>`;
+    if (ui.attach === 'char') return `<div class="ft-send">${x}<select data-pick="send-char"><option value="">보낼 캐릭터 고르기</option>${(ctx().characters ?? []).map((c, i) => `<option value="${i}">${esc(nm(c))}</option>`).join('')}</select></div>`;
     const hint = { photo: ui.attPic ? '어떤 사진인지 묘사 (상대는 이 글로 봐요)' : '어떤 사진인지 적어 주세요', video: '어떤 영상인지 적어 주세요', location: '어디인지 적어 주세요' }[ui.attach];
     const quote = ui.quote ? `<div class="ft-quote"><span>${esc(ui.quote)}</span><button data-act="unquote" aria-label="취소">✕</button></div>` : '';
     const pick = ui.attach === 'photo' ? `<div class="ft-quote">${ui.attPic ? `<img class="ft-thumb" src="${esc(ui.attPic)}" alt=""><span>이 사진에 묘사를 달아 보내요</span><button data-act="att-pic-x" aria-label="빼기">✕</button>` : `<label class="ft-pic"><span>${busy('attpic') ? '올리는 중…' : '🖼 진짜 사진 고르기 (선택)'}</span><input type="file" accept="image/*" data-att-pic hidden></label>`}</div>` : '';
@@ -1372,7 +1388,7 @@ function meetView(d) {
     const c = d.deck[0];
     if (!c) return `<div class="ft-empty">${HEARTS(false)}<h3>오늘은 누구랑 이어질까</h3><p>${d.app?.what ? esc(d.app.v ?? d.app.what) : '이 세계의 사람들을 만나 보세요'}</p><button class="ft-cta wide" data-act="find">새 사람 찾기${findsLeft(d) ? '' : ` · ${ruby(COST.find)}`}</button><small class="ft-left">${findsLeft(d) ? `오늘 무료 ${findsLeft(d)}번 남음` : '오늘 무료 찾기를 다 썼어요'}</small><button class="ft-chip" data-act="bots">🎁 기부 캐릭터 둘러보기 · AI 호출 없음</button>${d.undo ? '<button class="ft-quiet" data-act="rewind">↩ 방금 넘긴 사람 다시 보기</button>' : ''}</div>`;
     const deal = ui.dealt; ui.dealt = false;
-    return `<div class="ft-deck">${d.deck[1] ? `<div class="ft-under">${pic(d.deck[1])}</div>` : ''}<div class="ft-card${ui.more ? ' more' : ''}${deal ? ' deal' : ''}" data-act="more">${pic(c, false, false, phAt(c))}${phBar(c)}<span class="ft-flags">${c.shown ? '<em class="like">💗 나를 좋아해요</em>' : ''}${c.lucky ? '<em>✨ 운명</em>' : ''}${c.again ? '<em>🔁 또 만났어요</em>' : ''}</span><span class="ft-rank on-pic"><em>💞 ${compatOf(c, d)}%</em>${oriTag(c, d)}</span><div class="ft-info"><b>${esc(c.name)}${c.age ? `, <small>${esc(c.age)}</small>` : ''}</b><span>${esc(where(c))}</span>${crossTag(c)}${wishTag(c, d)}<p>${esc(shc(c, 'bio'))}</p>${tagRow(c, d)}</div></div></div>
+    return `<div class="ft-deck">${d.deck[1] ? `<div class="ft-under">${pic(d.deck[1])}</div>` : ''}<div class="ft-card${ui.more ? ' more' : ''}${deal ? ' deal' : ''}" data-act="more">${pic(c, false, false, phAt(c))}${phBar(c)}<span class="ft-flags">${c.shown ? '<em class="like">💗 나를 좋아해요</em>' : ''}${c.lucky ? '<em>✨ 운명</em>' : ''}${c.again ? '<em>🔁 또 만났어요</em>' : ''}</span><span class="ft-rank on-pic"><em>💞 ${compatOf(c, d)}%</em>${oriTag(c, d)}</span><div class="ft-info"><b>${esc(nm(c))}${c.age ? `, <small>${esc(c.age)}</small>` : ''}</b><span>${esc(where(c))}</span>${crossTag(c)}${wishTag(c, d)}<p>${esc(shc(c, 'bio'))}</p>${tagRow(c, d)}</div></div></div>
 ${ui.zap ? `<form class="ft-send zap" data-act="zap-send"><button type="button" class="ft-plus on" data-act="zap" aria-label="취소">✕</button><input placeholder="⚡ 한마디 붙이기 (안 써도 돼요)" autocomplete="off"><button aria-label="슈퍼 라이크 보내기">⚡</button></form>` : ''}<div class="ft-btns${ui.zap ? ' hide' : ''}">${d.undo ? '<button data-act="rewind" aria-label="되돌리기" title="방금 넘긴 사람 다시 보기">↩</button>' : ''}<button class="no" data-act="pass" aria-label="넘기기">✕</button><button class="zap" data-act="zap" aria-label="슈퍼 라이크" title="슈퍼 라이크 · 루비 ${COST.zap} · 무조건 이어져요">⚡</button><button class="yes" data-act="heart" aria-label="좋아요">♥</button><button data-act="card-keep" data-k="${c.id}" aria-label="카드 저장" title="카드 저장 · 다른 챗에서도 불러올 수 있어요">💾</button></div>${isWide() ? peek(c, d) : ''}`;
 }
 // on the card only a set label shows; the profile always says it
@@ -1387,7 +1403,7 @@ function profView(p, d) {
     const priv = (k) => (p.private ?? []).includes(k), lockNote = (l) => `<p class="ft-label">${l}</p><p class="ft-private">🙈 비공개예요. 친해지면 직접 말해 줄지도</p>`;
     const pr = priv('prompts') ? [] : shc(p, 'prompts').split('\n'), qa = []; for (let k = 0; k + 1 < pr.length; k += 2) qa.push(`<button class="ft-qa" data-act="quote" data-k="${esc(`${pr[k]} — ${pr[k + 1]}`)}"><small>${esc(pr[k])}</small><p>${esc(pr[k + 1])}</p><em>💬 이 답에 말 걸기</em></button>`);
     const poll = priv('prompts') ? [] : shc(p, 'poll').split('\n').filter(Boolean), fr = shc(p, 'friend').split('\n');
-    return `<div class="ft-hero">${pic(p, false, true, phAt(p))}${phBar(p)}<div class="ft-band"><b>${esc(p.name)}${p.age ? `, ${esc(p.age)}` : ''}<small>${esc(shc(p, 'job'))}</small></b>${p.km != null ? `<span>${p.km}km</span>` : ''}</div></div>
+    return `<div class="ft-hero">${pic(p, false, true, phAt(p))}${phBar(p)}<div class="ft-band"><b>${esc(nm(p))}${p.age ? `, ${esc(p.age)}` : ''}<small>${esc(shc(p, 'job'))}</small></b>${p.km != null ? `<span>${p.km}km</span>` : ''}</div></div>
 <div class="ft-prof"><span class="ft-rank">${rank(p)}<em>💞 ${compatOf(p, d)}%</em>${oriTag(p, d, true)}${d.people[p.id] && onlyMe(p, d) ? '<em class="ok">🎯 나만 봐요</em>' : ''}${checks(p)}</span>${wishTag(p, d)}${sharedTag(p, d)}${crossTag(p)}<p>${esc(shc(p, 'bio'))}</p>${tagRow(p, d)}${(p.hobbies ?? []).length ? `<p class="ft-label">관심사${sharedHob(p, d).length ? ` · ${sharedHob(p, d).length}개 겹쳐요` : ''}</p><span class="ft-tags">${p.hobbies.map((k) => `<em class="${sharedHob(p, d).includes(k) ? 'hit' : ''}">${esc(HOBBY.find((x) => x[0] === k)?.[1] ?? k)}</em>`).join('')}</span>` : ''}</div>
 ${isFull(p) ? '' : `<p class="ft-sys">${busy(`f:${p.id}`) ? '자세한 프로필을 불러오는 중이에요' : '몇 마디 더 나누면 자세한 프로필이 열려요'}</p>`}${qa.join('')}${poll.length > 2 ? `<div class="ft-qa"><small>📊 ${esc(poll[0])}</small><span class="ft-tags">${poll.slice(1).map((o) => `<button class="ft-chip" data-act="quote" data-k="${esc(`${poll[0]} — ${o}`)}">${esc(o)}</button>`).join('')}</span></div>` : ''}${fr.length > 1 && fr[1] ? `<p class="ft-label">👥 ${esc(fr[0] || '지인')}의 한마디</p><p class="ft-note">${esc(fr[1])}</p>` : ''}
 ${priv('prompts') ? lockNote('질문 답') : ''}${priv('vitals') ? lockNote('신상') : `<p class="ft-label">신상</p><div class="ft-vit">${grid([['하는 일', shc(p, 'job')], ['거리', p.km != null ? `${p.km}km` : ''], ...(vit.some(([, v]) => v) ? vit : [['키', p.height ? `${p.height}cm` : ''], ['재산', p.wealth ? ko(p.wealth) : '']]), ...cats(d).map((k) => [k.name, p.cx?.[k.id] ?? ''])])}</div>`}
@@ -1401,24 +1417,24 @@ function again(p, live) {
 }
 function talkView(d) {
     const p = d.people[ui.who];
-    if (p && ui.album) return { head: `<button class="ft-back" data-act="album" aria-label="뒤로">‹</button><b class="ft-name">🖼 ${esc(p.name)}님과의 앨범</b>`, body: albumView(p) };
+    if (p && ui.album) return { head: `<button class="ft-back" data-act="album" aria-label="뒤로">‹</button><b class="ft-name">🖼 ${esc(nm(p))}님과의 앨범</b>`, body: albumView(p) };
     if (p && ui.prof) return { head: `<button class="ft-back" data-act="prof" aria-label="뒤로">‹</button><b class="ft-name">프로필</b>`, body: profView(p, d) };
     if (p) {
         const can = p.status !== 'gone' && !locked(d, p.id), live = can && p.status !== 'knock';
-        const event = p.ask ? `<div class="ft-event">${p.date?.when ? `<b>📅 ${esc(p.name)}님과 약속이 잡혔어요</b><p>스토리에 들이면 이야기 속에서 만나요</p>` : `<b>💌 ${esc(p.name)}님이 직접 만나고 싶어 해요</b><p>스토리에 들이면 약속이 잡히고 이야기 속에 등장해요</p>`}<div><button class="ft-cta" data-act="invite" data-k="${p.id}">스토리에 들이기</button><button class="ft-quiet" data-act="later" data-k="${p.id}">아직은 채팅만</button></div></div>` : '';
+        const event = p.ask ? `<div class="ft-event">${p.date?.when ? `<b>📅 ${esc(nm(p))}님과 약속이 잡혔어요</b><p>스토리에 들이면 이야기 속에서 만나요</p>` : `<b>💌 ${esc(nm(p))}님이 직접 만나고 싶어 해요</b><p>스토리에 들이면 약속이 잡히고 이야기 속에 등장해요</p>`}<div><button class="ft-cta" data-act="invite" data-k="${p.id}">스토리에 들이기</button><button class="ft-quiet" data-act="later" data-k="${p.id}">아직은 채팅만</button></div></div>` : '';
         const menu = ui.menu ? `<div class="ft-menu">${[['prof', '👤 프로필'], ['album', '🖼 앨범'], ['card-keep', '💾 카드 저장'], ...(live && p.status === 'match' && (p.like >= cfg().eventAt || p.date?.when) ? [['invite', '📅 스토리에 들이기']] : []), ...(live && p.status === 'match' && d.royal !== p.id ? [['night', p.night ? '🌙 오늘 밤만 끄기' : '🌙 오늘 밤만']] : []), ...(p.status === 'story' ? [['review', p.review ? '📝 후기 다시 쓰기' : '📝 데이트 후기']] : []), ...(live && !p.night ? [['royal', d.royal === p.id ? '👑 로얄매칭 풀기' : '👑 로얄매칭']] : []), ['pnote', p.noteT ? '✎ 추가 지시 고치기' : '✎ 추가 지시'], ['leave', '🚪 대화방 나가기']].map(([a, l]) => `<button data-act="${a}" data-k="${p.id}">${l}</button>`).join('')}</div>` : '';
         // the mission floats at the top right; nothing about it sits in the thread
         const m = p.mission, pill = m && can ? `<button class="ft-pill${m.claimed ? ' wait' : ''}" data-act="m-open" aria-label="미션">🎯<span> ${ruby(m.r)}</span></button>` : '';
-        const card = m && can && ui.mOpen ? `<div class="ft-mis"><b>🎯 ${esc(p.name)}님의 미션</b><p>${esc(sh(m))}</p>${m.claimed ? `<small>다음 메시지와 함께 전해져요. 안 하고 누른 거면 들켜서 호감이 깎여요</small><div><button class="ft-quiet" data-act="m-claim" data-k="${p.id}">완수 취소</button></div>` : `<div><button class="ft-cta" data-act="m-claim" data-k="${p.id}">완수 ${ruby(m.r)}</button><button class="ft-quiet" data-act="m-pass" data-k="${p.id}">패스</button></div>`}</div>` : '';
+        const card = m && can && ui.mOpen ? `<div class="ft-mis"><b>🎯 ${esc(nm(p))}님의 미션</b><p>${esc(sh(m))}</p>${m.claimed ? `<small>다음 메시지와 함께 전해져요. 안 하고 누른 거면 들켜서 호감이 깎여요</small><div><button class="ft-quiet" data-act="m-claim" data-k="${p.id}">완수 취소</button></div>` : `<div><button class="ft-cta" data-act="m-claim" data-k="${p.id}">완수 ${ruby(m.r)}</button><button class="ft-quiet" data-act="m-pass" data-k="${p.id}">패스</button></div>`}</div>` : '';
         const mine = ui.myOpen ? `<div class="ft-mis my"><b>💗 내 마음 <span data-myv>${p.my ?? 50}</span></b><input class="ft-range" type="range" min="0" max="100" step="5" value="${p.my ?? 50}" data-my="${p.id}"><small>상대는 숫자를 못 보고, 내 말투에서 느껴요</small></div>` : '';
         const rv = ui.review === p.id ? `<div class="ft-mis my"><b>📝 데이트 후기 · 상대에겐 안 보여요</b><div class="ft-stars">${[1, 2, 3, 4, 5].map((n) => `<button data-act="stars" data-k="${n}">${n <= (ui.stars || 0) ? '★' : '☆'}</button>`).join('')}</div><form class="ft-form" data-act="review-save"><input name="t" placeholder="한 줄 (안 써도 돼요)" autocomplete="off"><button class="ft-cta">남기기</button></form></div>` : '';
         const sub = p.night ? '🌙 오늘 밤만' : d.royal === p.id ? '👑 로얄매칭' : p.status === 'story' ? '📅 스토리에 등장' : p.status === 'gone' ? '나간 사람' : seenKo(p, d) || (p.km != null ? `${p.km}km 근처` : '');
-        return { head: `<button class="ft-back" data-act="back" aria-label="뒤로">‹</button><button class="ft-av live" data-act="prof" aria-label="프로필">${pic(p, true, true)}</button><button class="ft-name two" data-act="prof"><b>${esc(p.name)}</b><small>${sub}</small></button>${pill}<button class="ft-myh${ui.myOpen ? ' on' : ''}" data-act="my" title="♥ 상대의 호감도 · 💗 내 마음"><span class="ft-like">♥ ${p.like}${p.last ? `<small>${p.last > 0 ? '+' : ''}${p.last}</small>` : ''}</span><span>💗 <b data-myv>${p.my ?? 50}</b></span></button><button class="ft-mini" data-act="menu" aria-label="메뉴">⋯</button>`,
-            body: `${menu}${card}${mine}${rv}<div class="ft-thread"><div class="ft-hello"><span class="ft-big sm">${pic(p, true)}</span><b>${esc(p.name)}님과 이어졌어요</b>${fadeLeft(p, d) != null ? `<small class="ft-fade">⏳ ${Math.max(1, Math.ceil(fadeLeft(p, d) / HOUR))}시간 안에 말을 걸지 않으면 사라져요</small>` : ''}<small>${p.msgs.length ? '얼굴을 누르면 프로필이 보여요' : '먼저 말을 걸어 보세요'}</small></div>${bubbles(p.msgs, p)}${busy(p.id) ? typing : again(p, live)}${event}</div>`,
+        return { head: `<button class="ft-back" data-act="back" aria-label="뒤로">‹</button><button class="ft-av live" data-act="prof" aria-label="프로필">${pic(p, true, true)}</button><button class="ft-name two" data-act="prof"><b>${esc(nm(p))}</b><small>${sub}</small></button>${pill}<button class="ft-myh${ui.myOpen ? ' on' : ''}" data-act="my" title="♥ 상대의 호감도 · 💗 내 마음"><span class="ft-like">♥ ${p.like}${p.last ? `<small>${p.last > 0 ? '+' : ''}${p.last}</small>` : ''}</span><span>💗 <b data-myv>${p.my ?? 50}</b></span></button><button class="ft-mini" data-act="menu" aria-label="메뉴">⋯</button>`,
+            body: `${menu}${card}${mine}${rv}<div class="ft-thread"><div class="ft-hello"><span class="ft-big sm">${pic(p, true)}</span><b>${esc(nm(p))}님과 이어졌어요</b>${fadeLeft(p, d) != null ? `<small class="ft-fade">⏳ ${Math.max(1, Math.ceil(fadeLeft(p, d) / HOUR))}시간 안에 말을 걸지 않으면 사라져요</small>` : ''}<small>${p.msgs.length ? '얼굴을 누르면 프로필이 보여요' : '먼저 말을 걸어 보세요'}</small></div>${bubbles(p.msgs, p)}${busy(p.id) ? typing : again(p, live)}${event}</div>`,
             foot: !can ? (p.status === 'gone' ? '' : '<p class="ft-sys pad">로얄매칭 중이라 연락할 수 없어요</p>') : p.status === 'knock' ? `<div class="ft-two"><button class="ft-cta" data-act="accept" data-k="${p.id}">받기</button><button class="ft-quiet" data-act="leave" data-k="${p.id}">거절</button></div>` : footOf(p) };
     }
     const all = Object.values(d.people).sort((a, b) => (b.unread ? 1 : 0) - (a.unread ? 1 : 0) || (b.at ?? 0) - (a.at ?? 0));
-    return { body: all.length ? all.map((x) => `<button class="ft-row${x.status === 'gone' || locked(d, x.id) ? ' gone' : ''}" data-act="room" data-k="${x.id}"><span class="ft-av big">${pic(x, true)}</span><span class="ft-row-t"><b>${d.royal === x.id ? '👑 ' : ''}${esc(x.name)}${x.status === 'story' ? ' <small>📅 스토리</small>' : x.status === 'knock' ? ' <small>💌 먼저 연락 옴</small>' : ''}${x.mission ? ' <small>🎯</small>' : ''}${x.night ? ' <small>🌙</small>' : ''}${fadeLeft(x, d) != null ? ' <small>⏳</small>' : ''}</b><small>${esc(cut(sh(x.msgs.at(-1)) || '이어졌어요', 30))}</small></span><span class="ft-like">♥ ${x.like}<small>${esc(seenKo(x, d).replace(' 접속', '').replace('🟢 중', '🟢'))}</small></span>${x.unread ? '<i class="ft-dot"></i>' : ''}</button>`).join('') : '<div class="ft-empty"><p>아직 이어진 사람이 없어요</p></div>' };
+    return { body: all.length ? all.map((x) => `<button class="ft-row${x.status === 'gone' || locked(d, x.id) ? ' gone' : ''}" data-act="room" data-k="${x.id}"><span class="ft-av big">${pic(x, true)}</span><span class="ft-row-t"><b>${d.royal === x.id ? '👑 ' : ''}${esc(nm(x))}${x.status === 'story' ? ' <small>📅 스토리</small>' : x.status === 'knock' ? ' <small>💌 먼저 연락 옴</small>' : ''}${x.mission ? ' <small>🎯</small>' : ''}${x.night ? ' <small>🌙</small>' : ''}${fadeLeft(x, d) != null ? ' <small>⏳</small>' : ''}</b><small>${esc(cut(sh(x.msgs.at(-1)) || '이어졌어요', 30))}</small></span><span class="ft-like">♥ ${x.like}<small>${esc(seenKo(x, d).replace(' 접속', '').replace('🟢 중', '🟢'))}</small></span>${x.unread ? '<i class="ft-dot"></i>' : ''}</button>`).join('') : '<div class="ft-empty"><p>아직 이어진 사람이 없어요</p></div>' };
 }
 // the bar under a blind chat, and his offer to reveal
 const blindFoot = (b) => (b.gone ? '' : '<form class="ft-send" data-act="send"><input placeholder="메시지" autocomplete="off" aria-label="메시지"><button aria-label="보내기">↑</button></form>');
@@ -1455,14 +1471,14 @@ function boardView(d) {
 }
 function likesView(d) {
     const all = likers(d), hidden = all.filter((c) => !c.shown && !c.peek);
-    const one = (c) => { const open = c.shown || c.peek; return `<div class="ft-liker${open ? '' : ' blur'}"><span>${pic(c, true)}</span>${open ? `<b>${esc(c.name)}${c.age ? `, ${esc(c.age)}` : ''}</b><button class="ft-cta" data-act="like-back" data-k="${c.id}">♥ 이어지기</button>` : '<b>？</b>'}</div>`; };
+    const one = (c) => { const open = c.shown || c.peek; return `<div class="ft-liker${open ? '' : ' blur'}"><span>${pic(c, true)}</span>${open ? `<b>${esc(nm(c))}${c.age ? `, ${esc(c.age)}` : ''}</b><button class="ft-cta" data-act="like-back" data-k="${c.id}">♥ 이어지기</button>` : '<b>？</b>'}</div>`; };
     return `<div class="ft-sub"><button class="ft-back" data-act="view" data-k="meet" aria-label="뒤로">‹</button><b>💗 나를 좋아한 사람</b><small>${all.length}명</small></div>
 ${hidden.length ? `<button class="ft-cta" data-act="likes-open">${hidden.length}명 모두 보기 · ${ruby(COST.likes)}</button>` : ''}<div class="ft-likers">${all.map(one).join('') || '<p class="ft-sys">아직 없어요</p>'}</div>`;
 }
 function rubyView(d) {
     const open = Object.values(d.people).filter((p) => p.mission && p.status !== 'gone');
     return `<div class="ft-wallet"><b>${ruby(d.rubies)}</b>${d.tickets ? `<small>🔓 열람권 ${d.tickets}</small>` : ''}</div>
-<p class="ft-label">🎯 받은 미션 — 해냈으면 누르고, 다음 메시지 때 확인받아요</p>${open.map((p) => `<div class="ft-line static"><b><small>${esc(p.name)}</small><br>${esc(sh(p.mission))}</b><button class="ft-chip${p.mission.claimed ? '' : ' on'}" data-act="m-claim" data-k="${p.id}">${p.mission.claimed ? '완수 취소' : `완수 ${ruby(p.mission.r)}`}</button></div>`).join('') || '<p class="ft-sys">대화방의 ＋에서 「미션 받기」를 누르면 상대가 미션을 걸어 줘요</p>'}
+<p class="ft-label">🎯 받은 미션 — 해냈으면 누르고, 다음 메시지 때 확인받아요</p>${open.map((p) => `<div class="ft-line static"><b><small>${esc(nm(p))}</small><br>${esc(sh(p.mission))}</b><button class="ft-chip${p.mission.claimed ? '' : ' on'}" data-act="m-claim" data-k="${p.id}">${p.mission.claimed ? '완수 취소' : `완수 ${ruby(p.mission.r)}`}</button></div>`).join('') || '<p class="ft-sys">대화방의 ＋에서 「미션 받기」를 누르면 상대가 미션을 걸어 줘요</p>'}
 <p class="ft-label">🚀 부스트</p><button class="ft-line" data-act="boost"><b>${d.boost ? '켜졌어요. 다음에 사람을 찾을 때 적용돼요' : '다음에 찾을 때 나를 먼저 좋아한 사람들이 연락해요'}</b>${d.boost ? '' : `<span class="ft-cost">${ruby(COST.boost)}</span>`}</button>
 <p class="ft-label">🎰 뽑기</p><button class="ft-cta" data-act="draw">한 번 뽑기 · ${ruby(COST.draw)}</button>${ui.drawn ? `<p class="ft-drawn">${esc(ui.drawn)}</p>` : ''}`;
 }
@@ -1483,7 +1499,7 @@ function meView(d) {
 <label class="ft-field col"><span>하는 일</span><input data-me="job" value="${esc(d.me.job ?? '')}" placeholder="예: 카페 사장, 대학생, 간호사"></label>
 ${INFO.map(([k, l, o]) => `<p class="ft-label">${l}</p>${chips(`info-${k}`, o, (x) => i[k] === x)}`).join('')}` }; }
     if (ui.edit === 'cats') return { body: `${top('➕ 추가 항목', '', '이 챗(세계관)에만 있어요. 만들기를 누르면 AI가 한 번 불려서 지금 있는 사람들 모두의 신상에 채워 넣고, 새로 오는 사람들도 이 항목을 달고 와요')}
-${cats(d).map((k) => `<div class="ft-line static"><span>${esc(k.name)}</span><input data-cat="${k.id}" value="${esc(k.mine)}" placeholder="내 값"><button class="ft-mini" data-act="cat-del" data-k="${k.id}" aria-label="빼기">✕</button></div>`).join('')}
+${cats(d).map((k) => `<div class="ft-line static"><span>${esc(nm(k))}</span><input data-cat="${k.id}" value="${esc(k.mine)}" placeholder="내 값"><button class="ft-mini" data-act="cat-del" data-k="${k.id}" aria-label="빼기">✕</button></div>`).join('')}
 <label class="ft-field col"><span>새 항목</span><input data-catnew="name" placeholder="예: 발 사이즈, 마력 속성, 전생" autocomplete="off"></label>
 <label class="ft-field col"><span>내 값 (안 적어도 돼요)</span><input data-catnew="mine" placeholder="예: 240" autocomplete="off"></label>
 <button class="ft-cta" data-act="cat-add">${busy('cat') ? '만드는 중…' : '만들기'}</button>` };
@@ -1491,20 +1507,20 @@ ${cats(d).map((k) => `<div class="ft-line static"><span>${esc(k.name)}</span><in
 <button class="ft-cta" data-act="me-save">지금 프로필 저장하기</button>
 ${list.map((x, i) => `<div class="ft-line static"><span class="ft-av">${x.me?.pics?.[0]?.img ? `<img src="${esc(x.me.pics[0].img)}" alt="">` : '🙂'}</span><b>${esc(x.label)}</b><button class="ft-chip" data-act="me-load" data-k="${i}">불러오기</button><button class="ft-mini" data-act="me-del" data-k="${i}" aria-label="지우기">✕</button></div>`).join('') || '<p class="ft-sys">아직 저장한 프로필이 없어요</p>'}` }; }
     if (ui.edit === 'cards') { const list = cfg().cardSaved ?? []; return { body: `${top('💾 저장한 카드', '', '모든 챗에서 같이 써요. 불러오면 만나기 맨 앞에 떠요')}
-${list.map((x, i) => `<div class="ft-line static"><span class="ft-av">${pic(x, true)}</span><b>${esc(x.name)}${x.age ? `, ${esc(x.age)}` : ''}</b><button class="ft-chip" data-act="card-load" data-k="${i}">불러오기</button><button class="ft-mini" data-act="card-del" data-k="${i}" aria-label="지우기">✕</button></div>`).join('') || '<p class="ft-sys">아직 저장한 카드가 없어요. 만나기의 💾 나 대화방 ⋯ 메뉴에서 저장해요</p>'}` }; }
+${list.map((x, i) => `<div class="ft-line static"><span class="ft-av">${pic(x, true)}</span><b>${esc(nm(x))}${x.age ? `, ${esc(x.age)}` : ''}</b><button class="ft-chip" data-act="card-load" data-k="${i}">불러오기</button><button class="ft-mini" data-act="card-del" data-k="${i}" aria-label="지우기">✕</button></div>`).join('') || '<p class="ft-sys">아직 저장한 카드가 없어요. 만나기의 💾 나 대화방 ⋯ 메뉴에서 저장해요</p>'}` }; }
     if (ui.edit === 'hobby') return { body: `${top('🎨 취미 · 관심사', `${(d.me.hobbies ?? []).length}/8`, '세 개 이상 고르면 완성도가 올라가요. 상대가 보고 얘기를 꺼내요')}${chips('hobby', HOBBY, (k) => (d.me.hobbies ?? []).includes(k))}` };
     if (ui.edit === 'rated') return { body: `${top('⭐ 받은 후기', `${ratedAvg(d)}점`, '직접 만난 사람이 남긴 후기예요. 평균이 좋으면 좋아요를 더 받아요')}${ratedMe(d).map((r) => `<div class="ft-post"><small>${esc(r.who)} · ${'★'.repeat(r.n)}${'☆'.repeat(5 - r.n)}</small><p>${esc(sh(r))}</p></div>`).join('')}` };
     if (ui.edit === 'lib' || ui.edit === 'mine') {
         const l = lib(), k = ui.addKind ?? 'file', n = l.bots.length + l.pics.length + d.mine.length;
         const form = k === 'file' ? `<label class="ft-pic"><span>${busy('lib') ? '올리는 중…' : '＋ 그림 · 봇카드 파일 고르기 (여러 개)'}</span><input type="file" accept="image/*" multiple data-lib-add hidden></label>`
-            : k === 'link' ? `<label class="ft-field col"><span>내 캐릭터 카드에서</span><select data-pick="char"><option value="">고르기</option>${(c.characters ?? []).map((x, i) => `<option value="${i}">${esc(x.name)}</option>`).join('')}</select></label>`
+            : k === 'link' ? `<label class="ft-field col"><span>내 캐릭터 카드에서</span><select data-pick="char"><option value="">고르기</option>${(c.characters ?? []).map((x, i) => `<option value="${i}">${esc(nm(x))}</option>`).join('')}</select></label>`
             : `<form class="ft-form" data-act="mine-add"><input name="name" placeholder="이름" autocomplete="off"><textarea name="desc" rows="4" placeholder="어떤 사람인지 아무렇게나 (외모 · 성격 · 하는 일 · 말투)"></textarea><label class="ft-pic"><span>📷 사진 넣기 (선택)</span><input name="pic" type="file" accept="image/*" hidden></label><button class="ft-cta">${busy('mine') ? '올리는 중…' : '넣기'}</button></form>`;
         return { body: `${top('🧸 캐릭터 넣기', `${n}개`, '넣으면 AI가 바로 한 번 프로필을 만들어 만나기 맨 앞 카드로 띄워요. 여러 개를 한꺼번에 넣었으면 「지금 만들기」를 누르세요. 그림은 사람을 찾을 때 어울리는 사람에게 붙어요. 그림 · 봇카드는 모든 챗, 설명 · 카드 연결 · 로어북은 이 챗에서 써요')}
 ${chips('add-kind', [['file', '그림 · 봇카드'], ['desc', '설명 쓰기'], ['link', '카드 연결']], (x) => x === k)}
 ${k === 'desc' || k === 'link' ? (ui.lore ? '' : (setTimeout(loreBooks, 0), '')) + refPick(c) : ''}${form}
-${l.bots.map((x) => `<div class="ft-line static"><img class="ft-thumb" src="${esc(x.img)}" alt=""><b>${esc(x.name)}<small> ${(d.libUsed ?? []).includes(x.img) ? '카드로 나왔어요' : '기다리는 중'}</small></b>${(d.libUsed ?? []).includes(x.img) ? '' : `<button class="ft-chip on" data-act="own-now" data-k="l:${x.id}">${busy('find') ? '만드는 중…' : '지금 만들기'}</button>`}<button class="ft-mini" data-act="lib-del" data-k="${x.id}" aria-label="빼기">✕</button></div>`).join('')}
+${l.bots.map((x) => `<div class="ft-line static"><img class="ft-thumb" src="${esc(x.img)}" alt=""><b>${esc(nm(x))}<small> ${(d.libUsed ?? []).includes(x.img) ? '카드로 나왔어요' : '기다리는 중'}</small></b>${(d.libUsed ?? []).includes(x.img) ? '' : `<button class="ft-chip on" data-act="own-now" data-k="l:${x.id}">${busy('find') ? '만드는 중…' : '지금 만들기'}</button>`}<button class="ft-mini" data-act="lib-del" data-k="${x.id}" aria-label="빼기">✕</button></div>`).join('')}
 ${l.pics.map((x) => `<div class="ft-line static"><img class="ft-thumb" src="${esc(x.img)}" alt=""><input data-lib="${x.id}" value="${esc(x.look)}" placeholder="어떤 그림인지 (머리색 · 분위기)"><button class="ft-mini" data-act="lib-del" data-k="${x.id}" aria-label="빼기">✕</button></div>`).join('')}
-${d.mine.map((m, i) => `<div class="ft-line static">${m.avatar ? `<img class="ft-thumb" src="${esc(m.avatar)}" alt="">` : `<span class="ft-thumb ft-noimg">${face()}</span>`}<b>${esc(m.name)}<small> ${m.used ? '카드로 나왔어요' : '기다리는 중'}</small></b>${m.used ? '' : `<button class="ft-chip on" data-act="own-now" data-k="m:${i}">${busy('find') ? '만드는 중…' : '지금 만들기'}</button>`}<button class="ft-mini" data-act="mine-del" data-k="${i}" aria-label="빼기">✕</button></div>`).join('')}` };
+${d.mine.map((m, i) => `<div class="ft-line static">${m.avatar ? `<img class="ft-thumb" src="${esc(m.avatar)}" alt="">` : `<span class="ft-thumb ft-noimg">${face()}</span>`}<b>${esc(nm(m))}<small> ${m.used ? '카드로 나왔어요' : '기다리는 중'}</small></b>${m.used ? '' : `<button class="ft-chip on" data-act="own-now" data-k="m:${i}">${busy('find') ? '만드는 중…' : '지금 만들기'}</button>`}<button class="ft-mini" data-act="mine-del" data-k="${i}" aria-label="빼기">✕</button></div>`).join('')}` };
     }
     if (ui.edit === 'mood') return { body: `${top('분위기')}<p class="ft-label" data-tip="0은 전혀 없음, 5는 대놓고 플러팅, 10은 다들 대놓고 밝힘">달아오른 정도 <b data-heat>${s.heat}</b> / 10</p><input class="ft-range" data-cfg="heat" type="range" min="0" max="10" step="1" value="${s.heat}"><p class="ft-label">말의 수위</p>${chips('mood', Object.entries(TONES).map(([k, v]) => [`tone:${k}`, v[0]]), (k) => `tone:${s.tone}` === k)}${Object.entries(MOODS).map(([key, [label, opts]]) => `<p class="ft-label">${label}</p>${chips('mood', Object.entries(opts).map(([k, v]) => [`${key}:${k}`, v[0]]), (k) => `${key}:${s.mood[key]}` === k)}`).join('')}` };
     if (ui.edit === 'bible') return { body: `${top('설정집', '', '플링 사람들이 아는 세계는 여기 적힌 것뿐이에요. 비밀 · 반전 · 주인공들의 사생활은 빼고 만들어요')}
@@ -1516,7 +1532,7 @@ ${d.mine.map((m, i) => `<div class="ft-line static">${m.avatar ? `<img class="ft
 ${d.bible ? '<button class="ft-chip" data-act="bible-save">지금 설정집 저장하기</button>' : ''}
 ${(s.bibleSaved ?? []).map((x, i) => `<div class="ft-line static"><b>${esc(x.label)}</b><button class="ft-chip" data-act="bible-load" data-k="${i}">불러오기</button><button class="ft-mini" data-act="bible-rm" data-k="${i}" aria-label="지우기">✕</button></div>`).join('') || '<p class="ft-sys">아직 저장한 설정집이 없어요</p>'}` };
     if (ui.edit === 'set') return { body: `${top('설정')}
-<label class="ft-field"><span data-tip="플링만 다른 연결 프로필로 돌려요. 답 길이는 그 프리셋을 따라요">AI 연결</span><select data-cfg="aux"><option value="">본편과 같은 연결</option>${profiles().map((p) => `<option value="${esc(p.id)}"${p.id === s.aux ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>
+<label class="ft-field"><span data-tip="플링만 다른 연결 프로필로 돌려요. 답 길이는 그 프리셋을 따라요">AI 연결</span><select data-cfg="aux"><option value="">본편과 같은 연결</option>${profiles().map((p) => `<option value="${esc(p.id)}"${p.id === s.aux ? ' selected' : ''}>${esc(nm(p))}</option>`).join('')}</select></label>
 <label class="ft-field"><span data-tip="플링 시계는 행동할 때마다 몇 분씩 흘러요">시간 흐름</span><select data-cfg="clock">${[['app', '플링 시계'], ['real', '현실 시간']].map(([k, l]) => `<option value="${k}"${s.clock === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
 <label class="ft-field"><span data-tip="남자들이 문자를 쓰는 언어">대화 언어</span><input data-cfg="lang" value="${esc(s.lang)}"></label>
 <label class="ft-field"><span data-tip="세계관과 상관없이 새로 뜨는 남자들의 이름 · 외모 · 분위기를 이 스타일로 맞춰요">사람들 스타일</span><select data-cfg="origin">${ORIGIN.map(([k, l]) => `<option value="${k}"${(s.origin ?? '') === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
@@ -1893,7 +1909,7 @@ function mount() {
     const menu = $('extensionsMenu');
     if (menu && !$('fate-open')) { menu.insertAdjacentHTML('beforeend', '<div id="fate-open" class="list-group-item flex-container flexGap5 interactable" tabindex="0"><div class="fa-solid fa-heart extensionsMenuExtensionButton"></div><span>플링</span></div>'); $('fate-open').addEventListener('click', () => toggle(true)); }
 }
-function toggle(on = !ui.open) { ui.open = on; render(); if (on) mend().then((c) => c && render()).catch(() => {}); }
+function toggle(on = !ui.open) { ui.open = on; render(); if (on) mend().then((c) => c && render()).then(koCatchUp).then((c) => c && render()).catch(() => {}); }
 
 (function init() {
     const { eventSource, event_types } = ctx();
