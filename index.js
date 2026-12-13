@@ -210,7 +210,9 @@ function veil(text) {
 }
 
 function cfg() {
-    const s = ctx().extensionSettings, old = !!s[KEY] && !s[KEY].ver; s[KEY] ??= {};
+    const s = ctx().extensionSettings, old = !!s[KEY] && !s[KEY].ver, had = !!s[KEY]; s[KEY] ??= {};
+    // the "which world?" question is for a fresh install only; whoever already uses Fling keeps going as before
+    if (s[KEY].worldPicked === undefined) s[KEY].worldPicked = had;
     if (old) { if (s[KEY].tone === 'hot') s[KEY].tone = 'normal'; if (s[KEY].mood?.hard === 'hard') s[KEY].mood.hard = 'normal'; }
     s[KEY].ver = 2; for (const k of Object.keys(DEFAULTS)) s[KEY][k] ??= DEFAULTS[k]; s[KEY].mood = { ...MOOD0, ...s[KEY].mood };
     if (s[KEY].prompt && [DEFAULT_PROMPT, ...OLD_PROMPTS].includes(s[KEY].prompt.replace(/\bFate\b/g, 'Fling'))) s[KEY].prompt = '';
