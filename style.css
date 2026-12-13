@@ -1029,9 +1029,6 @@
 #fate .ft-msg > span:not(.ft-av):not(.ft-av-gap) { padding: 7px 12px; border-radius: 18px; }
 #fate .ft-menu button { padding: 8px 10px; }
 #fate .ft-mis .ft-cta { padding: 6px 13px; }
-@media (min-width: 1051px) { #fate.wide nav button { padding: 10px 14px; font-size: .95em; gap: 11px; } }
-#fate.wide nav svg { width: 20px; height: 20px; }
-#fate.wide nav .ft-logo { font-size: 28px; }
 
 /* 🌐 원문 / 번역: a tiny tag at the end of a translated text */
 #fate .ft-trb { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 99px; font-size: .68em; font-weight: 700; line-height: 1.6; vertical-align: middle; opacity: .45; border: 1px solid currentColor; }
