@@ -375,6 +375,7 @@
 #fate .ft-row.note .ft-dot { left: 40px; }
 #fate .ft-row.note.on { border-style: solid; border-color: var(--pink, #ff5c8a); }
 #fate .ft-tick { flex: none; width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid currentColor; opacity: .55; display: grid; place-items: center; font-style: normal; font-size: 12px; font-weight: 700; }
+#fate .ft-row.note .ft-tick ~ .ft-dot { display: none; }
 #fate .ft-row.note.on .ft-tick { opacity: 1; background: var(--pink, #ff5c8a); border-color: transparent; color: #fff; }
 #fate .ft-two .ft-cta[disabled] { opacity: .5; }
 #fate .ft-left { opacity: .55; font-size: .78em; margin-top: -4px; }

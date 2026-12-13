@@ -1803,7 +1803,7 @@ function boardView(d) {
 }
 function likesView(d) {
     const all = likers(d), hidden = all.filter((c) => !c.shown && !c.peek);
-    const one = (c) => { const open = c.shown || c.peek; return `<div class="ft-liker${open ? '' : ' blur'}"><span>${pic(c, true)}</span>${open ? `<b>${esc(nm(c))}${c.age ? `, ${esc(c.age)}` : ''}</b><span class="ft-rank">${gemTag(c)}</span><button class="ft-cta" data-act="like-back" data-k="${c.id}">♥ 이어지기</button>` : '<b>？</b>'}</div>`; };
+    const one = (c) => { const open = c.shown || c.peek; return `<div class="ft-liker${open ? '' : ' blur'}"><span>${pic(c, true)}</span>${open ? `<b>${esc(nm(c))}${c.age ? `, ${esc(c.age)}` : ''}</b>${gemTag(c) ? `<div class="ft-rank">${gemTag(c)}</div>` : ''}<button class="ft-cta" data-act="like-back" data-k="${c.id}">♥ 이어지기</button>` : '<b>？</b>'}</div>`; };
     return `<div class="ft-sub"><button class="ft-back" data-act="view" data-k="meet" aria-label="뒤로">‹</button><b>💗 나를 좋아한 사람</b><small>${all.length}명</small></div>
 ${hidden.length ? `<button class="ft-cta" data-act="likes-open">${hidden.length}명 모두 보기 · ${ruby(COST.likes)}</button>` : ''}<div class="ft-likers">${all.map(one).join('') || '<p class="ft-sys">아직 없어요</p>'}</div>`;
 }
