@@ -74,7 +74,7 @@
 
 #fate .ft-body { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 16px 14px; display: flex; flex-direction: column; gap: 10px; position: relative; }
 #fate .ft-body > *:not(.ft-deck) { flex-shrink: 0; }
-#fate .ft-v-meet { overflow: hidden; }
+#fate .ft-v-meet:has(> .ft-deck) { overflow: hidden; }
 
 /* ---------- buttons and chips ---------- */
 #fate .ft-cta { background: var(--ft-grad); color: #fff; font-weight: 800; padding: 13px 28px; border-radius: 18px; border: var(--edge); box-shadow: 0 4px 0 var(--ink); transition: transform .1s, box-shadow .1s; }
@@ -436,3 +436,29 @@
 #fate .ft-full i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #ff8fb5, var(--rose)); }
 #fate .ft-full small { font-size: .8em; opacity: .75; }
 #fate .ft-mypic.empty { flex-basis: 96px; }
+
+/* ---------- ⓘ hover tips: the longer explanation shows only when the pointer rests on a label ---------- */
+#fate [data-tip] { position: relative; }
+#fate .ft-field > span[data-tip], #fate .ft-sub b[data-tip], #fate .ft-label[data-tip] { cursor: help; }
+#fate .ft-field > span[data-tip]::after, #fate .ft-sub b[data-tip]::after, #fate .ft-label[data-tip]::after { content: ' ⓘ'; font-size: .78em; opacity: .4; font-weight: 600; }
+#fate [data-tip]:hover::before {
+    content: attr(data-tip); position: absolute; left: 0; top: calc(100% + 6px); z-index: 40; width: max-content; max-width: min(260px, 80vw);
+    padding: 8px 11px; border-radius: 12px; background: rgb(29 19 35 / .93); color: #fff; font-size: 12.5px; font-weight: 500; line-height: 1.45;
+    letter-spacing: 0; white-space: normal; text-align: left; box-shadow: 0 10px 24px -10px rgb(0 0 0 / .55); pointer-events: none; animation: ft-tip .15s ease-out;
+}
+@keyframes ft-tip { from { opacity: 0; transform: translateY(-3px); } }
+@media (hover: none) { #fate [data-tip]:hover::before { display: none; } }
+
+/* ---------- a little more polish: lighter outlines, softer depth, frosted surfaces ---------- */
+#fate { --edge: 1.5px solid var(--ink); --pop: 0 2px 0 var(--ink); --glass: rgb(255 250 252 / .82); border-width: 2px; }
+#fate .ft-line, #fate .ft-row, #fate .ft-post, #fate .ft-chip, #fate .ft-full, #fate input, #fate select, #fate textarea { background: var(--glass); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+#fate .ft-line, #fate .ft-row, #fate .ft-post { box-shadow: 0 1px 0 rgb(29 19 35 / .9), 0 8px 18px -14px rgb(120 20 70 / .45); transition: transform .12s, box-shadow .12s; }
+#fate button.ft-line:hover, #fate button.ft-row:hover { transform: translateY(-1px); box-shadow: 0 2px 0 rgb(29 19 35 / .9), 0 12px 22px -14px rgb(120 20 70 / .55); }
+#fate .ft-chip.on { box-shadow: 0 6px 14px -8px var(--ft-glow); }
+#fate .ft-cta { box-shadow: 0 3px 0 var(--ink), 0 12px 24px -12px var(--ft-glow); letter-spacing: -.2px; }
+#fate nav { background: rgb(255 250 252 / .88); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); box-shadow: 0 2px 0 var(--ink), 0 14px 30px -18px rgb(120 20 70 / .6); }
+#fate nav button.on { box-shadow: inset 0 0 0 1.5px var(--ink), 0 6px 14px -8px var(--ft-glow); }
+#fate .ft-label { letter-spacing: .3px; opacity: .7; text-transform: none; }
+#fate .ft-sub b { letter-spacing: -.3px; }
+#fate .ft-msg > span:not(.ft-av):not(.ft-av-gap) { box-shadow: 0 6px 14px -12px rgb(120 20 70 / .5); }
+#fate .ft-card, #fate .ft-under, #fate .ft-fly { border-width: 2px; box-shadow: 0 18px 40px -22px rgb(60 10 40 / .7); }

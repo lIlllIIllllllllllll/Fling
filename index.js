@@ -39,6 +39,9 @@ function fullness(d) {
 // what the men I met in person said about me afterwards, newest first
 const ratedMe = (d) => Object.values(d.people ?? {}).filter((p) => p.rated).sort((a, b) => (b.rated.at ?? 0) - (a.rated.at ?? 0)).map((p) => ({ who: p.name, ...p.rated }));
 const ratedAvg = (d) => { const r = ratedMe(d); return r.length ? Math.round((r.reduce((n, x) => n + x.n, 0) / r.length) * 10) / 10 : 0; };
+// 🌏 how the men come out, whatever the world's own culture: names, looks and manner of that style
+const ORIGIN = [['', '세계관대로', ''], ['kr', '한국', 'Korean'], ['jp', '일본', 'Japanese'], ['cn', '중화권', 'Chinese, Taiwanese or Hong Kong'], ['us', '미국', 'American'], ['eu', '유럽', 'European'], ['mix', '다국적', 'of mixed nationalities, a different background for each']];
+const originLine = () => { const o = ORIGIN.find((x) => x[0] === cfg().origin)?.[2]; return o ? `\nWhatever the setting's own culture, the men are ${o}: their names, looks, manner and way of texting are of that style, fitted into this world.` : ''; };
 const WEALTH = [['broke', '빈털터리'], ['modest', '평범'], ['comfortable', '넉넉'], ['rich', '부자'], ['loaded', '재벌급']];
 const ko = (k) => [...ATTR, ...WEALTH].find((x) => x[0] === k)?.[1] ?? k;
 const keys = (list) => list.map((x) => x[0]);
@@ -53,7 +56,7 @@ const DEFAULT_PROMPT = `Texting style on Fling:
 // earlier defaults that were saved into settings as they were; they now follow the current default again
 const OLD_PROMPTS = ['Texting style on Fling:\n- Fling is an adults-only dating app and nobody is here to be polite. People flirt openly, tease, push, brag, test each other; some want a fling tonight, some want attention or money, a few want something real.\n- He is a person with his own day, wants and moods. He does not exist to please the user and is not easily won.\n- Short, natural texts, the way people really type: slang, bluntness, innuendo where it suits him. No narration, no actions in asterisks.\n- He leads as often as he follows: makes a move, dares, changes the subject, sometimes replies late or dryly.\n- He stays inside what a stranger on a dating app could know.', 'Texting style on Fling:\n- He is a person with his own day, work and moods. He does not exist to please the user and is not easily won.\n- Short, natural texts, the way people really type. No narration, no actions in asterisks.\n- He leads as often as he follows: asks, teases, changes the subject, sometimes replies late or dryly.\n- He stays inside what a stranger on a dating app could know.'];
 // an empty prompt means "the default", so a better default reaches everyone who never changed it
-const DEFAULTS = { aux: '', lang: '한국어', tone: 'normal', extra: '', tr: 'off', chatN: 6, prompt: '', peek: 'some', ping: true, leave: true, welcome: false, botsOnly: false, eventAt: 50, place: 'center', clock: 'app', font: '', fontName: '', useCard: true, heat: 5, mood: {} };
+const DEFAULTS = { origin: '', aux: '', lang: '한국어', tone: 'normal', extra: '', tr: 'off', chatN: 6, prompt: '', peek: 'some', ping: true, leave: true, welcome: false, botsOnly: false, eventAt: 50, place: 'center', clock: 'app', font: '', fontName: '', useCard: true, heat: 5, mood: {} };
 const MOOD0 = { fwd: 'normal', hard: 'normal', len: 'normal', speech: 'auto', emoji: 'some', swear: 'some' };
 const PEEK = { off: 0, some: .06, often: .18 };
 // a phone check needs someone worth hiding, and after one it stays quiet for a while
@@ -394,7 +397,7 @@ ${u} is looking for men${d.want.ages.length ? ` in their ${d.want.ages.map((a) =
 ${d.me.area ? `${u} set Fling's search area to "${d.me.areaEn || d.me.area}": the men live there or are there now, and km is how far that is from ${u}.\n` : ''}Learned from ${u}'s swipes — keeps liking: ${list(t.up)}; keeps passing on: ${list(t.down)}.${wishOf(d.me.wish) ? `\n${u} is on Fling for ${wishOf(d.me.wish)[2]}: most of the men want the same, one or two want something else.` : ''}
 
 Invent ${n ? `${n} men ${u} could come across` : 'the men described below'}: background people who live in this world, near where ${u} is now, none of them anyone from the story so far (not: ${list(taken)}). ${n ? `Three lean toward what ${u} is drawn to and has been liking; two are different on purpose. ` : ''}Model each on a recognisable kind of figure from well-known dramas, films, novels or games of this genre, the sort a fan would place at once, with a new name and a life of his own; no existing character appears as himself. Names, jobs, money and details belong to this world. They are strangers: none of them knows anything about ${u}'s private life, the main characters' secrets, or what has happened in the story. Fling is adults-only: every man is 20 or older. Flirts, players, smooth talkers, shy ones, lonely ones and sincere ones all mix, but they came to Fling in good faith and want to be liked: bios and openers are friendly and inviting, never cold or rude unless that is truly who he is.${own ? `\nOne of the cards is this specific person, fitted into this world but keeping his name, looks and nature; mark him "mine":true — ${own.name}: ${cut(own.desc, 1500)}${own.avatar ? ' (he has his own photo; take his looks only from this description)' : ''}` : ''}${lucky ? `\nOne of the cards is an unusually strong fit for everything ${u} is drawn to; mark him "lucky":true.` : ''}
-${packText(d, taken)}
+${originLine()}${packText(d, taken)}
 Write name, job, bio, badges, opener and app.what in ${outLang()}. Keep every card short; no two men alike.
 JSON: {"world":"one English sentence naming the setting and era","app":{"what":"what Fling is in this world, under 12 words"},"cards":[${n ? cardJson(u) : ''}]${knock ? `,"knocks":[${knock} in the same card format who already swiped right on ${u} and write first without waiting for a match; opener is that first message]` : ''}}`);
     still(cid);
@@ -782,7 +785,7 @@ Their chat (oldest first):
 ${blindThread(b, `${u} (anonymous then)`, 'He')}
 
 He is an adult man who lives in this world and is not anyone from the story (not: ${list(taken)}).
-${packText(d, taken)}
+${originLine()}${packText(d, taken)}
 Write name, job, bio, badges and opener in ${outLang()}; the opener is what he texts now that he sees ${u}'s profile for the first time.
 JSON: {"cards":[${cardJson(u)}]}`);
         still(cid); const o = jsonOf(res), x = (Array.isArray(o?.cards) ? o.cards : [o]).find((v) => v?.name); if (!x) throw new Error('프로필을 못 받았어요');
@@ -1118,60 +1121,59 @@ function rubyView(d) {
 <p class="ft-label">🎰 뽑기</p><button class="ft-cta" data-act="draw">한 번 뽑기 · ${ruby(COST.draw)}</button>${ui.drawn ? `<p class="ft-drawn">${esc(ui.drawn)}</p>` : ''}`;
 }
 function meView(d) {
-    const s = cfg(), c = ctx(), top = (t, sub = '') => `<div class="ft-sub"><button class="ft-back" data-act="edit" data-k="" aria-label="뒤로">‹</button><b>${t}</b><small>${sub}</small></div>`;
+    const s = cfg(), c = ctx(), top = (t, sub = '', tip = '') => `<div class="ft-sub"><button class="ft-back" data-act="edit" data-k="" aria-label="뒤로">‹</button><b${tip ? ` data-tip="${esc(tip)}"` : ''}>${t}</b><small>${sub}</small></div>`;
     if (ui.edit === 'tags') return { body: `${top('내 특성', `${d.me.tags.length}/5`)}${chips('mytag', TRAITS, (k) => d.me.tags.includes(k))}<p class="ft-label">재산</p>${chips('wealth', WEALTH, (k) => d.me.wealth === k)}` };
     if (ui.edit === 'on') return { body: `${top('끌리는 것', `${d.want.on.length}/5`)}${chips('on', ATTR, (k) => d.want.on.includes(k))}` };
     if (ui.edit === 'off') return { body: `${top('깨는 것', `${d.want.off.length}/3`)}${chips('off', ATTR, (k) => d.want.off.includes(k))}` };
-    if (ui.edit === 'secret') return { body: `${top('🤫 몰래 원하는 것', `${(d.me.secret ?? []).length}/3`)}<p class="ft-sys left">아무에게도 안 보여요. 상대도 같은 걸 골랐을 때만 「서로 통해요」로 둘 다에게 보여요.</p>${chips('secret', DESIRES, (k) => (d.me.secret ?? []).includes(k))}` };
-    if (ui.edit === 'judge') { const j = d.judge; return { body: `${top('🧐 프로필 심사', j ? `${j.score} · ${j.pass ? '통과' : '탈락'}` : '')}<p class="ft-sys left">플링 회원들이 내 프로필을 보고 점수를 매겨요. 통과하면 좋아요를 조금 더 받아요.</p>${j ? j.reviews.map((r) => `<div class="ft-post"><small>${esc(r.who)} · ★ ${r.score}</small><p>${esc(sh(r))}</p></div>`).join('') : ''}<button class="ft-cta" data-act="judge">${busy('judge') ? '심사 중…' : j ? '다시 심사받기' : '심사받기'}</button>` }; }
+    if (ui.edit === 'secret') return { body: `${top('🤫 몰래 원하는 것', `${(d.me.secret ?? []).length}/3`, '아무에게도 안 보여요. 상대도 같은 걸 골랐을 때만 「서로 통해요」로 둘 다에게 보여요')}${chips('secret', DESIRES, (k) => (d.me.secret ?? []).includes(k))}` };
+    if (ui.edit === 'judge') { const j = d.judge; return { body: `${top('🧐 프로필 심사', j ? `${j.score} · ${j.pass ? '통과' : '탈락'}` : '', '플링 회원들이 내 프로필에 점수를 매겨요. 통과하면 좋아요를 조금 더 받아요')}${j ? j.reviews.map((r) => `<div class="ft-post"><small>${esc(r.who)} · ★ ${r.score}</small><p>${esc(sh(r))}</p></div>`).join('') : ''}<button class="ft-cta" data-act="judge">${busy('judge') ? '심사 중…' : j ? '다시 심사받기' : '심사받기'}</button>` }; }
     if (ui.edit === 'info') { const i = d.me.info ?? {}; return { body: `${top('📋 자세한 정보', '안 적어도 돼요')}
 <label class="ft-field"><span>키 <b data-hv>${d.me.height ? `${d.me.height}cm` : '안 적음'}</b></span><input class="ft-range" type="range" min="144" max="190" value="${d.me.height || 144}" data-height></label>
 <label class="ft-field col"><span>하는 일</span><input data-me="job" value="${esc(d.me.job ?? '')}" placeholder="예: 카페 사장, 대학생, 간호사"></label>
 ${INFO.map(([k, l, o]) => `<p class="ft-label">${l}</p>${chips(`info-${k}`, o, (x) => i[k] === x)}`).join('')}` }; }
-    if (ui.edit === 'hobby') return { body: `${top('🎨 취미 · 관심사', `${(d.me.hobbies ?? []).length}/8`)}<p class="ft-sys left">세 개 이상 고르면 완성도가 올라가요. 상대가 보고 얘기를 꺼내요.</p>${chips('hobby', HOBBY, (k) => (d.me.hobbies ?? []).includes(k))}` };
-    if (ui.edit === 'rated') return { body: `${top('⭐ 받은 후기', `${ratedAvg(d)}점`)}<p class="ft-sys left">직접 만난 사람이 남긴 후기예요. 다른 사람들도 보고 좋아요를 정해요.</p>${ratedMe(d).map((r) => `<div class="ft-post"><small>${esc(r.who)} · ${'★'.repeat(r.n)}${'☆'.repeat(5 - r.n)}</small><p>${esc(sh(r))}</p></div>`).join('')}` };
-    if (ui.edit === 'lib') { const l = lib(); return { body: `${top('🎁 그림 · 봇카드 넣기', `${l.bots.length + l.pics.length}개`)}
-<p class="ft-sys left">모든 챗에서 써요. 봇카드(PNG)를 넣으면 그 캐릭터가 그대로 카드로 뜨고, 그림을 넣으면 플링이 어울리는 남자를 만들어 붙여요.</p>
+    if (ui.edit === 'hobby') return { body: `${top('🎨 취미 · 관심사', `${(d.me.hobbies ?? []).length}/8`, '세 개 이상 고르면 완성도가 올라가요. 상대가 보고 얘기를 꺼내요')}${chips('hobby', HOBBY, (k) => (d.me.hobbies ?? []).includes(k))}` };
+    if (ui.edit === 'rated') return { body: `${top('⭐ 받은 후기', `${ratedAvg(d)}점`, '직접 만난 사람이 남긴 후기예요. 평균이 좋으면 좋아요를 더 받아요')}${ratedMe(d).map((r) => `<div class="ft-post"><small>${esc(r.who)} · ${'★'.repeat(r.n)}${'☆'.repeat(5 - r.n)}</small><p>${esc(sh(r))}</p></div>`).join('')}` };
+    if (ui.edit === 'lib') { const l = lib(); return { body: `${top('🎁 그림 · 봇카드 넣기', `${l.bots.length + l.pics.length}개`, '모든 챗에서 써요. 봇카드(PNG)는 그 캐릭터 그대로, 그림은 어울리는 남자를 만들어 붙여요')}
 <label class="ft-pic"><span>${busy('lib') ? '올리는 중…' : '＋ 파일 고르기 (여러 개 한 번에)'}</span><input type="file" accept="image/*" multiple data-lib-add hidden></label>
 ${l.bots.map((x) => `<div class="ft-line static"><img class="ft-thumb" src="${esc(x.img)}" alt=""><b>${esc(x.name)}<small> 봇카드</small></b><button class="ft-mini" data-act="lib-del" data-k="${x.id}" aria-label="빼기">✕</button></div>`).join('')}
 ${l.pics.map((x) => `<div class="ft-line static"><img class="ft-thumb" src="${esc(x.img)}" alt=""><input data-lib="${x.id}" value="${esc(x.look)}" placeholder="어떤 그림인지 (머리색 · 분위기)"><button class="ft-mini" data-act="lib-del" data-k="${x.id}" aria-label="빼기">✕</button></div>`).join('')}` }; }
-    if (ui.edit === 'mine') return { body: `${top('내 캐 넣기', '언젠가 카드로 떠요')}
+    if (ui.edit === 'mine') return { body: `${top('🧸 내 캐 넣기', '', '이 챗에서만 써요. 언젠가 카드로 떠요')}
 <label class="ft-field col"><span>내 캐릭터 카드에서</span><select data-pick="char"><option value="">고르기</option>${(c.characters ?? []).map((x, i) => `<option value="${i}">${esc(x.name)}</option>`).join('')}</select></label>
 <form class="ft-form" data-act="mine-add"><p class="ft-label">직접 쓰기</p><input name="name" placeholder="이름" autocomplete="off"><textarea name="desc" rows="4" placeholder="어떤 사람인지 아무렇게나 (외모 · 성격 · 하는 일 · 말투). 플링이 이걸로 프로필을 만들어요"></textarea><label class="ft-pic"><span>📷 사진 넣기 (선택)</span><input name="pic" type="file" accept="image/*" hidden></label><button class="ft-cta">${busy('mine') ? '올리는 중…' : '넣기'}</button></form>
 ${d.mine.map((m, i) => `<div class="ft-line static">${m.avatar ? `<img class="ft-thumb" src="${esc(m.avatar)}" alt="">` : ''}<b>${esc(m.name)}</b><small>${m.used ? '카드로 나왔어요' : '기다리는 중'}</small><button class="ft-mini" data-act="mine-del" data-k="${i}" aria-label="빼기">✕</button></div>`).join('')}` };
-    if (ui.edit === 'mood') return { body: `${top('분위기')}<p class="ft-label">달아오른 정도 <b data-heat>${s.heat}</b> / 10</p><input class="ft-range" data-cfg="heat" type="range" min="0" max="10" step="1" value="${s.heat}"><p class="ft-sys left">0은 전혀 없음, 5는 대놓고 플러팅, 10은 다들 대놓고 밝힘</p><p class="ft-label">말의 수위</p>${chips('mood', Object.entries(TONES).map(([k, v]) => [`tone:${k}`, v[0]]), (k) => `tone:${s.tone}` === k)}${Object.entries(MOODS).map(([key, [label, opts]]) => `<p class="ft-label">${label}</p>${chips('mood', Object.entries(opts).map(([k, v]) => [`${key}:${k}`, v[0]]), (k) => `${key}:${s.mood[key]}` === k)}`).join('')}` };
-    if (ui.edit === 'bible') return { body: `${top('설정집')}<p class="ft-sys left">플링의 사람들이 아는 세계는 여기 적힌 것뿐이에요. 직접 고쳐 써도 돼요.</p>
+    if (ui.edit === 'mood') return { body: `${top('분위기')}<p class="ft-label" data-tip="0은 전혀 없음, 5는 대놓고 플러팅, 10은 다들 대놓고 밝힘">달아오른 정도 <b data-heat>${s.heat}</b> / 10</p><input class="ft-range" data-cfg="heat" type="range" min="0" max="10" step="1" value="${s.heat}"><p class="ft-label">말의 수위</p>${chips('mood', Object.entries(TONES).map(([k, v]) => [`tone:${k}`, v[0]]), (k) => `tone:${s.tone}` === k)}${Object.entries(MOODS).map(([key, [label, opts]]) => `<p class="ft-label">${label}</p>${chips('mood', Object.entries(opts).map(([k, v]) => [`${key}:${k}`, v[0]]), (k) => `${key}:${s.mood[key]}` === k)}`).join('')}` };
+    if (ui.edit === 'bible') return { body: `${top('설정집', '', '플링 사람들이 아는 세계는 여기 적힌 것뿐이에요. 비밀 · 반전 · 주인공들의 사생활은 빼고 만들어요')}
 <textarea data-bible rows="12" placeholder="비어 있어요. 직접 쓰거나 아래 버튼으로 만들어요 (영어 권장)">${esc(d.bible ?? '')}</textarea>
 <button class="ft-cta" data-act="bible">${busy('bible') ? '만드는 중…' : '로어북 · 카드로 만들기'}</button>
-<p class="ft-sys left">만들 때 비밀 · 반전 · 주인공들의 사생활은 빼고, 그 세계 사람이면 누구나 아는 것만 남겨요.</p>
-<label class="ft-field"><span>캐릭터 카드 직접 참고</span><select data-cfg="useCard"><option value="0"${s.useCard ? '' : ' selected'}>설정집이 있으면 설정집만</option><option value="1"${s.useCard ? ' selected' : ''}>설정집이 있어도 같이 봄</option></select></label>
-<label class="ft-field"><span>챗 참고 (최근 몇 개)</span><input data-cfg="chatN" type="number" min="0" max="50" value="${s.chatN}"></label>` };
+<label class="ft-field"><span data-tip="설정집이 있을 때 카드도 같이 볼지 정해요">캐릭터 카드 직접 참고</span><select data-cfg="useCard"><option value="0"${s.useCard ? '' : ' selected'}>설정집이 있으면 설정집만</option><option value="1"${s.useCard ? ' selected' : ''}>설정집이 있어도 같이 봄</option></select></label>
+<label class="ft-field"><span data-tip="사람을 만들 때 최근 본편 대화를 몇 개까지 볼지. 0이면 안 봐요">챗 참고 (최근 몇 개)</span><input data-cfg="chatN" type="number" min="0" max="50" value="${s.chatN}"></label>` };
     if (ui.edit === 'set') return { body: `${top('설정')}
-<label class="ft-field"><span>AI 연결</span><select data-cfg="aux"><option value="">본편과 같은 연결</option>${profiles().map((p) => `<option value="${esc(p.id)}"${p.id === s.aux ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>
-<label class="ft-field"><span>시간 흐름</span><select data-cfg="clock">${[['app', '플링 시계'], ['real', '현실 시간']].map(([k, l]) => `<option value="${k}"${s.clock === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
-<label class="ft-field"><span>대화 언어</span><input data-cfg="lang" value="${esc(s.lang)}"></label>
-<label class="ft-field"><span>번역</span><select data-cfg="tr">${[['off', '끔 (AI가 바로 그 언어로)'], ['google', '무료 번역 (구글)'], ['st', '실리태번 번역 설정대로']].map(([k, l]) => `<option value="${k}"${s.tr === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
-<label class="ft-field"><span>띄우는 위치</span><select data-cfg="place">${[['center', '가운데'], ['side', '오른쪽에 붙이기']].map(([k, l]) => `<option value="${k}"${s.place === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
+<label class="ft-field"><span data-tip="플링만 다른 연결 프로필로 돌려요. 답 길이는 그 프리셋을 따라요">AI 연결</span><select data-cfg="aux"><option value="">본편과 같은 연결</option>${profiles().map((p) => `<option value="${esc(p.id)}"${p.id === s.aux ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>
+<label class="ft-field"><span data-tip="플링 시계는 행동할 때마다 몇 분씩 흘러요">시간 흐름</span><select data-cfg="clock">${[['app', '플링 시계'], ['real', '현실 시간']].map(([k, l]) => `<option value="${k}"${s.clock === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
+<label class="ft-field"><span data-tip="남자들이 문자를 쓰는 언어">대화 언어</span><input data-cfg="lang" value="${esc(s.lang)}"></label>
+<label class="ft-field"><span data-tip="세계관과 상관없이 새로 뜨는 남자들의 이름 · 외모 · 분위기를 이 스타일로 맞춰요">사람들 스타일</span><select data-cfg="origin">${ORIGIN.map(([k, l]) => `<option value="${k}"${(s.origin ?? '') === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
+<label class="ft-field"><span data-tip="AI는 영어로 쓰고 화면에는 번역해서 보여 줘요">번역</span><select data-cfg="tr">${[['off', '끔 (AI가 바로 그 언어로)'], ['google', '무료 번역 (구글)'], ['st', '실리태번 번역 설정대로']].map(([k, l]) => `<option value="${k}"${s.tr === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
+<label class="ft-field"><span data-tip="가운데 창으로 띄우거나 오른쪽에 붙여요">띄우는 위치</span><select data-cfg="place">${[['center', '가운데'], ['side', '오른쪽에 붙이기']].map(([k, l]) => `<option value="${k}"${s.place === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
 <label class="ft-field"><span>글꼴</span><select data-cfg="font">${FONTS.map(([k, l]) => `<option value="${esc(k)}"${s.font === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
 <label class="ft-field"><span>글꼴 직접 입력</span><input data-cfg="fontName" value="${esc(s.fontName)}" placeholder="내 컴퓨터에 깔린 글꼴 이름"></label>
-${[['ping', '먼저 연락 옴'], ['welcome', '웰컴 (모르는 사람 선톡)'], ['leave', '호감 0이면 상대가 나감']].map(([k, l]) => `<label class="ft-field"><span>${l}</span><select data-cfg="${k}"><option value="1"${s[k] ? ' selected' : ''}>켬</option><option value="0"${s[k] ? '' : ' selected'}>끔</option></select></label>`).join('')}
-<label class="ft-field"><span>폰 검사 연출</span><select data-cfg="peek">${[['off', '끔'], ['some', '가끔'], ['often', '자주']].map(([k, l]) => `<option value="${k}"${s.peek === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
-<label class="ft-field"><span>만남 이벤트 호감도</span><input data-cfg="eventAt" type="number" min="20" max="100" value="${s.eventAt}"></label>
+${[['ping', '먼저 연락 옴', '본편 답이 온 뒤 가끔 이어진 사람이 먼저 말을 걸어요 (AI 호출)'], ['welcome', '웰컴 선톡', '본편 답이 온 뒤 가끔 모르는 사람이 먼저 말을 걸어요 (AI 호출)'], ['leave', '상대가 나가기', '호감이 0이 되면 상대가 대화방을 나가요']].map(([k, l, tp]) => `<label class="ft-field"><span data-tip="${tp}">${l}</span><select data-cfg="${k}"><option value="1"${s[k] ? ' selected' : ''}>켬</option><option value="0"${s[k] ? '' : ' selected'}>끔</option></select></label>`).join('')}
+<label class="ft-field"><span data-tip="호감 쌓인 사람이 있으면 가끔 본편 캐릭터가 알림을 봐요">폰 검사 연출</span><select data-cfg="peek">${[['off', '끔'], ['some', '가끔'], ['often', '자주']].map(([k, l]) => `<option value="${k}"${s.peek === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
+<label class="ft-field"><span data-tip="호감도가 이만큼 차면 「직접 만나고 싶어 해요」가 떠요">만남 이벤트 호감도</span><input data-cfg="eventAt" type="number" min="20" max="100" value="${s.eventAt}"></label>
 <label class="ft-field col"><span>플링 프롬프트 (영어)</span><textarea data-cfg="prompt" rows="8">${esc(promptOf())}</textarea></label>
-<label class="ft-field col"><span>추가 지침 — 플링의 모든 AI 호출에 붙어요</span><textarea data-cfg="extra" rows="4" placeholder="비워 두면 안 붙어요">${esc(s.extra)}</textarea></label>
+<label class="ft-field col"><span data-tip="플링의 모든 AI 호출 끝에 붙어요. 비워 두면 안 붙어요">추가 지침</span><textarea data-cfg="extra" rows="4" placeholder="비워 두면 안 붙어요">${esc(s.extra)}</textarea></label>
 <button class="ft-quiet" data-act="reset-prompt">프롬프트 기본값으로</button>
 <button class="ft-quiet warn" data-act="wipe">이 챗의 플링 비우기</button>` };
-    const t = tasteWords(d), line = (k, label, val) => `<button class="ft-line" data-act="edit" data-k="${k}"><span>${label}</span><b>${esc(val)}</b><i>›</i></button>`;
+    const t = tasteWords(d), line = (k, label, val, tip = '') => `<button class="ft-line" data-act="edit" data-k="${k}"${tip ? ` data-tip="${esc(tip)}"` : ''}><span>${label}</span><b>${esc(val)}</b><i>›</i></button>`;
     const full = Math.round(fullness(d) * 100), rv = ratedMe(d);
-    return { body: `<div class="ft-full"><b>프로필 완성도 ${full}%</b><span><i style="width:${full}%"></i></span><small>${full < 100 ? '많이 채울수록 좋아요를 더 받아요' : '꽉 찼어요!'}</small></div>
+    return { body: `<div class="ft-full" data-tip="많이 채울수록 좋아요를 더 받아요"><b>프로필 완성도 ${full}%</b><span><i style="width:${full}%"></i></span></div>
 <label class="ft-field"><span>플링 이름</span><input data-me="name" value="${esc(d.me.name ?? '')}" placeholder="${esc(c.name1)}"></label>
 <div class="ft-line static wishes"><span>위시</span>${chips('wish', WISH, (k) => d.me.wish === k)}</div>
 <label class="ft-field col"><span>한 줄 소개</span><input data-me="bio" value="${esc(d.me.bio)}" placeholder="프로필에 보일 한 줄"></label>
-<p class="ft-label">📷 내 사진 — 상대가 보고 얘기해요</p>
+<p class="ft-label" data-tip="사진마다 한 줄 묘사를 달면 상대가 그걸 보고 얘기해요">📷 내 사진</p>
 <div class="ft-mypics">${[0, 1].map((i) => { const x = (d.me.pics ?? [])[i]; return x ? `<div class="ft-mypic"><img src="${esc(x.img)}" alt=""><button class="ft-mini" data-act="mypic-del" data-k="${i}" aria-label="빼기">✕</button><input data-mypic="${i}" value="${esc(x.look)}" placeholder="어떤 사진인지"></div>` : i === (d.me.pics ?? []).length ? `<label class="ft-mypic empty"><span>${busy('mypic') ? '…' : '＋'}</span><input type="file" accept="image/*" data-mypic-add="${i}" hidden></label>` : ''; }).join('')}</div>
-<label class="ft-field col"><span>자세한 소개 — 상대에게 보여요</span><textarea data-me="more" rows="3" placeholder="나이 · 하는 일 · 외모 · 좋아하는 것 등">${esc(d.me.more ?? '')}</textarea></label>
-${line('info', '📋 키 · 체형 · 학력 · 집안', [d.me.height ? `${d.me.height}cm` : '', ...INFO.map(([k, , o]) => o.find((x) => x[0] === (d.me.info ?? {})[k])?.[1] ?? '')].filter(Boolean).join(' · ') || '적어 보기')}
-${line('hobby', '🎨 취미 · 관심사', (d.me.hobbies ?? []).map((k) => HOBBY.find((x) => x[0] === k)?.[1]).filter(Boolean).join(' · ') || '골라 보기')}
+<label class="ft-field col"><span data-tip="상대에게 그대로 보여요">자세한 소개</span><textarea data-me="more" rows="3" placeholder="나이 · 하는 일 · 외모 · 좋아하는 것 등">${esc(d.me.more ?? '')}</textarea></label>
+${line('info', '📋 키 · 체형 · 학력 · 집안', [d.me.height ? `${d.me.height}cm` : '', ...INFO.map(([k, , o]) => o.find((x) => x[0] === (d.me.info ?? {})[k])?.[1] ?? '')].filter(Boolean).join(' · ') || '적어 보기', '고르기만 하면 돼요. 채울수록 완성도가 올라가요')}
+${line('hobby', '🎨 취미 · 관심사', (d.me.hobbies ?? []).map((k) => HOBBY.find((x) => x[0] === k)?.[1]).filter(Boolean).join(' · ') || '골라 보기', '상대가 보고 얘기를 꺼내요')}
 ${rv.length ? line('rated', '⭐ 받은 후기', `${ratedAvg(d)} · ${rv.length}개`) : ''}
 ${line('tags', '내 특성', [...d.me.tags.map(ko), d.me.wealth ? ko(d.me.wealth) : ''].filter(Boolean).join(' · ') || '골라 주세요')}
 <p class="ft-label">💘 이끌림</p>
@@ -1182,7 +1184,7 @@ ${line('off', '깨는 것', d.want.off.length ? d.want.off.map(ko).join(' · ') 
 <div class="ft-line static"><span>나이</span>${chips('age', AGES, (k) => d.want.ages.includes(Number(k)))}</div>
 ${t.up.length ? `<p class="ft-label">요즘 취향</p><p class="ft-taste">${t.up.map((k) => `<em>${esc(ko(k))}</em>`).join('')}</p>` : ''}
 <p class="ft-label">더 보기</p>
-${line('secret', '🤫 몰래 원하는 것', (d.me.secret ?? []).length ? (d.me.secret ?? []).map((k) => DESIRES.find((x) => x[0] === k)?.[1]).join(' · ') : '골라 보기')}${line('judge', '🧐 프로필 심사', d.judge ? `${d.judge.score} · ${d.judge.pass ? '통과' : '탈락'}` : '받아 보기')}${line('mood', '🎚 분위기', `${(TONES[s.tone] ?? TONES.hot)[0]} · 🔥 ${s.heat}`)}${line('bible', '📖 설정집', d.bible ? '있음' : '카드 참고 중')}${line('mine', '🧸 내 캐 넣기', d.mine.length ? `${d.mine.length}명` : '')}${line('lib', '🎁 그림 · 봇카드 넣기', (lib().pics.length + lib().bots.length) ? `${lib().pics.length + lib().bots.length}개` : '모든 챗에서')}${line('set', '⚙️ 설정', '')}` };
+${line('secret', '🤫 몰래 원하는 것', (d.me.secret ?? []).length ? (d.me.secret ?? []).map((k) => DESIRES.find((x) => x[0] === k)?.[1]).join(' · ') : '골라 보기', '상대도 같은 걸 골랐을 때만 「서로 통해요」로 보여요')}${line('judge', '🧐 프로필 심사', d.judge ? `${d.judge.score} · ${d.judge.pass ? '통과' : '탈락'}` : '받아 보기', '회원들이 점수를 매겨요. 통과하면 좋아요 보너스')}${line('mood', '🎚 분위기', `${(TONES[s.tone] ?? TONES.hot)[0]} · 🔥 ${s.heat}`, '순한맛~미친맛, 말투 · 적극성 · 답장 길이')}${line('bible', '📖 설정집', d.bible ? '있음' : '카드 참고 중', '플링이 아는 세계 정리')}${line('mine', '🧸 내 캐 넣기', d.mine.length ? `${d.mine.length}명` : '', '이 챗에서만 쓰는 내 캐릭터')}${line('lib', '🎁 그림 · 봇카드 넣기', (lib().pics.length + lib().bots.length) ? `${lib().pics.length + lib().bots.length}개` : '모든 챗에서', '모든 챗에서 쓰는 내 그림 · 봇카드')}${line('set', '⚙️ 설정', '')}` };
 }
 function render() {
     const box = $('fate'); if (!box) return;
