@@ -937,3 +937,5 @@
 /* a ruby price inside a row is a price, not the faint arrow */
 #fate .ft-line .ft-rb { opacity: 1; font-size: 1em; font-weight: 800; }
 #fate .ft-line .ft-cost { flex: none; width: auto; min-width: 0; opacity: 1; font-weight: 800; color: var(--ink); white-space: nowrap; }
+
+#fate .ft-qa .ft-tags { margin-top: 10px; }
