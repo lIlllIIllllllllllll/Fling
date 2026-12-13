@@ -2,7 +2,8 @@
 
 실리태번 채팅 옆에 뜨는 소개팅 앱 확장. 지금 하는 이야기의 세계관에 맞는 남자들이 카드로 나오고, 넘기고, 이어지면 문자하고, 마음에 들면 스토리에 들인다.
 
-<p><img src="shots/1-meet.jpg" width="230"> <img src="shots/3-talk.jpg" width="230"> <img src="shots/4-profile.jpg" width="230"></p>
+<p><img src="shots/1-meet.jpg" width="200"> <img src="shots/3-talk.jpg" width="200"> <img src="shots/4-profile.jpg" width="200"></p>
+<p><img src="shots/5-note.jpg" width="200"> <img src="shots/6-board.jpg" width="200"> <img src="shots/8-list.jpg" width="200"></p>
 
 ## 설치
 실리태번 → 확장 → 「확장 설치」에 이 주소를 넣는다.
