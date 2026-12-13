@@ -361,7 +361,7 @@ async function mend() {
         return true;
     };
     d.deck = (d.deck ?? []).filter(fix); d.passed = (d.passed ?? []).filter(fix); Object.values(d.people ?? {}).forEach(fix); fix(d.cold);
-    const changed = was !== JSON.stringify([d.deck, d.people, d.cold]); if (changed) save();
+    const changed = (await freshBots(d)) || was !== JSON.stringify([d.deck, d.people, d.cold]); if (changed) save();
     return changed;
 }
 const some = (arr, n) => arr.map((x) => [Math.random(), x]).sort((a, b) => a[0] - b[0]).slice(0, n).map((x) => x[1]);
@@ -462,10 +462,22 @@ JSON: {"world":"one English sentence naming the setting and era","app":{"what":"
     return cards;
 }
 // test view: the donated characters straight from their card files, no AI involved
+const botCard = (b, i) => Object.assign(norm({ name: b.name, age: b.age, job: b.job, km: 1 + Math.floor(Math.random() * 9), bio: b.notes, core: b.brief }, i), { img: fileUrl(b.file), botFile: b.file, ...(b.pics?.length ? { pics: b.pics.map(fileUrl) } : {}), mine: true, liked: true, shown: true, ...(b.by ? { by: b.by } : {}), ...(b.link ? { link: b.link } : {}) });
+// a donated card added after I looked through them comes to the front of that deck on its own
+async function freshBots(d) {
+    if (!d.deck.some((c) => c.mine && c.botFile)) return false;
+    const met = new Set(Object.values(d.people).map((p) => p.botFile)), seen = new Set(d.botsSeen ?? [...d.deck, ...Object.values(d.people)].map((c) => c.botFile).filter(Boolean));
+    const fresh = pack.bots.filter((b) => !seen.has(b.file) && !met.has(b.file)).map(botCard);
+    d.botsSeen = [...seen, ...fresh.map((c) => c.botFile)];
+    if (!fresh.length) return false;
+    await showCards(fresh); d.deck.unshift(...fresh); toast(`🎁 새 기부 캐릭터 ${fresh.length}명이 들어왔어요`);
+    return true;
+}
 async function showBots(d) {
     await packReady();
     const have = new Set(Object.values(d.people).map((p) => p.botFile));
-    d.deck = pack.bots.filter((b) => !have.has(b.file)).map((b, i) => Object.assign(norm({ name: b.name, age: b.age, job: b.job, km: 1 + Math.floor(Math.random() * 9), bio: b.notes, core: b.brief }, i), { img: fileUrl(b.file), botFile: b.file, ...(b.pics?.length ? { pics: b.pics.map(fileUrl) } : {}), mine: true, liked: true, shown: true, ...(b.by ? { by: b.by } : {}), ...(b.link ? { link: b.link } : {}) }));
+    d.deck = pack.bots.filter((b) => !have.has(b.file)).map(botCard);
+    d.botsSeen = pack.bots.map((b) => b.file);
     await showCards(d.deck);
     if (!d.deck.length) toast('보여 줄 봇카드가 없어요');
 }
