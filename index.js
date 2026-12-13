@@ -1170,15 +1170,17 @@ JSON: {"replies":[{"who":"","sex":"m|f","text":""}]}`, noteFor('board'));
 }
 // 🧐 a few members of this world rate my profile
 // 🧐 grades: [lowest score, mark, name, rubies]; a better grade than ever before pays the difference, so judging again cannot be farmed
-const GRADES = [[4.8, '💎', '다이아', 100], [4.6, '💙', '사파이어', 60], [4.4, '💚', '에메랄드', 40], [4.2, '🥇', '골드', 25], [4.0, '🥈', '실버', 15], [3.5, '🥉', '브론즈', 5], [2.5, '🪨', '돌멩이', 0], [0, '🧊', '얼음', 0]];
+const GRADES = [[4.6, 'dia', '다이아', 100], [4.3, 'gold', '골드', 40], [4.0, 'silver', '실버', 15], [3.5, 'bronze', '브론즈', 5], [0, 'stone', '탈락', 0]];
+// the grade's gem, drawn: one cut stone in the grade's colour
+const gem = (k) => `<svg class="ft-gem g-${k}" viewBox="0 0 24 24" aria-hidden="true"><path class="a" d="M6 3h6L9 9zM12 3h6l-3 6z"/><path class="b" d="M6 3 9 9H1zM12 3l3 6H9zM18 3l5 6h-8zM9 9h6l-3 13z"/><path class="c" d="M1 9h8l3 13zM15 9h8L12 22z"/><path class="s" d="M4.5 7.5 7 4.5"/></svg>`;
 const gradeOf = (s) => GRADES.find(([n]) => s >= n) ?? GRADES.at(-1);
 const PASS = 3.5, MEAN = 3.2;
 // where the score stands among all members: top or bottom so many percent
 const rankOf = (s) => { const p = 1 / (1 + Math.exp(-1.702 * (s - MEAN) / .6)); return p >= .5 ? `상위 ${Math.max(1, Math.round((1 - p) * 100))}%` : `하위 ${Math.max(1, Math.round(p * 100))}%`; };
-const gradeText = (j) => { const g = gradeOf(j.score); return `${g[1]} ${j.score} · ${g[2]}`; };
+const gradeText = (j) => `${j.score} · ${gradeOf(j.score)[2]}`;
 // the prize is handed over when the vote ends, not before
 function judgePay(d) { const j = d?.judge; if (!j?.gain) return 0; const n = j.gain; delete j.gain; d.rubies += n; save(); return n; }
-const judgeToast = (d) => { const j = d.judge, n = judgePay(d); toast(`🧐 ${gradeText(j)} · ${rankOf(j.score)}${j.score >= PASS ? '' : ' · 탈락'}${n ? ` · ◆ +${n}` : ''}`); };
+const judgeToast = (d) => { const j = d.judge, n = judgePay(d); toast(`🧐 ${gradeText(j)} · ${rankOf(j.score)}${n ? ` · ◆ +${n}` : ''}`); };
 // 🧐 profile review: one call writes a crowd's worth of short comments; the screen then plays them as a live vote
 async function judge() {
     const d = data(); if (!d || busy('judge')) return;
@@ -1206,7 +1208,7 @@ const judgeRow = (r) => `<div class="ft-jc ${r.sex ?? ''}"><small>${r.sex === 'f
 const judgeBtn = (d) => (ui.live ? '' : `<button class="ft-cta" data-act="judge">${busy('judge') ? '회원들이 프로필을 보는 중…' : d.judge ? '다시 심사받기' : '심사받기'}</button>`);
 function judgeBox(d) {
     const j = d.judge, on = !!ui.live; if (!on) judgePay(d);
-    return `<div class="ft-jg${on ? ' live' : ''}"><div class="ft-jg-top"><b id="ft-jg-s">${on ? '0.0' : j.score}</b><small id="ft-jg-c">${on ? '투표 시작…' : j.n ? `${j.n.toLocaleString()}명 참여` : `${j.reviews.length}명 참여`}</small><em id="ft-jg-p">${on ? 'LIVE' : `${gradeOf(j.score)[1]} ${gradeOf(j.score)[2]}`}</em></div><div class="ft-jg-bar"><i id="ft-jg-b" style="width:${on ? 0 : j.score * 20}%"></i><u style="left:${PASS * 20}%"></u></div>${j.n ? `<div class="ft-jg-mf"><span>♂ 남자 <b id="ft-jg-m">${on ? '–' : j.m}</b></span><span>♀ 여자 <b id="ft-jg-f">${on ? '–' : j.f}</b></span>${on ? '' : `<span class="ft-jg-rk">${rankOf(j.score)} · 평균 ${MEAN}</span>`}</div>` : ''}<div class="ft-jg-gr">${GRADES.slice(0, 6).reverse().map((g) => `<span class="${!on && gradeOf(j.score) === g ? 'on' : ''}" data-g="${g[0]}" data-tip="${g[2]} · ${g[0]}점부터 · 루비 ${g[3]}개">${g[1]}<small>${g[0].toFixed(1)}</small></span>`).join('')}</div></div>${judgeBtn(d)}<div class="ft-jg-feed" id="ft-jg-feed">${on ? '' : j.reviews.map(judgeRow).join('')}</div>`;
+    return `<div class="ft-jg${on ? ' live' : ''}"><div class="ft-jg-top"><b id="ft-jg-s">${on ? '0.0' : j.score}</b><small id="ft-jg-c">${on ? '투표 시작…' : j.n ? `${j.n.toLocaleString()}명 참여` : `${j.reviews.length}명 참여`}</small><em id="ft-jg-p">${on ? 'LIVE' : `${gem(gradeOf(j.score)[1])}${gradeOf(j.score)[2]}`}</em></div><div class="ft-jg-bar"><i id="ft-jg-b" style="width:${on ? 0 : j.score * 20}%"></i><u style="left:${PASS * 20}%"></u></div>${j.n ? `<div class="ft-jg-mf"><span>♂ 남자 <b id="ft-jg-m">${on ? '–' : j.m}</b></span><span>♀ 여자 <b id="ft-jg-f">${on ? '–' : j.f}</b></span>${on ? '' : `<span class="ft-jg-rk">${rankOf(j.score)} · 평균 ${MEAN}</span>`}</div>` : ''}<div class="ft-jg-gr">${GRADES.slice(0, 4).reverse().map((g) => `<span class="${!on && gradeOf(j.score) === g ? 'on' : ''}" data-g="${g[0]}" data-tip="${g[2]} · ${g[0]}점부터 · 루비 ${g[3]}개">${gem(g[1])}<small>${g[0].toFixed(1)}</small></span>`).join('')}</div></div>${judgeBtn(d)}<div class="ft-jg-feed" id="ft-jg-feed">${on ? '' : j.reviews.map(judgeRow).join('')}</div>`;
 }
 let judgeT = 0;
 function judgeLive() {
@@ -1507,7 +1509,7 @@ function meView(d) {
     if (ui.edit === 'on') return { body: `${top('끌리는 것', `${d.want.on.length}/5`)}${chips('on', ATTR, (k) => d.want.on.includes(k))}` };
     if (ui.edit === 'off') return { body: `${top('깨는 것', `${d.want.off.length}/3`)}${chips('off', ATTR, (k) => d.want.off.includes(k))}` };
     if (ui.edit === 'secret') return { body: `${top('🤫 몰래 원하는 것', `${(d.me.secret ?? []).length}/6`, '아무에게도 안 보여요. 서로 맞물릴 때만 「서로 통해요」로 둘 다에게 보여요 (리드하기 ↔ 리드당하기처럼)')}${chips('secret', DESIRES, (k) => (d.me.secret ?? []).includes(k))}` };
-    if (ui.edit === 'judge') { const j = d.judge; return { body: `${top('🧐 프로필 심사', j && !ui.live ? rankOf(j.score) : '', '회원 천여 명이 실시간으로 점수를 매겨요. 3.5점부터 통과, 등급이 오를 때마다 루비를 받아요 (💎 다이아는 100개)')}${j ? judgeBox(d) : judgeBtn(d)}` }; }
+    if (ui.edit === 'judge') { const j = d.judge; return { body: `${top('🧐 프로필 심사', j && !ui.live ? rankOf(j.score) : '', '회원 천여 명이 실시간으로 점수를 매겨요. 3.5점부터 통과, 등급이 오를 때마다 루비를 받아요 (다이아는 100개)')}${j ? judgeBox(d) : judgeBtn(d)}` }; }
     if (ui.edit === 'quiz') {
         const i = ui.qi ?? 0, q = QUIZ[i];
         return { body: `${top('🎲 성향 검사', `${i + 1} / ${QUIZ.length}`, '답하면 프로필이 자동으로 채워져요. 상대에게는 「자동 작성」으로 보여요')}<div class="ft-quiz"><span><i style="width:${(i / QUIZ.length) * 100}%"></i></span><h3>${esc(q[0])}</h3>${q[1].map(([l], k) => `<button class="ft-qopt" data-act="quiz" data-k="${k}">${esc(l)}</button>`).join('')}${i ? '<button class="ft-quiet" data-act="quiz-back">‹ 이전 질문</button>' : ''}</div>` };

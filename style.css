@@ -963,3 +963,17 @@
 #fate .ft-jg-gr span { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 5px 0 4px; border-radius: 12px; background: var(--ft-soft); font-size: 1.05em; opacity: .5; }
 #fate .ft-jg-gr span small { font-size: .62em; font-variant-numeric: tabular-nums; }
 #fate .ft-jg-gr span.on { opacity: 1; background: var(--ft-grad); color: #fff; box-shadow: 0 3px 10px -4px var(--ft-glow); transform: translateY(-2px); }
+/* the grade gems */
+#fate .ft-gem { width: 1.5em; height: 1.5em; flex: none; filter: drop-shadow(0 2px 2px rgb(29 19 35 / .22)); }
+#fate .ft-gem .a { fill: var(--g1); } #fate .ft-gem .b { fill: var(--g2); } #fate .ft-gem .c { fill: var(--g3); }
+#fate .ft-gem .s { fill: none; stroke: #fff; stroke-width: 1.3; stroke-linecap: round; opacity: .85; }
+#fate .g-bronze { --g1: #f6cfa8; --g2: #cf8a4c; --g3: #8f5527; }
+#fate .g-silver { --g1: #f7f9fc; --g2: #bcc4d0; --g3: #7f8a9a; }
+#fate .g-gold { --g1: #fff2b0; --g2: #f7c531; --g3: #bd8600; }
+#fate .g-dia { --g1: #ffffff; --g2: #c6ecff; --g3: #86c8f0; }
+#fate .g-stone { --g1: #dcdce1; --g2: #a6a6b0; --g3: #72727d; }
+#fate .ft-jg-top em { display: inline-flex; align-items: center; gap: 5px; }
+#fate .ft-jg-top em .ft-gem { width: 1.2em; height: 1.2em; }
+#fate .ft-jg-gr span { font-size: 1em; }
+#fate .ft-jg-gr span.on { background: var(--milk); color: var(--ink); border: var(--edge); box-shadow: var(--pop); opacity: 1; }
+#fate .ft-jg-gr span:not(.on) .ft-gem { filter: saturate(.7); }
