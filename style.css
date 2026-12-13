@@ -339,8 +339,10 @@
 #fate.full nav { margin-bottom: 10px; padding: 4px; }
 #fate.full nav button { padding: 5px 0 3px; font-size: .68em; }
 #fate.full nav svg { width: 20px; height: 20px; }
-/* the big profile picture is shown whole, never cut */
-#fate .ft-hero > img { object-fit: contain; object-position: center top; }
+/* the big profile picture is shown whole at its own shape, never cut; the name band sits under it */
+#fate .ft-hero:has(> img) { height: auto; }
+#fate .ft-hero > img { height: auto; object-fit: initial; }
+#fate .ft-hero:has(> img) .ft-band { position: static; backdrop-filter: none; background: #2a1a33; }
 
 /* the window is a flush column from the top of the screen to the bottom: no gap, no rounded corner, no frame */
 #fate, #fate.side { top: 0; bottom: 0; height: 100dvh; border: 0; border-radius: 0; }
@@ -393,3 +395,38 @@
 #fate .ft-mis .ft-form { flex-direction: row; align-items: center; margin-top: 4px; }
 #fate .ft-mis .ft-form input { border-radius: 99px; padding: 7px 12px; }
 #fate .ft-mis .ft-form .ft-cta { padding: 7px 14px; flex: none; }
+
+#fate .ft-line.static > input { flex: 1; min-width: 0; }
+#fate .ft-mypics { display: flex; gap: 10px; }
+#fate .ft-mypic { position: relative; flex: 0 0 132px; display: flex; flex-direction: column; gap: 6px; }
+#fate .ft-mypic img { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; border-radius: 16px; border: var(--edge); }
+#fate .ft-mypic .ft-mini { position: absolute; top: 6px; right: 6px; width: 28px; height: 28px; }
+#fate .ft-mypic.empty { aspect-ratio: 4 / 5; place-items: center; display: grid; border-radius: 16px; border: 1.5px dashed var(--ink); background: var(--milk); font-size: 28px; cursor: pointer; }
+
+/* 🌊 surf: the sea under the chat — rolling waves at the bottom, bubbles drifting up */
+#fate .ft-body.ft-v-surf {
+    background:
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 20' preserveAspectRatio='none'%3E%3Cpath d='M0 10 Q15 2 30 10 T60 10 T90 10 T120 10 V20 H0z' fill='%23fff' fill-opacity='.85'/%3E%3C/svg%3E") 0 100% / 240px 34px repeat-x,
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 20' preserveAspectRatio='none'%3E%3Cpath d='M0 12 Q20 3 40 12 T80 12 T120 12 V20 H0z' fill='%23fff' fill-opacity='.5'/%3E%3C/svg%3E") 60px calc(100% - 14px) / 320px 40px repeat-x,
+        radial-gradient(circle at 20% 30%, rgba(255,255,255,.7) 0 3px, transparent 4px) 0 0 / 160px 120px,
+        radial-gradient(circle at 70% 60%, rgba(255,255,255,.55) 0 2px, transparent 3px) 0 0 / 130px 170px,
+        radial-gradient(circle at 40% 80%, rgba(255,255,255,.45) 0 5px, transparent 6px) 0 0 / 210px 260px,
+        linear-gradient(180deg, #e6f7ff 0%, #b7e5f7 55%, #85cdee 100%);
+    animation: ft-sea 10s linear infinite;
+}
+@keyframes ft-sea {
+    from { background-position: 0 100%, 60px calc(100% - 14px), 0 0, 0 0, 0 0, 0 0; }
+    to { background-position: 240px 100%, -260px calc(100% - 14px), 0 -120px, 0 -170px, 0 -260px, 0 0; }
+}
+#fate .ft-body.ft-v-surf .ft-pulse { background: #fff; }
+#fate .ft-body.ft-v-surf .ft-pulse.still { animation: ft-bob 2.6s ease-in-out infinite; }
+@keyframes ft-bob { 0%, 100% { transform: translateY(0) rotate(-6deg); } 50% { transform: translateY(-10px) rotate(6deg); } }
+@media (prefers-reduced-motion: reduce) { #fate .ft-body.ft-v-surf, #fate .ft-body.ft-v-surf .ft-pulse { animation: none; } }
+
+/* 🖼 a real photo I sent: shown whole in the bubble, the caption under it */
+#fate .ft-msg > span.ft-att.ph.real:not(.ft-av):not(.ft-av-gap) { min-height: 230px; background-size: cover; background-position: center; }
+#fate .ft-album { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+#fate .ft-album figure { margin: 0; display: flex; flex-direction: column; gap: 4px; }
+#fate .ft-album img, #fate .ft-album .ft-att { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; border-radius: 14px; border: var(--edge); background: #2b1d36 center top / cover; position: relative; display: block; }
+#fate .ft-album .ft-att { padding: 0; min-width: 0; }
+#fate .ft-album figcaption { font-size: .8em; line-height: 1.35; }
