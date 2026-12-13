@@ -929,3 +929,5 @@
 #fate .ft-ref .ft-label { margin-top: 0; }
 /* big screen: things that hug the left edge on a phone line up with the column instead */
 #fate.wide .ft-body > .ft-pic, #fate.wide .ft-body > .ft-ref, #fate.wide .ft-body > .ft-form, #fate.wide .ft-body > .ft-field, #fate.wide .ft-body > .ft-label, #fate.wide .ft-body > .ft-sys { align-self: center; width: 100%; max-width: 640px; }
+#fate .ft-thumb.ft-noimg { display: inline-block; overflow: hidden; flex: none; }
+#fate .ft-thumb.ft-noimg svg { width: 100%; height: 100%; display: block; }
