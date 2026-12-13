@@ -476,7 +476,7 @@ async function freshBots(d) {
 async function showBots(d) {
     await packReady();
     const have = new Set(Object.values(d.people).map((p) => p.botFile));
-    d.deck = pack.bots.filter((b) => !have.has(b.file)).map(botCard);
+    d.deck = pack.bots.filter((b) => !have.has(b.file)).reverse().map(botCard);   // the newest donations first
     d.botsSeen = pack.bots.map((b) => b.file);
     await showCards(d.deck);
     if (!d.deck.length) toast('보여 줄 봇카드가 없어요');

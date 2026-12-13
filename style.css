@@ -494,4 +494,5 @@
 #fate .ft-phbar button { flex: 1; height: 14px; padding: 5px 0; margin: 0; border: 0; background: transparent; cursor: pointer; }
 #fate .ft-phbar button::before { content: ''; display: block; height: 4px; border-radius: 99px; background: rgb(255 255 255 / .45); box-shadow: 0 1px 3px rgb(0 0 0 / .35); }
 #fate .ft-phbar button.on::before { background: #fff; }
-#fate.full .ft-card .ft-phbar { top: 54px; }
+#fate.full .ft-card .ft-phbar { top: 64px; }
+#fate.full .ft-card:has(.ft-phbar) .ft-flags, #fate.full .ft-card:has(.ft-phbar) .ft-rank.on-pic { top: 82px; }
