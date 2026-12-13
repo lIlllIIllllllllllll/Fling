@@ -1,6 +1,6 @@
 @font-face { font-family: 'FateParkDahyeon'; src: url('https://cdn.jsdelivr.net/gh/projectnoonnu/2411-3@1.0/Ownglyph_ParkDaHyun.woff2') format('woff2'); font-weight: normal; font-display: swap; }
 
-/* 페이트 (Fate): a pink sticker of a phone. Blurry pink and lilac behind, dark outlines on everything you can touch. */
+/* 스위티 (Sweetie): a pink sticker of a phone. Blurry pink and lilac behind, dark outlines on everything you can touch. */
 #fate {
     --ink: #1d1323;
     --pink: #ff5c93;
@@ -42,7 +42,7 @@
 
 /* ---------- header ---------- */
 #fate header { display: flex; align-items: center; gap: 9px; padding: 16px 16px 8px; min-height: 40px; }
-#fate .ft-logo { flex: 1; font-weight: 900; font-size: 28px; letter-spacing: -1px; display: flex; align-items: center; color: var(--ink); }
+#fate .ft-logo { flex: 1; font-weight: 900; font-size: 25px; letter-spacing: -1px; display: flex; align-items: center; color: var(--ink); }
 #fate .ft-logo svg { width: 36px; height: 21px; fill: none; stroke: var(--red); stroke-width: 3; stroke-linecap: round; }
 #fate .ft-x, #fate .ft-mini, #fate .ft-back { flex: none; width: 36px; height: 36px; border-radius: 50%; background: var(--milk); border: var(--edge); font-size: 15px; line-height: 1; display: grid; place-items: center; }
 #fate .ft-x { order: 9; }
