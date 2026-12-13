@@ -338,12 +338,11 @@ const oriOf = (x) => ({ 이성애: 'straight', 동성애: 'gay', 양성애: 'bi'
 async function loadPack() {
     const get = async (n) => { try { const r = await fetch(`${BASE}pack/${encodeURIComponent(n)}`, { cache: 'no-cache' }); return r.ok ? await r.text() : r.status === 404 ? '' : null; } catch (e) { return null; } };
     const genre = (g) => String(g ?? '').split(',').map((x) => x.trim()).filter(Boolean);
-    const [bots, pics, kor, profs] = await Promise.all([get('봇 목록.txt'), get('그림 목록.txt'), get('봇 소개.txt'), get('봇 프로필.json')]);
-    let prof = {}; try { prof = profs ? JSON.parse(profs) : {}; } catch (e) { /* broken file: the AI writes them instead */ }
+    const [bots, pics, kor] = await Promise.all([get('봇 목록.txt'), get('그림 목록.txt'), get('봇 소개.txt')]);
     // a Korean job and profile line for each donated bot: shown on screen only, the AI still reads his card
     const ko = new Map(rows(kor).map(([f, job, bio]) => [`bots/${f}`, { ...(job ? { job } : {}), ...(bio ? { bio } : {}) }]));
     const more = (x) => String(x ?? '').split(',').map((y) => y.trim()).filter(Boolean).map((y) => `bots/${y}`);
-    pack = { okBots: bots !== null, okPics: pics !== null, bots: rows(bots).map(([file, link, by, g, ph, face, ori]) => ({ file: `bots/${file}`, link: /^https?:\/\//.test(link ?? '') ? link : '', by: by || '', genre: genre(g), pics: more(ph), ...(ko.has(`bots/${file}`) ? { ko: ko.get(`bots/${file}`) } : {}), ...(prof[file] ? { prof: prof[file] } : {}), ...(face ? { face: face.includes('/') ? face : `bots/${face}` } : {}), ...(oriOf(ori) ? { orient: oriOf(ori) } : {}) })),
+    pack = { okBots: bots !== null, okPics: pics !== null, bots: rows(bots).map(([file, link, by, g, ph, face, ori]) => ({ file: `bots/${file}`, link: /^https?:\/\//.test(link ?? '') ? link : '', by: by || '', genre: genre(g), pics: more(ph), ...(ko.has(`bots/${file}`) ? { ko: ko.get(`bots/${file}`) } : {}), ...(face ? { face: face.includes('/') ? face : `bots/${face}` } : {}), ...(oriOf(ori) ? { orient: oriOf(ori) } : {}) })),
         pics: rows(pics).filter((r) => r[1]).map(([file, look, by, g, faces]) => ({ file: `pics/${file}`, look, by: by || '', genre: genre(g), faces: !!faces })) };
     // a picture a donated bot uses as his face is his alone
     pack.pics = pack.pics.filter((x) => !pack.bots.some((b) => b.face === x.file));
@@ -399,7 +398,7 @@ async function mend() {
     const bots = new Map(pack.bots.map((b) => [b.file, b])), pics = new Set(pack.pics.map((x) => x.file)), was = JSON.stringify([d.deck, d.people, d.cold]);
     const fix = (c) => {
         if (!c) return true;
-        if (c.botFile) { const b = bots.get(c.botFile); if (!b) { if (!pack.okBots) return true; delete c.img; return false; } c.name = b.name; c.img = fileUrl(b.face || b.file); if (b.orient) c.orient = b.orient; if (b.ko && !c.full) c.v = { ...(c.v ?? {}), ...b.ko }; if (b.prof && c.mine && !isFull(c)) Object.assign(c, preProf(b)); if (b.pics?.length) c.pics = b.pics.map(fileUrl); else delete c.pics; return true; }
+        if (c.botFile) { const b = bots.get(c.botFile); if (!b) { if (!pack.okBots) return true; delete c.img; return false; } c.name = b.name; c.img = fileUrl(b.face || b.file); if (b.orient) c.orient = b.orient; if (b.ko && !c.full) c.v = { ...(c.v ?? {}), ...b.ko }; if (b.pics?.length) c.pics = b.pics.map(fileUrl); else delete c.pics; return true; }
         const i = String(c.img ?? '').indexOf('/pack/'); if (i < 0) return true;
         let f = ''; try { f = decodeURIComponent(c.img.slice(i + 6)); } catch (e) { /* odd address */ }
         if (pics.has(f)) c.img = fileUrl(f); else if (pack.okPics) delete c.img;
@@ -560,13 +559,7 @@ JSON: {"world":"one English sentence naming the setting and era","app":{"what":"
     return cards;
 }
 // test view: the donated characters straight from their card files, no AI involved
-// 📒 a profile written ahead for a donated bot, in the shape his card keeps
-function preProf(b) {
-    const x = b.prof; if (!x) return {};
-    const n = norm({ name: b.name, ...x }, 0);
-    return { vitals: n.vitals, prompts: n.prompts, ideal: n.ideal, likes: n.likes, dislikes: n.dislikes, info: n.info, exes: n.exes, talking: n.talking, sheet: n.sheet, desires: n.desires, ...(n.wish ? { wish: n.wish } : {}), private: (x.private ?? []).filter((k) => ['vitals', 'prompts', 'likes', 'ideal'].includes(k)), full: true, pre: true };
-}
-const botCard = (b, i) => Object.assign(norm({ name: b.name, age: b.age, job: b.job, km: 1 + Math.floor(Math.random() * 9), bio: b.notes, core: b.brief }, i), { img: fileUrl(b.face || b.file), botFile: b.file, ...(b.orient ? { orient: b.orient } : {}), ...(b.ko ? { v: { ...b.ko } } : {}), ...(b.pics?.length ? { pics: b.pics.map(fileUrl) } : {}), mine: true, liked: true, shown: true, ...(b.by ? { by: b.by } : {}), ...(b.link ? { link: b.link } : {}) }, preProf(b));
+const botCard = (b, i) => Object.assign(norm({ name: b.name, age: b.age, job: b.job, km: 1 + Math.floor(Math.random() * 9), bio: b.notes, core: b.brief }, i), { img: fileUrl(b.face || b.file), botFile: b.file, ...(b.orient ? { orient: b.orient } : {}), ...(b.ko ? { v: { ...b.ko } } : {}), ...(b.pics?.length ? { pics: b.pics.map(fileUrl) } : {}), mine: true, liked: true, shown: true, ...(b.by ? { by: b.by } : {}), ...(b.link ? { link: b.link } : {}) });
 // a donated card added after I looked through them comes to the front of that deck on its own
 async function freshBots(d) {
     if (!d.deck.some((c) => c.mine && c.botFile)) return false;
