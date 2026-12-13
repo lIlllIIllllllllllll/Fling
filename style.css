@@ -920,3 +920,6 @@
 /* the photo keeps only name, job and distance; the rest is in the profile beside it */
 #fate.wide .ft-v-meet:has(> .ft-peek) .ft-card .ft-info > p, #fate.wide .ft-v-meet:has(> .ft-peek) .ft-card .ft-info > .ft-tags, #fate.wide .ft-v-meet:has(> .ft-peek) .ft-card .ft-info > .ft-wish, #fate.wide .ft-v-meet:has(> .ft-peek) .ft-card .ft-info > .ft-cross { display: none; }
 #fate.wide .ft-v-meet:has(> .ft-peek) .ft-card .ft-info { padding-bottom: 86px; }
+/* portrait stays portrait: the card takes the full height, its width follows the photo's shape */
+#fate.wide .ft-v-meet:has(> .ft-peek) { grid-template-columns: auto minmax(260px, 320px); justify-content: center; column-gap: 22px; }
+#fate.wide .ft-v-meet:has(> .ft-peek) > .ft-deck { width: auto; height: 100%; aspect-ratio: 5 / 7; justify-self: center; }
