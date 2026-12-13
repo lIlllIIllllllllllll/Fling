@@ -1436,7 +1436,10 @@ ${d.mine.map((m, i) => `<div class="ft-line static">${m.avatar ? `<img class="ft
 <textarea data-bible rows="12" placeholder="비어 있어요. 직접 쓰거나 아래 버튼으로 만들어요 (영어 권장)">${esc(d.bible ?? '')}</textarea>
 <button class="ft-cta" data-act="bible">${busy('bible') ? '만드는 중…' : '로어북 · 카드로 만들기'}</button>
 <label class="ft-field"><span data-tip="설정집이 있을 때 카드도 같이 볼지 정해요">캐릭터 카드 직접 참고</span><select data-cfg="useCard"><option value="0"${s.useCard ? '' : ' selected'}>설정집이 있으면 설정집만</option><option value="1"${s.useCard ? ' selected' : ''}>설정집이 있어도 같이 봄</option></select></label>
-<label class="ft-field"><span data-tip="사람을 만들 때 최근 본편 대화를 몇 개까지 볼지. 0이면 안 봐요">챗 참고 (최근 몇 개)</span><input data-cfg="chatN" type="number" min="0" max="50" value="${s.chatN}"></label>` };
+<label class="ft-field"><span data-tip="사람을 만들 때 최근 본편 대화를 몇 개까지 볼지. 0이면 안 봐요">챗 참고 (최근 몇 개)</span><input data-cfg="chatN" type="number" min="0" max="50" value="${s.chatN}"></label>
+<p class="ft-label">💾 저장한 설정집 · 모든 챗에서 같이 써요</p>
+${d.bible ? '<button class="ft-chip" data-act="bible-save">지금 설정집 저장하기</button>' : ''}
+${(s.bibleSaved ?? []).map((x, i) => `<div class="ft-line static"><b>${esc(x.label)}</b><button class="ft-chip" data-act="bible-load" data-k="${i}">불러오기</button><button class="ft-mini" data-act="bible-rm" data-k="${i}" aria-label="지우기">✕</button></div>`).join('') || '<p class="ft-sys">아직 저장한 설정집이 없어요</p>'}` };
     if (ui.edit === 'set') return { body: `${top('설정')}
 <label class="ft-field"><span data-tip="플링만 다른 연결 프로필로 돌려요. 답 길이는 그 프리셋을 따라요">AI 연결</span><select data-cfg="aux"><option value="">본편과 같은 연결</option>${profiles().map((p) => `<option value="${esc(p.id)}"${p.id === s.aux ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>
 <label class="ft-field"><span data-tip="플링 시계는 행동할 때마다 몇 분씩 흘러요">시간 흐름</span><select data-cfg="clock">${[['app', '플링 시계'], ['real', '현실 시간']].map(([k, l]) => `<option value="${k}"${s.clock === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
@@ -1610,6 +1613,9 @@ function onClick(e) {
     else if (act === 'blind-retry') { if (!busy(blindJob(k)) && !busy(`u:${k}`)) blindReply(k); return; }
     else if (act === 'bible') return makeBible();
     else if (act === 'bible-del') { delete d.bible; save(); }
+    else if (act === 'bible-save') { if (!d.bible) return; const c = ctx(), s = cfg(), label = cut(c.groupId ? (c.groups?.find((g) => g.id === c.groupId)?.name ?? '그룹') : (c.characters?.[c.characterId]?.name ?? '설정집'), 20); s.bibleSaved = [{ label, t: d.bible, at: Date.now() }, ...(s.bibleSaved ?? []).filter((x) => x.label !== label)].slice(0, 20); saveCfg(); toast('💾 설정집을 저장했어요'); }
+    else if (act === 'bible-load') { const x = cfg().bibleSaved?.[Number(k)]; if (x && (!d.bible || sure('이 챗의 설정집을 저장한 걸로 바꿀까요?'))) { d.bible = x.t; save(); setStory(); toast('불러왔어요'); } }
+    else if (act === 'bible-rm') { const s = cfg(); if (s.bibleSaved?.[Number(k)] && sure('저장한 설정집을 지울까요?')) { s.bibleSaved.splice(Number(k), 1); saveCfg(); } }
     else if (act === 'lib-del') { const l = lib(); l.pics = l.pics.filter((x) => x.id !== k); l.bots = l.bots.filter((x) => x.id !== k); saveCfg(); mergeLib(); }
     else if (act === 'mypic-del' && d) { (d.me.pics ?? []).splice(Number(k), 1); save(); }
     else if (act === 'mine-del') {
