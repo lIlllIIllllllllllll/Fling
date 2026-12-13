@@ -801,3 +801,24 @@
     #fate.wide .ft-body { padding-left: 20px; padding-right: 20px; }
 }
 #fate em.ft-ori.no { opacity: .55; text-decoration: line-through; }
+
+/* big screen, second pass: a portrait card that never squashes, a side menu that is useful */
+#fate.wide nav { width: 248px; overflow-y: auto; }
+#fate.wide nav .ft-navlbl { margin: 18px 14px 6px; font-size: .78em; font-weight: 800; opacity: .55; letter-spacing: .04em; }
+#fate.wide nav button.ft-navp { gap: 10px; padding: 7px 12px; border-radius: 16px; opacity: 1; font-size: .92em; }
+#fate.wide nav button.ft-navp .ft-av { width: 34px; height: 34px; flex: none; border-radius: 50%; overflow: hidden; }
+#fate.wide nav button.ft-navp b { flex: 1; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#fate.wide nav button.ft-navp small { opacity: .6; font-weight: 800; color: var(--red); }
+#fate.wide nav button.ft-navme { margin-top: auto; gap: 10px; padding: 10px 12px; border-radius: 20px; opacity: 1; background: rgb(255 255 255 / .55); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .9); }
+#fate.wide nav button.ft-navme .ft-av { width: 40px; height: 40px; flex: none; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: var(--jelly); }
+#fate.wide nav button.ft-navme .ft-av img { width: 100%; height: 100%; object-fit: cover; }
+#fate.wide nav button.ft-navme > span:last-child { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
+#fate.wide nav button.ft-navme small { opacity: .6; font-size: .8em; }
+#fate.wide .ft-v-meet > .ft-deck { width: auto; height: min(740px, calc(100dvh - 200px)); aspect-ratio: 5 / 7; max-width: 100%; }
+#fate.wide .ft-v-meet > .ft-btns { width: auto; gap: 22px; }
+#fate.wide .ft-postpic img { max-height: 460px; object-fit: contain; background: #1d0d1a; }
+#fate.wide .ft-room > .ft-empty { opacity: .8; }
+@media (max-width: 1150px) {
+    #fate.wide nav .ft-navlbl, #fate.wide nav button.ft-navp b, #fate.wide nav button.ft-navp small, #fate.wide nav button.ft-navme > span:last-child { display: none; }
+    #fate.wide nav button.ft-navp, #fate.wide nav button.ft-navme { justify-content: center; padding: 6px 0; background: none; box-shadow: none; }
+}
