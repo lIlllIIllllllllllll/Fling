@@ -792,7 +792,7 @@
 #fate button.ft-line > b, #fate a.ft-line > b { text-align: right; }
 /* a big screen that is not that wide: the sidebar shrinks to icons and the chat list narrows, so the room keeps its room */
 #fate.wide .ft-v-talk > .ft-split { grid-template-columns: minmax(240px, 340px) minmax(0, 1fr); }
-@media (max-width: 1150px) {
+@media (max-width: 1050px) {
     #fate.wide nav { width: 78px; padding: 14px 8px; align-items: stretch; }
     #fate.wide nav .ft-logo { padding: 4px 0 14px; font-size: 20px; justify-content: center; }
     #fate.wide nav button { font-size: 0; justify-content: center; padding: 13px 0; position: relative; }
@@ -818,7 +818,7 @@
 #fate.wide .ft-v-meet > .ft-btns { width: auto; gap: 22px; }
 #fate.wide .ft-postpic img { max-height: 460px; object-fit: contain; background: #1d0d1a; }
 #fate.wide .ft-room > .ft-empty { opacity: .8; }
-@media (max-width: 1150px) {
+@media (max-width: 1050px) {
     #fate.wide nav .ft-navlbl, #fate.wide nav button.ft-navp b, #fate.wide nav button.ft-navp small, #fate.wide nav button.ft-navme > span:last-child { display: none; }
     #fate.wide nav button.ft-navp, #fate.wide nav button.ft-navme { justify-content: center; padding: 6px 0; background: none; box-shadow: none; }
 }
@@ -832,7 +832,7 @@
 #fate.wide .ft-body { padding: 6px 22px 20px; }
 #fate.wide .ft-v-meet > .ft-deck { height: min(600px, calc(min(820px, 100dvh - 40px) - 200px)); }
 #fate.wide .ft-v-talk > .ft-split { grid-template-columns: minmax(240px, 300px) minmax(0, 1fr); gap: 14px; }
-@media (max-width: 1150px) { #fate.wide nav { width: 74px; } }
+@media (max-width: 1050px) { #fate.wide nav { width: 74px; } }
 
 /* big screen, fourth pass: card on the left, his profile spread out beside it; a lighter side menu */
 #fate.wide nav { width: 200px; background: rgb(255 255 255 / .32); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .65); backdrop-filter: none; }
@@ -851,9 +851,31 @@
 #fate .ft-peek .ft-rank { position: static; flex-wrap: wrap; }
 #fate .ft-peek .ft-sys { margin-top: auto; padding-top: 10px; }
 #fate .ft-peek .ft-tags em { background: rgb(255 255 255 / .85); }
-@media (max-width: 1150px) { #fate.wide .ft-v-meet:has(> .ft-peek) { grid-template-columns: auto minmax(260px, 320px); column-gap: 20px; } }
+@media (max-width: 1050px) { #fate.wide .ft-v-meet:has(> .ft-peek) { grid-template-columns: auto minmax(260px, 320px); column-gap: 20px; } }
 #fate .ft-peek .ft-tags { display: flex; flex-wrap: wrap; gap: 6px; }
 #fate .ft-peek .ft-tags em { background: #fff; color: var(--ink); border: 1px solid rgb(255 90 146 / .25); -webkit-backdrop-filter: none; backdrop-filter: none; }
 #fate .ft-peek .ft-tags em.hit { color: #fff; background: linear-gradient(180deg, #ff86b0, #f2346b); border-color: transparent; }
 #fate .ft-peek .ft-rank { justify-content: flex-start; margin: 2px 0; padding: 0; }
 #fate .ft-peek .ft-wish { align-self: flex-start; }
+
+/* smaller type everywhere */
+#fate { font-size: 13.5px; }
+/* big screen = a fixed PC window, not stretched to the screen */
+#fate.wide { width: min(1000px, calc(100vw - 40px)); height: min(680px, calc(100dvh - 40px)); border-radius: 28px; }
+#fate.wide nav { width: 184px; margin: 12px 0 12px 12px; padding: 12px 8px; border-radius: 22px; }
+#fate.wide nav .ft-logo { font-size: 22px; padding: 2px 10px 10px; }
+#fate.wide nav button { padding: 9px 12px; gap: 10px; border-radius: 14px; }
+#fate.wide nav svg { width: 20px; height: 20px; }
+#fate.wide nav button.ft-navp .ft-av { width: 28px; height: 28px; }
+#fate.wide nav button.ft-navme .ft-av { width: 34px; height: 34px; }
+#fate.wide header { padding: 12px 18px 4px; }
+#fate.wide .ft-body { padding: 4px 18px 16px; }
+#fate.wide .ft-v-meet > .ft-deck { height: min(500px, calc(min(680px, 100dvh - 40px) - 150px)); }
+#fate.wide .ft-v-meet:has(> .ft-peek) { grid-template-columns: auto minmax(250px, 300px); column-gap: 22px; row-gap: 10px; }
+#fate.wide .ft-v-meet > .ft-peek { padding: 18px 18px 14px; border-radius: 22px; }
+#fate .ft-peek h3 { font-size: 1.45em; }
+#fate.wide .ft-v-meet > .ft-btns button { transform: scale(.88); }
+#fate.wide .ft-v-talk > .ft-split { grid-template-columns: minmax(220px, 270px) minmax(0, 1fr); gap: 12px; }
+#fate.wide .ft-room { border-radius: 22px; }
+#fate.wide .ft-body > * { max-width: 640px; }
+@media (max-width: 1050px) { #fate.wide nav { width: 64px; } }
