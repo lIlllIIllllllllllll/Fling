@@ -1159,7 +1159,7 @@ function missionClaim(id, pass = false) {
 function gift(id) {
     const d = data(), p = d?.people?.[id]; if (!p || p.status === 'gone' || busy(id) || locked(d, id)) return;
     if (d.rubies < COST.gift) return toast('루비가 모자라요');
-    d.rubies -= COST.gift; p.msgs.push({ me: true, t: `(sent you a gift of ${COST.gift} rubies)`, v: `◆ 루비 ${COST.gift}개 선물` }); save(); render(); reply(id);
+    d.rubies -= COST.gift; ui.who = id; return push({ me: true, t: `(sent you a gift of ${COST.gift} rubies)`, v: `◆ 루비 ${COST.gift}개 선물` });
 }
 // 👑 royal match: the two of you only. He agrees only if he already likes you enough.
 function royal(id) {
@@ -1413,7 +1413,7 @@ JSON: {"likes":0-40,"comments":[{"who":"an invented handle","by":null,"sex":"m|f
         notesIn(d, ns, `${m.t}${hasPh ? ` [photo: ${lookEn}]` : ''}`, pub); await notesFill(d);
         if (ns.length) toast(ns.length > 1 ? `✉️ 익명 쪽지가 ${ns.length}통 왔어요` : '✉️ 익명 쪽지가 왔어요');
     } catch (e) { toast(`못 올렸어요: ${e?.message ?? e}`); lost = t; }
-    done('post', job); if (here() === cid) save(); render();
+    done('post', job); if (here() === cid) save(); render(); badge();
     const box = lost && $('fate')?.querySelector('form[data-act="post"] input:not([type="file"])'); if (box && !box.value) box.value = lost;
 }
 
@@ -1440,7 +1440,7 @@ JSON: {"replies":[{"who":"","by":null,"sex":"m|f","text":""}],"notes":[]}`, note
         (c.re ??= []).push(...got);
         if (ns.length) { notesIn(d, ns, `(a comment under the post "${cut(p.t, 200)}") ${mineLast.t}`, open); await notesFill(d); toast(ns.length > 1 ? `✉️ 댓글을 보고 쪽지가 ${ns.length}통 왔어요` : '✉️ 댓글을 보고 쪽지가 왔어요'); }
     } catch (e) { toast(`답글을 못 받았어요: ${e?.message ?? e}`); }
-    done(`c:${pid}`, job); if (here() === cid) save(); render();
+    done(`c:${pid}`, job); if (here() === cid) save(); render(); badge();
 }
 // 🧐 a few members of this world rate my profile
 // 🧐 grades: [lowest score, mark, name, rubies]; a better grade than ever before pays the difference, so judging again cannot be farmed
@@ -1480,7 +1480,7 @@ JSON: {"reviews":[{"who":"","sex":"m|f","score":0,"text":""}]}`);
         const avg = (l) => (l.length ? Math.round(l.reduce((n, r) => n + r.score, 0) / l.length * 10) / 10 : 0), fix = (v) => (d.me.auto ? clamp(v, 2.8, 3.4) : v);   // a quiz-made profile lands in the middle: nothing wrong with it, nothing that stands out
         const score = fix(avg(rs));
         const paid = d.judgePaid ?? 0, prize = gradeOf(score)[3]; d.judgePaid = Math.max(paid, prize);
-        d.judge = { score, pass: score >= PASS, ...(prize > paid ? { gain: prize - paid } : {}), reviews: rs, n: 1000 + Math.floor(Math.random() * 480), m: fix(avg(rs.filter((r) => r.sex === 'm')) || score), f: fix(avg(rs.filter((r) => r.sex === 'f')) || score) };
+        d.judge = { score, pass: score >= PASS, lv: cfg().judgeLv ?? 'normal', ...(prize > paid ? { gain: prize - paid } : {}), reviews: rs, n: 1000 + Math.floor(Math.random() * 480), m: fix(avg(rs.filter((r) => r.sex === 'm')) || score), f: fix(avg(rs.filter((r) => r.sex === 'f')) || score) };
         ui.live = { cid, at: Date.now(), ms: 9000 + rs.length * 450, seed: Math.random() * 9 };
     } catch (e) { toast(`심사를 못 받았어요: ${e?.message ?? e}`); }
     done('judge', job); if (here() === cid) save(); render(); judgeLive();
@@ -1615,7 +1615,7 @@ const navSide = (d) => {
     return `${ps.length && ui.view !== 'talk' ? `<p class="ft-navlbl">대화 중</p>${ps.map((p) => `<button class="ft-navp" data-act="room" data-k="${p.id}" data-lbl="${esc(nm(p))}"><span class="ft-av">${pic(p, true)}</span><b>${esc(nm(p))}</b>${p.unread ? '<i class="ft-dot"></i>' : `<small>♥ ${p.like}</small>`}</button>`).join('')}` : ''}<button class="ft-navme" data-act="view" data-k="me" data-lbl="내 프로필"><span class="ft-av">${myPic()}</span><span><b>${esc(myName())}</b><small>프로필 ${Math.round(fullness(d) * 100)}%</small></span></button>`;
 };
 const unreadAll = () => Object.values(data(false)?.people ?? {}).reduce((n, p) => n + (p.unread ?? 0), 0);
-function badge() { const b = $('fate-open'); if (b) b.classList.toggle('ft-new', unreadAll() > 0); }
+function badge() { const b = $('fate-open'), d = data(false); if (b) b.classList.toggle('ft-new', unreadAll() > 0 || noteUnread(d) > 0 || (d?.surf?.unread ?? 0) > 0); }
 const wishTag = (c, d) => (wishOf(c.wish) ? `<span class="ft-wish${c.wish === d.me.wish ? ' hit' : ''}">💘 ${esc(wishOf(c.wish)[1])}</span>` : '');
 const isWide = () => cfg().place === 'wide' && innerWidth >= 900;
 // big screen: the free space beside the card shows the rest of his card, the way dating sites do on a computer
@@ -1747,8 +1747,6 @@ function talkView(d) {
     const all = Object.values(d.people).sort((a, b) => (b.unread ? 1 : 0) - (a.unread ? 1 : 0) || (b.at ?? 0) - (a.at ?? 0));
     return { body: all.length ? all.map((x) => `<button class="ft-row${x.status === 'gone' || locked(d, x.id) ? ' gone' : ''}" data-act="room" data-k="${x.id}" title="${esc(nm(x))}"><span class="ft-av big">${pic(x, true)}</span><span class="ft-row-t"><b>${d.royal === x.id ? '👑 ' : ''}${esc(nm(x))}${x.status === 'story' ? ' <small>📅 스토리</small>' : x.status === 'knock' ? ' <small>💌 먼저 연락 옴</small>' : ''}${x.mission ? ' <small>🎯</small>' : ''}${x.night ? ' <small>🌙</small>' : ''}${fadeLeft(x, d) != null ? ' <small>⏳</small>' : ''}</b><small>${esc(cut(sh(x.msgs.at(-1)) || '이어졌어요', 30))}</small></span><span class="ft-like">♥ ${x.like}<small>${esc(seenKo(x, d).replace(' 접속', '').replace('🟢 중', '🟢'))}</small></span>${x.unread ? '<i class="ft-dot"></i>' : ''}</button>`).join('') : '<div class="ft-empty"><p>아직 이어진 사람이 없어요</p></div>' };
 }
-// the bar under a blind chat, and his offer to reveal
-const blindFoot = (b) => (b.gone ? '' : '<form class="ft-send" data-act="send"><input placeholder="메시지" autocomplete="off" aria-label="메시지"><button aria-label="보내기">↑</button></form>');
 // a note thread's bar: ＋ opens rubies to send and the choice to show my profile first
 function noteFoot(b, key = b.id) {
     if (b.gone) return '';
@@ -1756,6 +1754,7 @@ function noteFoot(b, key = b.id) {
     const sheet = ui.plus ? `<div class="ft-sheet">${tiles.map(([a, k, e, l]) => `<button data-act="${a}" data-k="${k}"><i>${e}</i>${l}</button>`).join('')}</div>` : '';
     return `${sheet}<form class="ft-send" data-act="send"><button type="button" class="ft-plus${ui.plus ? ' on' : ''}" data-act="plus" aria-label="더 보내기">＋</button><input placeholder="메시지" autocomplete="off" aria-label="메시지"><button aria-label="보내기">↑</button></form>`;
 }
+// a blind chat's thread, and his offer to reveal
 function blindBody(b, key, intro) {
     const offer = b.ask === 'him' && !busy(`u:${key}`) ? `<div class="ft-event"><b>🤝 상대가 프로필 공개를 제안했어요</b><p>수락하면 서로의 진짜 프로필이 보이고 대화방으로 옮겨져요</p><div><button class="ft-cta" data-act="reveal-yes" data-k="${key}">공개하기</button><button class="ft-quiet" data-act="reveal-no" data-k="${key}">아직은 싫어요</button></div></div>` : '';
     return `<div class="ft-thread"><p class="ft-sys">${intro}</p>${bubbles(b.msgs, null, blindJob(key))}${busy(blindJob(key)) ? typing : !b.gone && !busy(`u:${key}`) && (b.ask === 'me' || b.msgs.filter((m) => !m.sys).at(-1)?.me) ? `<button class="ft-redo" data-act="blind-retry" data-k="${key}">↻ 답장 받기</button>` : ''}${busy(`u:${key}`) ? '<p class="ft-sys">🤝 서로의 프로필을 여는 중…</p>' : ''}${offer}</div>`;
@@ -1889,7 +1888,7 @@ ${bans().pics.length + bans().bots.length ? `<button class="ft-line" data-act="e
     const t = tasteWords(d), line = (k, label, val, tip = '') => `<button class="ft-line" data-act="edit" data-k="${k}"${tip ? ` data-tip="${esc(tip)}"` : ''}><span>${label}</span><b>${esc(val)}</b><i>›</i></button>`;
     const full = Math.round(fullness(d) * 100), rv = ratedMe(d);
     const quizCard = !d.me.auto && full < 30 ? '<button class="ft-quizcard" data-act="quiz-start"><b>🎲 1분 성향 검사로 자동 작성</b><small>질문 10개에 답하면 프로필이 채워져요</small></button>' : '';
-    return { body: `${d.judge ? line('judge', '🧐 프로필 심사', `${gradeText(d.judge)} · ${rankOf(d.judge.score)}`, '회원들이 점수를 매겨요. 등급이 높을수록 루비를 크게 받아요') : '<button class="ft-quizcard" data-act="edit" data-k="judge"><b>🧐 프로필 심사 받기</b><small>심사를 받아야 새 사람을 찾을 수 있어요. 등급이 높을수록 루비를 크게 받아요</small></button>'}${quizCard}<div class="ft-full" data-tip="많이 채울수록 좋아요를 더 받아요"><b>프로필 완성도 ${full}%${d.me.auto ? ' <em class="ft-auto">🎲 자동 작성</em>' : ''}${d.me.hide?.all ? ' <em class="ft-auto">🙈 비공개</em>' : ''}</b><span><i style="width:${full}%"></i></span></div>
+    return { body: `${d.judge ? line('judge', '🧐 프로필 심사', `${gradeText(d.judge)} · ${rankOf(d.judge.score)}${d.judge.lv && d.judge.lv !== 'normal' ? ` · ${JUDGE_LV[d.judge.lv]?.[0] ?? ''}` : ''}`, '회원들이 점수를 매겨요. 등급이 높을수록 루비를 크게 받아요') : '<button class="ft-quizcard" data-act="edit" data-k="judge"><b>🧐 프로필 심사 받기</b><small>심사를 받아야 새 사람을 찾을 수 있어요. 등급이 높을수록 루비를 크게 받아요</small></button>'}${quizCard}<div class="ft-full" data-tip="많이 채울수록 좋아요를 더 받아요"><b>프로필 완성도 ${full}%${d.me.auto ? ' <em class="ft-auto">🎲 자동 작성</em>' : ''}${d.me.hide?.all ? ' <em class="ft-auto">🙈 비공개</em>' : ''}</b><span><i style="width:${full}%"></i></span></div>
 ${line('saved', '💾 저장한 프로필', (cfg().meSaved ?? []).length ? `${cfg().meSaved.length}개` : '저장 · 불러오기', '지금 프로필을 저장해 두면 다른 챗에서 그대로 불러올 수 있어요')}
 ${line('cards', '💾 저장한 카드', (cfg().cardSaved ?? []).length ? `${cfg().cardSaved.length}명` : '저장 · 불러오기', '마음에 든 사람 카드를 저장해 두면 다른 챗에서도 만날 수 있어요')}
 <label class="ft-field"><span>플링 이름</span><input data-me="name" value="${esc(d.me.name ?? '')}" placeholder="${d.me.alias ? '가명 · 별명을 적어 주세요' : esc(c.name1)}"></label>
@@ -2303,7 +2302,7 @@ function toggle(on = !ui.open) { ui.open = on; render(); if (on) mend().then((c)
         mount(); setStory(); badge(); ready = loadPack(); try { localStorage.removeItem('fate_pack3'); } catch (e) { /* no storage */ }
         try { const { SlashCommandParser, SlashCommand } = ctx(); for (const name of ['fling', 'fate']) SlashCommandParser.addCommandObject(SlashCommand.fromProps({ name, callback: () => { toggle(); return ''; }, helpString: '플링(소개팅 앱)을 열거나 닫아요.' })); } catch (e) { /* no slash commands */ }
     });
-    eventSource.on(event_types.CHAT_CHANGED, () => { ui.who = ''; ui.prof = false; ui.album = false; ui.attPic = ''; ui.menu = ui.plus = ui.mOpen = ui.myOpen = false; ui.attach = ''; ui.match = ''; ui.edit = ''; ui.cedit = ''; ui.del = null; jobs.clear(); setStory(); clearPeek(); render(); badge(); if (ui.open) mend().then((c) => c && render()).then(koCatchUp).then((c) => c && render()).catch(() => {}); });
+    eventSource.on(event_types.CHAT_CHANGED, () => { ui.nsel = null; ui.note = ''; ui.post = ''; ui.reTo = null; ui.quote = ''; ui.who = ''; ui.prof = false; ui.album = false; ui.attPic = ''; ui.menu = ui.plus = ui.mOpen = ui.myOpen = false; ui.attach = ''; ui.match = ''; ui.edit = ''; ui.cedit = ''; ui.del = null; jobs.clear(); setStory(); clearPeek(); render(); badge(); if (ui.open) mend().then((c) => c && render()).then(koCatchUp).then((c) => c && render()).catch(() => {}); });
     eventSource.on(event_types.GENERATION_STARTED, onGenStart);
     eventSource.on(event_types.GENERATION_STOPPED, clearPeek);
     eventSource.on(event_types.MESSAGE_RECEIVED, onStoryReply);
