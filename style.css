@@ -882,3 +882,22 @@
 #fate.wide nav button.ft-navp { padding: 5px 10px; }
 #fate.wide nav .ft-navlbl { margin: 12px 12px 4px; }
 #fate.wide nav { gap: 3px; }
+
+/* ---- overall polish ---- */
+/* his name sits on the photo, not on a heavy bar under it */
+#fate .ft-hero:has(> img) .ft-band { position: absolute; padding-top: 46px; background: linear-gradient(180deg, rgb(20 8 16 / 0), rgb(20 8 16 / .82)); }
+/* traits on light backgrounds stay readable */
+#fate .ft-prof .ft-tags em:not(.hit), #fate .ft-peek .ft-tags em:not(.hit) { background: #fff; color: var(--ink); border: 1px solid rgb(255 90 146 / .25); -webkit-backdrop-filter: none; backdrop-filter: none; }
+/* big screen: the photo fills the middle, the four buttons float on it */
+#fate.wide .ft-v-meet:has(> .ft-peek) { grid-template-columns: minmax(0, 1fr) minmax(250px, 300px); grid-template-rows: minmax(0, 1fr); align-content: stretch; justify-content: stretch; }
+#fate.wide .ft-v-meet:has(> .ft-peek) > .ft-deck { grid-column: 1; grid-row: 1; width: 100%; height: 100%; max-height: none; aspect-ratio: auto; justify-self: stretch; }
+#fate.wide .ft-v-meet:has(> .ft-peek) > .ft-deck .ft-under { display: none; }
+#fate.wide .ft-v-meet:has(> .ft-peek) > .ft-deck .ft-card { inset: 0; }
+#fate.wide .ft-v-meet:has(> .ft-peek) .ft-card .ft-info { padding-bottom: 92px; }
+#fate.wide .ft-v-meet:has(> .ft-peek) > .ft-btns, #fate.wide .ft-v-meet:has(> .ft-peek) > .ft-send.zap { grid-column: 1; grid-row: 1; align-self: end; justify-self: center; z-index: 5; margin-bottom: 18px; }
+#fate.wide .ft-v-meet:has(> .ft-peek) > .ft-btns button { transform: none; width: 54px; height: 54px; background: rgb(255 255 255 / .22); border: 1px solid rgb(255 255 255 / .45); color: #fff; -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); box-shadow: 0 8px 20px -8px rgb(0 0 0 / .45); }
+#fate.wide .ft-v-meet:has(> .ft-peek) > .ft-btns button.yes { background: rgb(255 70 130 / .75); }
+#fate.wide .ft-v-meet:has(> .ft-peek) > .ft-btns button.zap { color: #ffd25c; }
+#fate.wide .ft-v-meet:has(> .ft-peek) > .ft-btns button:hover { background: rgb(255 255 255 / .35); }
+#fate.wide .ft-v-meet:has(> .ft-peek) > .ft-btns button.yes:hover { background: rgb(255 70 130 / .9); }
+#fate.wide .ft-v-meet > .ft-peek { align-self: stretch; max-height: none; }

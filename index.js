@@ -323,9 +323,11 @@ const oriOf = (x) => ({ 이성애: 'straight', 동성애: 'gay', 양성애: 'bi'
 async function loadPack() {
     const get = async (n) => { try { const r = await fetch(`${BASE}pack/${encodeURIComponent(n)}`, { cache: 'no-cache' }); return r.ok ? await r.text() : r.status === 404 ? '' : null; } catch (e) { return null; } };
     const genre = (g) => String(g ?? '').split(',').map((x) => x.trim()).filter(Boolean);
-    const [bots, pics] = await Promise.all([get('봇 목록.txt'), get('그림 목록.txt')]);
+    const [bots, pics, kor] = await Promise.all([get('봇 목록.txt'), get('그림 목록.txt'), get('봇 소개.txt')]);
+    // a Korean job and profile line for each donated bot: shown on screen only, the AI still reads his card
+    const ko = new Map(rows(kor).map(([f, job, bio]) => [`bots/${f}`, { ...(job ? { job } : {}), ...(bio ? { bio } : {}) }]));
     const more = (x) => String(x ?? '').split(',').map((y) => y.trim()).filter(Boolean).map((y) => `bots/${y}`);
-    pack = { okBots: bots !== null, okPics: pics !== null, bots: rows(bots).map(([file, link, by, g, ph, face, ori]) => ({ file: `bots/${file}`, link: /^https?:\/\//.test(link ?? '') ? link : '', by: by || '', genre: genre(g), pics: more(ph), ...(face ? { face: face.includes('/') ? face : `bots/${face}` } : {}), ...(oriOf(ori) ? { orient: oriOf(ori) } : {}) })),
+    pack = { okBots: bots !== null, okPics: pics !== null, bots: rows(bots).map(([file, link, by, g, ph, face, ori]) => ({ file: `bots/${file}`, link: /^https?:\/\//.test(link ?? '') ? link : '', by: by || '', genre: genre(g), pics: more(ph), ...(ko.has(`bots/${file}`) ? { ko: ko.get(`bots/${file}`) } : {}), ...(face ? { face: face.includes('/') ? face : `bots/${face}` } : {}), ...(oriOf(ori) ? { orient: oriOf(ori) } : {}) })),
         pics: rows(pics).filter((r) => r[1]).map(([file, look, by, g, faces]) => ({ file: `pics/${file}`, look, by: by || '', genre: genre(g), faces: !!faces })) };
     // a picture a donated bot uses as his face is his alone
     pack.pics = pack.pics.filter((x) => !pack.bots.some((b) => b.face === x.file));
@@ -381,7 +383,7 @@ async function mend() {
     const bots = new Map(pack.bots.map((b) => [b.file, b])), pics = new Set(pack.pics.map((x) => x.file)), was = JSON.stringify([d.deck, d.people, d.cold]);
     const fix = (c) => {
         if (!c) return true;
-        if (c.botFile) { const b = bots.get(c.botFile); if (!b) { if (!pack.okBots) return true; delete c.img; return false; } c.name = b.name; c.img = fileUrl(b.face || b.file); if (b.orient) c.orient = b.orient; if (b.pics?.length) c.pics = b.pics.map(fileUrl); else delete c.pics; return true; }
+        if (c.botFile) { const b = bots.get(c.botFile); if (!b) { if (!pack.okBots) return true; delete c.img; return false; } c.name = b.name; c.img = fileUrl(b.face || b.file); if (b.orient) c.orient = b.orient; if (b.ko && !c.full) c.v = { ...(c.v ?? {}), ...b.ko }; if (b.pics?.length) c.pics = b.pics.map(fileUrl); else delete c.pics; return true; }
         const i = String(c.img ?? '').indexOf('/pack/'); if (i < 0) return true;
         let f = ''; try { f = decodeURIComponent(c.img.slice(i + 6)); } catch (e) { /* odd address */ }
         if (pics.has(f)) c.img = fileUrl(f); else if (pack.okPics) delete c.img;
@@ -489,7 +491,7 @@ function norm(x, i) {
         cx: catOf(x, data()), orient: keys(ORIENT).includes(low(x.orient)) ? low(x.orient) : 'open', crossed: x.crossed && String(x.crossed).toLowerCase() !== 'null' ? line1(x.crossed).slice(0, 60) : '', desires: (Array.isArray(x.desires) ? x.desires : []).map((k) => String(k).toLowerCase().trim()).filter((k) => keys(DESIRES).includes(k)).slice(0, 3),
         info: String(x.secret?.info ?? '').slice(0, 400), talking: x.secret ? clamp(Math.round(Number(x.secret.talking)) || 0, 0, 9) : Math.floor(Math.random() * 5), exes: String(x.secret?.exes ?? '').slice(0, 200), ...(x.lucky ? { lucky: true } : {}), ...(x.mine ? { mine: true } : {}), ...(Number.isInteger(x.pic) ? { pic: x.pic } : {}), ...(Number.isInteger(x.bot) ? { bot: x.bot } : {}) };
 }
-async function showCards(cards) { if (trOn()) await Promise.all(cards.map(async (c) => { const ks = ['bio', 'job', 'opener', 'crossed', 'info', 'exes', 'likes', 'dislikes', 'ideal', 'badges', 'vitals', 'prompts'], vs = await Promise.all(ks.map((k) => tr(c[k]))); c.v = Object.fromEntries(ks.map((k, i) => [k, vs[i]]).filter(([, v]) => v)); })); return cards; }
+async function showCards(cards) { if (trOn()) await Promise.all(cards.map(async (c) => { const ks = ['bio', 'job', 'opener', 'crossed', 'info', 'exes', 'likes', 'dislikes', 'ideal', 'badges', 'vitals', 'prompts'], vs = await Promise.all(ks.map((k) => tr(c[k]))); c.v = { ...Object.fromEntries(ks.map((k, i) => [k, vs[i]]).filter(([, v]) => v)), ...(c.v ?? {}) }; })); return cards; }
 // how well the two fit, as the number the card shows: his turn-ons and turn-offs against my traits, steady per card
 const compatOf = (c, d) => clamp(62 + (c.wish && c.wish === d.me.wish ? 8 : 0) + 10 * (c.on.filter((k) => d.me.tags.includes(k)).length - c.off.filter((k) => d.me.tags.includes(k)).length) + [...String(c.id)].reduce((n, ch) => n + ch.charCodeAt(0), 0) % 13, 31, 99);
 const fitOf = (c, d) => c.on.filter((k) => d.me.tags.includes(k)).length - c.off.filter((k) => d.me.tags.includes(k)).length;
@@ -525,7 +527,7 @@ JSON: {"world":"one English sentence naming the setting and era","app":{"what":"
     return cards;
 }
 // test view: the donated characters straight from their card files, no AI involved
-const botCard = (b, i) => Object.assign(norm({ name: b.name, age: b.age, job: b.job, km: 1 + Math.floor(Math.random() * 9), bio: b.notes, core: b.brief }, i), { img: fileUrl(b.face || b.file), botFile: b.file, ...(b.orient ? { orient: b.orient } : {}), ...(b.pics?.length ? { pics: b.pics.map(fileUrl) } : {}), mine: true, liked: true, shown: true, ...(b.by ? { by: b.by } : {}), ...(b.link ? { link: b.link } : {}) });
+const botCard = (b, i) => Object.assign(norm({ name: b.name, age: b.age, job: b.job, km: 1 + Math.floor(Math.random() * 9), bio: b.notes, core: b.brief }, i), { img: fileUrl(b.face || b.file), botFile: b.file, ...(b.orient ? { orient: b.orient } : {}), ...(b.ko ? { v: { ...b.ko } } : {}), ...(b.pics?.length ? { pics: b.pics.map(fileUrl) } : {}), mine: true, liked: true, shown: true, ...(b.by ? { by: b.by } : {}), ...(b.link ? { link: b.link } : {}) });
 // a donated card added after I looked through them comes to the front of that deck on its own
 async function freshBots(d) {
     if (!d.deck.some((c) => c.mine && c.botFile)) return false;
@@ -636,6 +638,7 @@ JSON: ${p.botFile ? `{"job":"his job in a few words, in ${outLang()}","bio":"the
         still(cid); stillHim(d, p); const o = jsonOf(res); if (!o) throw new Error('empty');
         const n = norm({ name: p.name, ...o }, 0), got = { private: (Array.isArray(o.private) ? o.private : []).map((x) => String(x).toLowerCase().trim()).filter((x) => ['vitals', 'prompts', 'likes', 'ideal'].includes(x)).slice(0, 2), vitals: n.vitals, prompts: n.prompts, ideal: n.ideal, likes: n.likes, dislikes: n.dislikes, info: n.info, exes: n.exes, ...(p.botFile && n.job ? { job: n.job } : {}), ...(p.botFile && n.bio ? { bio: n.bio } : {}) };
         if (p.botFile && n.wish) p.wish = n.wish;
+        if (p.botFile && p.v) { if (n.job) delete p.v.job; if (n.bio) delete p.v.bio; }
         if (p.botFile && o.orient && !pack.bots.find((b) => b.file === p.botFile)?.orient) p.orient = n.orient;
         p.cx = { ...n.cx, ...(p.cx ?? {}) };
         p.desires = n.desires;
@@ -1149,7 +1152,7 @@ function peek(c, d) {
     return `<aside class="ft-peek"><p class="ft-peek-k">프로필 미리보기</p><h3>${esc(c.name)}${c.age ? `<small>${esc(c.age)}</small>` : ''}</h3>${shc(c, 'job') ? `<p class="ft-peek-job">${esc(shc(c, 'job'))}</p>` : ''}<p class="ft-peek-sub">${[c.km != null ? `📍 ${c.km}km` : '', c.by ? `🎁 ${esc(c.by)}` : ''].filter(Boolean).join(' · ')}</p>
 <span class="ft-rank">${rank(c)}<em>💞 ${compatOf(c, d)}%</em>${oriTag(c, d, true)}${checks(c)}</span>${wishTag(c, d)}${crossTag(c)}
 ${shc(c, 'bio') ? `<blockquote>${esc(shc(c, 'bio'))}</blockquote>` : ''}
-<p class="ft-label">특성</p>${tagRow(c, d)}
+${c.type || c.tags.length ? `<p class="ft-label">특성</p>${tagRow(c, d)}` : ''}
 ${c.on.length ? `<p class="ft-label">이런 사람에게 끌려요</p><span class="ft-tags">${chip(c.on)}</span>` : ''}${c.off.length ? `<p class="ft-label">이런 건 별로예요</p><span class="ft-tags">${chip(c.off)}</span>` : ''}
 ${c.link ? `<a class="ft-line" href="${esc(c.link)}" target="_blank" rel="noopener noreferrer"><span>원본 봇카드</span><b>보러 가기</b><i>›</i></a>` : ''}<p class="ft-sys">♥를 누르면 ${c.shown ? '바로 이어져요' : '상대도 나를 좋아할 때 이어져요'}</p></aside>`;
 }
@@ -1219,7 +1222,7 @@ function meetView(d) {
     const c = d.deck[0];
     if (!c) return `<div class="ft-empty">${HEARTS(false)}<h3>오늘은 누구랑 이어질까</h3><p>${d.app?.what ? esc(d.app.v ?? d.app.what) : '이 세계의 사람들을 만나 보세요'}</p><button class="ft-cta wide" data-act="find">새 사람 찾기${findsLeft(d) ? '' : ` · ${ruby(COST.find)}`}</button><small class="ft-left">${findsLeft(d) ? `오늘 무료 ${findsLeft(d)}번 남음` : '오늘 무료 찾기를 다 썼어요'}</small><button class="ft-chip" data-act="bots">🎁 기부 캐릭터 둘러보기 · AI 호출 없음</button>${d.undo ? '<button class="ft-quiet" data-act="rewind">↩ 방금 넘긴 사람 다시 보기</button>' : ''}</div>`;
     const deal = ui.dealt; ui.dealt = false;
-    return `<div class="ft-deck">${d.deck[1] ? `<div class="ft-under">${pic(d.deck[1])}</div>` : ''}<div class="ft-card${ui.more ? ' more' : ''}${deal ? ' deal' : ''}" data-act="more">${pic(c, false, false, phAt(c))}${phBar(c)}<span class="ft-flags">${c.shown ? '<em class="like">💗 나를 좋아해요</em>' : ''}${c.lucky ? '<em>✨ 운명</em>' : ''}${c.again ? '<em>🔁 또 만났어요</em>' : ''}</span><span class="ft-rank on-pic">${rank(c)}<em>💞 ${compatOf(c, d)}%</em>${oriTag(c, d)}${c.badges ? `<em class="ok">✓ ${c.badges.split('\n').length}</em>` : ''}</span><div class="ft-info"><b>${esc(c.name)}${c.age ? `, <small>${esc(c.age)}</small>` : ''}</b><span>${esc(where(c))}</span>${crossTag(c)}${wishTag(c, d)}<p>${esc(shc(c, 'bio'))}</p>${tagRow(c, d)}</div></div></div>
+    return `<div class="ft-deck">${d.deck[1] ? `<div class="ft-under">${pic(d.deck[1])}</div>` : ''}<div class="ft-card${ui.more ? ' more' : ''}${deal ? ' deal' : ''}" data-act="more">${pic(c, false, false, phAt(c))}${phBar(c)}<span class="ft-flags">${c.shown ? '<em class="like">💗 나를 좋아해요</em>' : ''}${c.lucky ? '<em>✨ 운명</em>' : ''}${c.again ? '<em>🔁 또 만났어요</em>' : ''}</span><span class="ft-rank on-pic"><em>💞 ${compatOf(c, d)}%</em>${oriTag(c, d)}</span><div class="ft-info"><b>${esc(c.name)}${c.age ? `, <small>${esc(c.age)}</small>` : ''}</b><span>${esc(where(c))}</span>${crossTag(c)}${wishTag(c, d)}<p>${esc(shc(c, 'bio'))}</p>${tagRow(c, d)}</div></div></div>
 ${ui.zap ? `<form class="ft-send zap" data-act="zap-send"><button type="button" class="ft-plus on" data-act="zap" aria-label="취소">✕</button><input placeholder="⚡ 한마디 붙이기 (안 써도 돼요)" autocomplete="off"><button aria-label="슈퍼 라이크 보내기">⚡</button></form>` : ''}<div class="ft-btns${ui.zap ? ' hide' : ''}">${d.undo ? '<button data-act="rewind" aria-label="되돌리기" title="방금 넘긴 사람 다시 보기">↩</button>' : ''}<button class="no" data-act="pass" aria-label="넘기기">✕</button><button class="zap" data-act="zap" aria-label="슈퍼 라이크" title="슈퍼 라이크 · 루비 ${COST.zap} · 무조건 이어져요">⚡</button><button class="yes" data-act="heart" aria-label="좋아요">♥</button></div>${isWide() ? peek(c, d) : ''}`;
 }
 // on the card only a set label shows; the profile always says it
