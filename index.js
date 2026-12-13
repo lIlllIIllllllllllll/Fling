@@ -1245,7 +1245,7 @@ ${['emoji', 'swear'].map(moodLine).filter(Boolean).join(' ')}
 Reply with ${moodLine('len')} in ${outLang()}${surf ? ', or none if you just leave' : ''}.
 Fling lets either side offer to reveal profiles; once both agree, each sees the other's real profile and the chat moves to a normal room. ${b.ask === 'him' ? 'You have offered to reveal profiles and are waiting for their answer; do not offer again. ' : ''}${b.ask === 'me' ? 'The stranger has just offered to reveal profiles. Decide as you really would: accept only if you are curious enough to want to see who they are. Set "reveal" to "accept" or "decline" and react in your texts.' : 'If, after a real back-and-forth, you are curious enough to want to see who they are, you may offer it yourself: "reveal":"offer" (rarely, never in your first few texts). Otherwise "reveal":null.'}
 interest = how much you want to know who they are, 0 to 100.
-JSON: {${b.core ? '' : '"core":"two English sentences: who you really are, and what you want from this chat",'}"say":["..."],"photo":null or "what a photo you attach shows — now and then, when it fits the moment (a selfie, a body shot, what you are doing right now), in ${outLang()}",${apOn() ? `"art":null or ${ART_JSON},` : ''}"leave":false,"reveal":null,"interest":0${surf ? '' : ',"gift":0'}}${surf ? '' : '\nRubies are Fling\'s currency. gift = rubies you send them: 0 almost always; a few (1 to 10) only when you really want to — to thank them for rubies they sent, to sweeten an ask, or because they delighted you.'}${apOn() ? `\n${ART_RULE}` : ''}`, noteFor(surf ? 'surf' : 'board'));
+JSON: {${b.core ? '' : '"core":"two English sentences: who you really are, and what you want from this chat",'}"say":["..."],"photo":null or "what a photo you attach shows — now and then, when it fits the moment (a selfie, a body shot, what you are doing right now), in ${outLang()}",${apOn() ? `"art":null or ${ART_JSON},` : ''}"leave":false,"reveal":null,"interest":0,"gift":0}${'\nRubies are Fling\'s currency. gift = rubies you send them: 0 almost always; a few (1 to 10) only when you really want to — to thank them for rubies they sent, to sweeten an ask, or because they delighted you.'}${apOn() ? `\n${ART_RULE}` : ''}`, noteFor(surf ? 'surf' : 'board'));
         still(cid); const o = jsonOf(res), say = (Array.isArray(o?.say) ? o.say : o?.say ? [o.say] : sayOf(res)).map((x) => String(x ?? '').trim()).filter(Boolean).slice(0, 12);
         if (!o && !say.length) throw new Error('답을 못 읽었어요');
         if (!say.length && !surf && !o?.leave && !o?.reveal && !String(o?.photo ?? '').trim()) throw new Error('빈 답장');
@@ -1253,7 +1253,7 @@ JSON: {${b.core ? '' : '"core":"two English sentences: who you really are, and w
         tick(d, .5, 3); stamp(d);
         b.msgs.push(...await Promise.all(say.map((t) => seen(t.slice(0, 6000)))));
         const bph = String(o?.photo ?? '').trim(); if (bph && bph.toLowerCase() !== 'null') { b.msgs.push(snap({ kind: 'photo', t: aiText('photo', bph.slice(0, 600)), v: (await tr(bph)) || bph }, o.art)); if (!(ui.open && ((surf && ui.view === 'surf') || (ui.view === 'note' && ui.note === key)))) b.unread = (b.unread ?? 0) + 1; }
-        const bg = surf ? 0 : clamp(Math.round(Number(o?.gift)) || 0, 0, 10); if (bg) { d.rubies += bg; b.msgs.push({ sys: true, t: `◆ 상대가 루비 ${bg}개를 보냈어요` }); }
+        const bg = clamp(Math.round(Number(o?.gift)) || 0, 0, 10); if (bg) { d.rubies += bg; b.msgs.push({ sys: true, t: `◆ 상대가 루비 ${bg}개를 보냈어요` }); }
         if (Number.isFinite(Number(o?.interest))) b.interest = clamp(Math.round(Number(o.interest)), 0, 100);
         if (!(ui.open && ((surf && ui.view === 'surf') || (ui.view === 'note' && ui.note === key))) && say.length) b.unread = (b.unread ?? 0) + say.length;
         const rv = String(o?.reveal ?? '').toLowerCase().trim();
@@ -1748,9 +1748,9 @@ function talkView(d) {
 // the bar under a blind chat, and his offer to reveal
 const blindFoot = (b) => (b.gone ? '' : '<form class="ft-send" data-act="send"><input placeholder="메시지" autocomplete="off" aria-label="메시지"><button aria-label="보내기">↑</button></form>');
 // a note thread's bar: ＋ opens rubies to send and the choice to show my profile first
-function noteFoot(b) {
+function noteFoot(b, key = b.id) {
     if (b.gone) return '';
-    const tiles = [['n-gift', b.id, '◆', `루비 ${COST.gift}`], ...(b.pub || b.meOpen ? [] : [['n-me', b.id, '👤', '내 프로필 까기']])];
+    const tiles = [['n-gift', key, '◆', `루비 ${COST.gift}`], ...(key === 'surf' || b.pub || b.meOpen ? [] : [['n-me', key, '👤', '내 프로필 까기']])];
     const sheet = ui.plus ? `<div class="ft-sheet">${tiles.map(([a, k, e, l]) => `<button data-act="${a}" data-k="${k}"><i>${e}</i>${l}</button>`).join('')}</div>` : '';
     return `${sheet}<form class="ft-send" data-act="send"><button type="button" class="ft-plus${ui.plus ? ' on' : ''}" data-act="plus" aria-label="더 보내기">＋</button><input placeholder="메시지" autocomplete="off" aria-label="메시지"><button aria-label="보내기">↑</button></form>`;
 }
@@ -1766,7 +1766,7 @@ function surfView(d) {
     if (!s) return { body: '<div class="ft-empty"><div class="ft-pulse still">🌊</div><p>아무나와 바로 연결돼요<br>프로필도 필터도 없어요. 제정신인 사람은 드물어요</p><button class="ft-cta" data-act="surf">아무나랑 연결</button></div>' };
     s.unread = 0;
     return { head: `<button class="ft-back" data-act="view" data-k="meet" aria-label="뒤로">‹</button><span class="ft-av">${anon}</span><b class="ft-name">익명</b>${revealBtn(s, 'surf')}<button class="ft-quiet" data-act="surf-out">나가기</button>`,
-        body: `${blindBody(s, 'surf', '누군가와 연결됐어요. 여긴 필터가 없어요')}${s.gone ? '<div class="ft-two col"><button class="ft-cta" data-act="surf">다른 사람이랑 연결</button></div>' : ''}`, foot: blindFoot(s) };
+        body: `${blindBody(s, 'surf', '누군가와 연결됐어요. 여긴 필터가 없어요')}${s.gone ? '<div class="ft-two col"><button class="ft-cta" data-act="surf">다른 사람이랑 연결</button></div>' : ''}`, foot: noteFoot(s, 'surf') };
 }
 function inboxView(d) {
     const list = Object.values(d.notes ?? {}).sort((a, b) => (b.unread ? 1 : 0) - (a.unread ? 1 : 0) || (b.at ?? 0) - (a.at ?? 0)), sel = ui.nsel;
@@ -2070,7 +2070,7 @@ function onClick(e) {
     else if (act === 'n-pick') { const l = ui.nsel ?? (ui.nsel = []), i = l.indexOf(k); if (i < 0) l.push(k); else l.splice(i, 1); }
     else if (act === 'n-all') { const ids = Object.keys(d.notes ?? {}); ui.nsel = (ui.nsel ?? []).length === ids.length ? [] : ids; }
     else if (act === 'n-del') { const l = (ui.nsel ?? []).filter((id) => d.notes?.[id] && !busy(blindJob(id)) && !busy(`u:${id}`)); if (!l.length) return toast('지울 쪽지를 골라 주세요'); if (sure(`쪽지 ${l.length}개를 지울까요?`)) { for (const id of l) delete d.notes[id]; ui.nsel = Object.keys(d.notes).length ? [] : null; save(); } }
-    else if (act === 'n-gift') { ui.plus = false; const b = d.notes?.[k]; if (!b || b.gone) return render(); if (busy(blindJob(k)) || busy(`u:${k}`)) { toast('답을 기다리는 중이에요'); return render(); } if (d.rubies < COST.gift) { toast('루비가 모자라요'); return render(); } d.rubies -= COST.gift; return push({ me: true, t: `(sent you ${COST.gift} rubies)`, v: `◆ 루비 ${COST.gift}개 보냄` }); }
+    else if (act === 'n-gift') { ui.plus = false; const b = blindOf(d, k); if (!b || b.gone) return render(); if (busy(blindJob(k)) || busy(`u:${k}`)) { toast('답을 기다리는 중이에요'); return render(); } if (d.rubies < COST.gift) { toast('루비가 모자라요'); return render(); } d.rubies -= COST.gift; return push({ me: true, t: `(sent you ${COST.gift} rubies)`, v: `◆ 루비 ${COST.gift}개 보냄` }); }
     else if (act === 'n-me') { ui.plus = false; const b = d.notes?.[k]; if (!b || b.gone || b.pub || b.meOpen) return render(); if (busy(blindJob(k)) || busy(`u:${k}`)) { toast('답을 기다리는 중이에요'); return render(); } if (!sure('상대에게 내 플링 프로필을 보여 줄까요? 상대 정체는 그대로 가려져요')) return render(); b.meOpen = true; b.msgs.push({ sys: true, t: '👤 내 프로필을 보여 줬어요' }); return push({ me: true, t: '(showed you my Fling profile)', v: '👤 내 프로필을 보냈어요' }); }
     else if (act === 'note-out') { if (sure('이 쪽지를 지울까요?')) { delete d.notes?.[k]; ui.view = Object.keys(d.notes ?? {}).length ? 'inbox' : 'board'; ui.note = ''; save(); } }
     else if (act === 'reveal-ask') return revealAsk(k);
