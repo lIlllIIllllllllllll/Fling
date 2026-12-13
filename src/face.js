@@ -1,4 +1,4 @@
-// Fate portraits: a face is put together from drawn parts, so every card has a picture without any image service.
+// Fling portraits: a face is put together from drawn parts, so every card has a picture without any image service.
 // face(look, seed) returns an SVG string. Unknown or missing parts fall back to a pick seeded by the name.
 
 export const SKIN = { fair: ['#fde3d0', '#f3c4a8'], light: ['#f8d3b5', '#eab590'], tan: ['#efc39c', '#dba77c'] };
