@@ -505,7 +505,7 @@ async function reply(id, nudge = false, wantMission = false) {
 ${promptOf()}
 ${moodText()}
 Rubies are Fate's currency; people send them as gifts and put them up as rewards for missions.${p.mission && !claim ? `\nMission you have put up for ${u}, still open: "${p.mission.t}" (${p.mission.r} rubies).` : ''}
-Things sent besides words show in the thread in square brackets, like [sent a photo: ...]. Treat them as the real thing you just received.${d.board.length ? `\nFate's anonymous board lately — you read it too. Nobody knows who wrote what, though you may have a guess: ${d.board.slice(0, 4).map((b) => `"${cut(b.t, 140)}"`).join(' / ')}. Bring it up only if it comes naturally.` : ''}
+Things sent besides words show in the thread in square brackets, like [sent a photo: ...]. Treat them as the real thing you just received.${keptPosts(d).length ? `\nPosts on Fate's anonymous board that everyone has been talking about — you read them too. Nobody knows who wrote what, though you may have a guess: ${keptPosts(d).slice(0, 5).map((b) => `"${cut(b.t, 140)}"`).join(' / ')}. Bring one up only if it comes naturally.` : ''}
 
 Thread (oldest first):
 ${thread(p.msgs, p.name, 30) || '(nothing yet)'}
@@ -764,6 +764,8 @@ function noteOpen(d, postId) {
     d.notes[id] ??= { id, who: p.who, post: cut(p.t, 600), msgs: [], ask: '' };
     ui.view = 'note'; ui.note = id; d.notes[id].unread = 0; save();
 }
+// the board posts I hearted: the only ones kept when new posts come in, and the ones Fate's people remember
+const keptPosts = (d) => (d?.board ?? []).filter((b) => b.liked);
 const noteUnread = (d) => Object.values(d?.notes ?? {}).reduce((n, x) => n + (x.unread ?? 0), 0);
 
 // ---------- 📝 posts: likes and comments pay a few rubies ----------
@@ -779,7 +781,7 @@ async function boardMore() {
         const res = await ask('You write the anonymous board of the dating app Fate inside a story world. Answer with JSON only, no other text.', `Setting: ${d.world ?? cut(worldText(), 600)}
 The board is where Fate's users post without names: confessions, rants about bad dates and ghosting, bragging, thirst, warnings about particular men, questions nobody should ask, drunk posts, petty fights in the comments. Nobody is polite because nobody is named. Every post sounds like a different person.
 Men on Fate lately, whose cards everyone has been swiping on: ${list(hot)}. Two or three posts are about some of them by name — gushing over a hot one, a date that went well or badly, a warning, a sighting around town, a fight in the comments over who saw him first — written by other users who matched or met him; the rest are about other things. No post ever mentions ${u}.
-Posts already on the board (do not repeat): ${list(d.board.slice(0, 6).map((p) => cut(p.t, 60)))}
+${keptPosts(d).length ? `Posts that are still up and still talked about (do not repeat them; one or two new posts may follow up on them — a reply post, an update from the writer, someone who saw what happened next): ${keptPosts(d).slice(0, 6).map((p) => `"${cut(p.t, 100)}"`).join(' / ')}` : 'The board was quiet until now.'}
 Both men and women post here. Mix the voices: about half the posts are written by men and half by women, and the comments are mixed the same way; the men write about the people they met, their own blunders, what they want and what they cannot stand, just as bluntly as the women do. Mark every post and comment with the writer's sex.
 Write 6 new posts in ${outLang()}, each under an invented handle, with likes (0-99) and none to three comments from other handles.
 JSON: {"posts":[{"who":"","sex":"m|f","text":"","likes":0,"comments":[{"who":"","sex":"m|f","text":""}]}]}`);
@@ -790,7 +792,8 @@ JSON: {"posts":[{"who":"","sex":"m|f","text":"","likes":0,"comments":[{"who":"",
             fresh.push({ id: `${Date.now().toString(36)}${fresh.length}`, who: String(x.who ?? '익명').slice(0, 24), sex: sx(x.sex), ...(await seen(String(x.text).slice(0, 6000))), likes: clamp(Math.round(Number(x.likes)) || 0, 0, 99), comments: cs });
         }
         if (!fresh.length) throw new Error('새 글이 없어요');
-        d.board = [...fresh, ...d.board].slice(0, 40);
+        // new posts come in; of the old ones only what I hearted (and my own) stays
+        d.board = [...fresh, ...d.board.filter((b) => b.liked || b.mine)].slice(0, 40);
     } catch (e) { toast(`못 불러왔어요: ${e?.message ?? e}`); }
     done('board', job); if (here() === cid) save(); render();
 }
