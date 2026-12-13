@@ -1069,3 +1069,7 @@
 #fate .ft-thread.del .ft-msg *, #fate .ft-thread.del .ft-sys * { pointer-events: none; }
 #fate .ft-thread.del .pick { background: rgb(242 52 107 / .16); box-shadow: 0 0 0 4px rgb(242 52 107 / .16); }
 #fate .ft-delbar small { opacity: .7; }
+
+/* 🌍 first open: one choice, two big buttons */
+#fate .ft-first { gap: 10px; }
+#fate .ft-first .ft-quizcard { width: 100%; max-width: 360px; text-align: left; }
