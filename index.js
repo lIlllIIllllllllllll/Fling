@@ -237,8 +237,14 @@ const profiles = () => (ctx().extensionSettings?.connectionManager?.profiles ?? 
 function jsonOf(text) {
     const t = String(text ?? '').replace(/```(?:json)?/gi, ''), i = t.indexOf('{'), j = t.lastIndexOf('}'); if (i < 0 || j <= i) return null;
     const body = t.slice(i, j + 1);
-    for (const x of [body, body.replace(/,\s*([}\]])/g, '$1')]) { try { return JSON.parse(x); } catch (e) { /* next try */ } }
+    for (const x of [body, body.replace(/,\s*([}\]])/g, '$1')]) { try { return lowKeys(JSON.parse(x)); } catch (e) { /* next try */ } }
     return null;
+}
+// models sometimes miscase a key ("repLies"); every key Fling reads is lower case, so add the lower-case spelling too
+function lowKeys(v) {
+    if (Array.isArray(v)) { v.forEach(lowKeys); return v; }
+    if (v && typeof v === 'object') for (const k of Object.keys(v)) { lowKeys(v[k]); const l = k.toLowerCase(); if (l !== k && !(l in v)) v[l] = v[k]; }
+    return v;
 }
 // a reply cut off mid-JSON still has its texts: pull out every finished string of "say"
 function sayOf(text) {
