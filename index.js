@@ -772,10 +772,13 @@ async function boardMore() {
     const d = data(); if (!d || busy('board')) return;
     const job = begin('board'), cid = here(); render();
     try {
-        const u = myName(), men = Object.values(d.people).filter((p) => p.status === 'match' || p.status === 'story').map((p) => `${p.name}${p.job ? ` (${p.job})` : ''}`);
+        // the men everyone on Fate has been seeing: anyone who turned up as a card, the best-rated first; a few are the ones I talk to
+        const seen = new Set(), all = [...Object.values(d.people).filter((p) => p.status !== 'gone'), ...d.deck, ...(d.passed ?? [])].filter((x) => x.name && !seen.has(x.name) && seen.add(x.name));
+        const hot = all.sort((a, b) => (Number(b.rating) || 3) - (Number(a.rating) || 3) + Math.random() - .5).slice(0, 8).map((p) => `${p.name}${p.age ? `, ${p.age}` : ''}${p.job ? `, ${p.job}` : ''}${p.bio ? ` — "${cut(p.bio, 60)}"` : ''}`);
+        const u = myName();
         const res = await ask('You write the anonymous board of the dating app Fate inside a story world. Answer with JSON only, no other text.', `Setting: ${d.world ?? cut(worldText(), 600)}
 The board is where Fate's users post without names: confessions, rants about bad dates and ghosting, bragging, thirst, warnings about particular men, questions nobody should ask, drunk posts, petty fights in the comments. Nobody is polite because nobody is named. Every post sounds like a different person.
-Men ${u} is matched with right now: ${list(men)}. At most one post may be about one of them, written by someone else who knows him too; it never mentions ${u}.
+Men on Fate lately, whose cards everyone has been swiping on: ${list(hot)}. Two or three posts are about some of them by name — gushing over a hot one, a date that went well or badly, a warning, a sighting around town, a fight in the comments over who saw him first — written by other users who matched or met him; the rest are about other things. No post ever mentions ${u}.
 Posts already on the board (do not repeat): ${list(d.board.slice(0, 6).map((p) => cut(p.t, 60)))}
 Both men and women post here. Mix the voices: about half the posts are written by men and half by women, and the comments are mixed the same way; the men write about the people they met, their own blunders, what they want and what they cannot stand, just as bluntly as the women do. Mark every post and comment with the writer's sex.
 Write 6 new posts in ${outLang()}, each under an invented handle, with likes (0-99) and none to three comments from other handles.
