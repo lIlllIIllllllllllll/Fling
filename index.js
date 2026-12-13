@@ -444,7 +444,7 @@ function fade(d) {
     if (out.length) { save(); setStory(); }
 }
 // 💗 the men who liked me: shown on their card already, or hidden until I pay to see them
-const likers = (d) => [...d.deck, ...(d.passed ?? [])].filter((c, i, all) => c.liked && !c.mine && !d.people[c.id] && all.findIndex((x) => x.id === c.id) === i);
+const likers = (d) => [...d.deck, ...(d.passed ?? [])].filter((c, i, all) => c.liked && !c.mine && !c.kept && !d.people[c.id] && all.findIndex((x) => x.id === c.id) === i);
 function likeBack(d, id) {
     const c = likers(d).find((x) => x.id === id); if (!c) return; if (d.royal) return toast('로얄매칭 중이라 새로 이어질 수 없어요');
     d.deck = d.deck.filter((x) => x.id !== id); d.passed = (d.passed ?? []).filter((x) => x.id !== id);
@@ -454,6 +454,23 @@ function likeBack(d, id) {
 const focusOf = (p, d) => clamp((p.like - 20) / 60 + (d.judge ? (d.judge.score - 3) * .12 : 0) + (ratedMe(d).length ? (ratedAvg(d) - 3) * .06 : 0), 0, 1);
 const others = (p, d) => (d.royal === p.id ? 0 : Math.round((p.talking ?? 0) * (1 - focusOf(p, d))));
 const onlyMe = (p, d) => d.royal === p.id || ((p.talking ?? 0) > 0 && others(p, d) === 0);
+// 💾 any card kept for every chat, like my own saved profiles: the card itself, without what happened in this chat
+const KEEP = ['name', 'age', 'job', 'height', 'wealth', 'km', 'bio', 'tags', 'type', 'on', 'off', 'look', 'core', 'grade', 'rating', 'badges', 'vitals', 'prompts', 'ideal', 'likes', 'dislikes', 'sheet', 'wants', 'wish', 'opener', 'orient', 'desires', 'info', 'talking', 'exes', 'img', 'pics', 'by', 'link', 'botFile', 'faces', 'v', 'full', 'private', 'ref'];
+const sameCard = (a, b) => a.name === b.name && (a.botFile ?? '') === (b.botFile ?? '');
+function keepCard(id) {
+    const d = data(), c = d?.people?.[id] ?? [...(d?.deck ?? []), ...(d?.passed ?? [])].find((x) => x.id === id); if (!c) return;
+    const s = cfg(), card = JSON.parse(JSON.stringify(Object.fromEntries(KEEP.filter((k) => c[k] != null).map((k) => [k, c[k]]))));
+    s.cardSaved = [{ ...card, at: Date.now() }, ...(s.cardSaved ?? []).filter((x) => !sameCard(x, card))].slice(0, 40); saveCfg(); toast(`💾 ${c.name}님 카드를 저장했어요`);
+}
+function loadCard(i) {
+    const d = data(), x = cfg().cardSaved?.[i]; if (!d || !x) return;
+    if ([...Object.values(d.people), ...d.deck].some((c) => sameCard(c, x))) return toast('이 챗에 이미 있는 사람이에요');
+    const c = JSON.parse(JSON.stringify(x)); delete c.at;
+    Object.assign(c, { id: `${Date.now().toString(36)}k${Math.floor(Math.random() * 999)}`, tags: c.tags ?? [], on: c.on ?? [], off: c.off ?? [], cx: {}, kept: true, liked: true, shown: true });
+    const f = packFile(c.img); if (f && !(d.usedPics ?? []).includes(f)) (d.usedPics ??= []).push(f);
+    d.passed = (d.passed ?? []).filter((y) => !sameCard(y, c)); d.deck.unshift(c); d.cold = null;
+    ui.view = 'meet'; ui.edit = ''; ui.match = ''; ui.more = false; ui.dealt = true; save(); toast(`${c.name}님이 만나기에 떴어요`);
+}
 // a day's worth of free searches; more cost a few rubies
 const dayOf = (d) => [now(d), Date.now()].map((t) => { const x = new Date(t); return `${x.getFullYear()}-${x.getMonth()}-${x.getDate()}`; }).join('|');
 function findsLeft(d) { if (d.finds?.day !== dayOf(d)) d.finds = { day: dayOf(d), n: 0 }; return Math.max(0, FREE_FINDS - d.finds.n); }
@@ -626,7 +643,7 @@ function swipe(yes, sure = false, note = null) {
     if (c.type) d.taste[c.type] = (d.taste[c.type] ?? 0) + (yes ? 2 : -2);
     tick(d, 1, 3); activeMe(d); ui.zap = false;
     const launch = fly(yes); d.deck.shift(); ui.more = false; ui.dealt = true; d.undo = yes ? null : c; d.cold = null;
-    if (!yes && !c.mine) d.passed = [...(d.passed ?? []).filter((x) => x.id !== c.id), c].slice(-20);
+    if (!yes && !c.mine && !c.kept) d.passed = [...(d.passed ?? []).filter((x) => x.id !== c.id), c].slice(-20);
     if (yes) {
         const liked = c.liked ?? (c.liked = intoMe(c, d) && Math.random() < .5);
         if (liked || sure) matchWith(c, d, !liked, sure && liked ? 5 : 0);
@@ -1281,7 +1298,7 @@ function meetView(d) {
     if (!c) return `<div class="ft-empty">${HEARTS(false)}<h3>오늘은 누구랑 이어질까</h3><p>${d.app?.what ? esc(d.app.v ?? d.app.what) : '이 세계의 사람들을 만나 보세요'}</p><button class="ft-cta wide" data-act="find">새 사람 찾기${findsLeft(d) ? '' : ` · ${ruby(COST.find)}`}</button><small class="ft-left">${findsLeft(d) ? `오늘 무료 ${findsLeft(d)}번 남음` : '오늘 무료 찾기를 다 썼어요'}</small><button class="ft-chip" data-act="bots">🎁 기부 캐릭터 둘러보기 · AI 호출 없음</button>${d.undo ? '<button class="ft-quiet" data-act="rewind">↩ 방금 넘긴 사람 다시 보기</button>' : ''}</div>`;
     const deal = ui.dealt; ui.dealt = false;
     return `<div class="ft-deck">${d.deck[1] ? `<div class="ft-under">${pic(d.deck[1])}</div>` : ''}<div class="ft-card${ui.more ? ' more' : ''}${deal ? ' deal' : ''}" data-act="more">${pic(c, false, false, phAt(c))}${phBar(c)}<span class="ft-flags">${c.shown ? '<em class="like">💗 나를 좋아해요</em>' : ''}${c.lucky ? '<em>✨ 운명</em>' : ''}${c.again ? '<em>🔁 또 만났어요</em>' : ''}</span><span class="ft-rank on-pic"><em>💞 ${compatOf(c, d)}%</em>${oriTag(c, d)}</span><div class="ft-info"><b>${esc(c.name)}${c.age ? `, <small>${esc(c.age)}</small>` : ''}</b><span>${esc(where(c))}</span>${crossTag(c)}${wishTag(c, d)}<p>${esc(shc(c, 'bio'))}</p>${tagRow(c, d)}</div></div></div>
-${ui.zap ? `<form class="ft-send zap" data-act="zap-send"><button type="button" class="ft-plus on" data-act="zap" aria-label="취소">✕</button><input placeholder="⚡ 한마디 붙이기 (안 써도 돼요)" autocomplete="off"><button aria-label="슈퍼 라이크 보내기">⚡</button></form>` : ''}<div class="ft-btns${ui.zap ? ' hide' : ''}">${d.undo ? '<button data-act="rewind" aria-label="되돌리기" title="방금 넘긴 사람 다시 보기">↩</button>' : ''}<button class="no" data-act="pass" aria-label="넘기기">✕</button><button class="zap" data-act="zap" aria-label="슈퍼 라이크" title="슈퍼 라이크 · 루비 ${COST.zap} · 무조건 이어져요">⚡</button><button class="yes" data-act="heart" aria-label="좋아요">♥</button></div>${isWide() ? peek(c, d) : ''}`;
+${ui.zap ? `<form class="ft-send zap" data-act="zap-send"><button type="button" class="ft-plus on" data-act="zap" aria-label="취소">✕</button><input placeholder="⚡ 한마디 붙이기 (안 써도 돼요)" autocomplete="off"><button aria-label="슈퍼 라이크 보내기">⚡</button></form>` : ''}<div class="ft-btns${ui.zap ? ' hide' : ''}">${d.undo ? '<button data-act="rewind" aria-label="되돌리기" title="방금 넘긴 사람 다시 보기">↩</button>' : ''}<button class="no" data-act="pass" aria-label="넘기기">✕</button><button class="zap" data-act="zap" aria-label="슈퍼 라이크" title="슈퍼 라이크 · 루비 ${COST.zap} · 무조건 이어져요">⚡</button><button class="yes" data-act="heart" aria-label="좋아요">♥</button><button data-act="card-keep" data-k="${c.id}" aria-label="카드 저장" title="카드 저장 · 다른 챗에서도 불러올 수 있어요">💾</button></div>${isWide() ? peek(c, d) : ''}`;
 }
 // on the card only a set label shows; the profile always says it
 const oriTag = (c, d, all) => { if (!oriOn()) return ''; const o = ORIENT.find((x) => x[0] === (c.orient ?? 'open')) ?? ORIENT[3]; return all || o[0] !== 'open' ? `<em class="ft-ori${intoMe(c, d) ? '' : ' no'}">${o[1]}</em>` : ''; };
@@ -1313,7 +1330,7 @@ function talkView(d) {
     if (p) {
         const can = p.status !== 'gone' && !locked(d, p.id), live = can && p.status !== 'knock';
         const event = p.ask ? `<div class="ft-event"><b>💌 ${esc(p.name)}님이 직접 만나고 싶어 해요</b><p>스토리에 들이면 약속이 잡히고 이야기 속에 등장해요</p><div><button class="ft-cta" data-act="invite" data-k="${p.id}">스토리에 들이기</button><button class="ft-quiet" data-act="later" data-k="${p.id}">아직은 채팅만</button></div></div>` : '';
-        const menu = ui.menu ? `<div class="ft-menu">${[['prof', '👤 프로필'], ['album', '🖼 앨범'], ...(live && p.status === 'match' && p.like >= cfg().eventAt ? [['invite', '📅 스토리에 들이기']] : []), ...(live && p.status === 'match' && d.royal !== p.id ? [['night', p.night ? '🌙 오늘 밤만 끄기' : '🌙 오늘 밤만']] : []), ...(p.status === 'story' ? [['review', p.review ? '📝 후기 다시 쓰기' : '📝 데이트 후기']] : []), ...(live && !p.night ? [['royal', d.royal === p.id ? '👑 로얄매칭 풀기' : '👑 로얄매칭']] : []), ['pnote', p.noteT ? '✎ 추가 지시 고치기' : '✎ 추가 지시'], ['leave', '🚪 대화방 나가기']].map(([a, l]) => `<button data-act="${a}" data-k="${p.id}">${l}</button>`).join('')}</div>` : '';
+        const menu = ui.menu ? `<div class="ft-menu">${[['prof', '👤 프로필'], ['album', '🖼 앨범'], ['card-keep', '💾 카드 저장'], ...(live && p.status === 'match' && p.like >= cfg().eventAt ? [['invite', '📅 스토리에 들이기']] : []), ...(live && p.status === 'match' && d.royal !== p.id ? [['night', p.night ? '🌙 오늘 밤만 끄기' : '🌙 오늘 밤만']] : []), ...(p.status === 'story' ? [['review', p.review ? '📝 후기 다시 쓰기' : '📝 데이트 후기']] : []), ...(live && !p.night ? [['royal', d.royal === p.id ? '👑 로얄매칭 풀기' : '👑 로얄매칭']] : []), ['pnote', p.noteT ? '✎ 추가 지시 고치기' : '✎ 추가 지시'], ['leave', '🚪 대화방 나가기']].map(([a, l]) => `<button data-act="${a}" data-k="${p.id}">${l}</button>`).join('')}</div>` : '';
         // the mission floats at the top right; nothing about it sits in the thread
         const m = p.mission, pill = m && can ? `<button class="ft-pill${m.claimed ? ' wait' : ''}" data-act="m-open" aria-label="미션">🎯<span> ${ruby(m.r)}</span></button>` : '';
         const card = m && can && ui.mOpen ? `<div class="ft-mis"><b>🎯 ${esc(p.name)}님의 미션</b><p>${esc(sh(m))}</p>${m.claimed ? `<small>다음 메시지와 함께 전해져요. 안 하고 누른 거면 들켜서 호감이 깎여요</small><div><button class="ft-quiet" data-act="m-claim" data-k="${p.id}">완수 취소</button></div>` : `<div><button class="ft-cta" data-act="m-claim" data-k="${p.id}">완수 ${ruby(m.r)}</button><button class="ft-quiet" data-act="m-pass" data-k="${p.id}">패스</button></div>`}</div>` : '';
@@ -1398,6 +1415,8 @@ ${cats(d).map((k) => `<div class="ft-line static"><span>${esc(k.name)}</span><in
     if (ui.edit === 'saved') { const list = cfg().meSaved ?? []; return { body: `${top('💾 저장한 프로필', '', '모든 챗에서 같이 써요. 불러오면 이 챗의 내 프로필과 이끌림이 바뀌어요')}
 <button class="ft-cta" data-act="me-save">지금 프로필 저장하기</button>
 ${list.map((x, i) => `<div class="ft-line static"><span class="ft-av">${x.me?.pics?.[0]?.img ? `<img src="${esc(x.me.pics[0].img)}" alt="">` : '🙂'}</span><b>${esc(x.label)}</b><button class="ft-chip" data-act="me-load" data-k="${i}">불러오기</button><button class="ft-mini" data-act="me-del" data-k="${i}" aria-label="지우기">✕</button></div>`).join('') || '<p class="ft-sys">아직 저장한 프로필이 없어요</p>'}` }; }
+    if (ui.edit === 'cards') { const list = cfg().cardSaved ?? []; return { body: `${top('💾 저장한 카드', '', '모든 챗에서 같이 써요. 불러오면 만나기 맨 앞에 떠요')}
+${list.map((x, i) => `<div class="ft-line static"><span class="ft-av">${pic(x, true)}</span><b>${esc(x.name)}${x.age ? `, ${esc(x.age)}` : ''}</b><button class="ft-chip" data-act="card-load" data-k="${i}">불러오기</button><button class="ft-mini" data-act="card-del" data-k="${i}" aria-label="지우기">✕</button></div>`).join('') || '<p class="ft-sys">아직 저장한 카드가 없어요. 만나기의 💾 나 대화방 ⋯ 메뉴에서 저장해요</p>'}` }; }
     if (ui.edit === 'hobby') return { body: `${top('🎨 취미 · 관심사', `${(d.me.hobbies ?? []).length}/8`, '세 개 이상 고르면 완성도가 올라가요. 상대가 보고 얘기를 꺼내요')}${chips('hobby', HOBBY, (k) => (d.me.hobbies ?? []).includes(k))}` };
     if (ui.edit === 'rated') return { body: `${top('⭐ 받은 후기', `${ratedAvg(d)}점`, '직접 만난 사람이 남긴 후기예요. 평균이 좋으면 좋아요를 더 받아요')}${ratedMe(d).map((r) => `<div class="ft-post"><small>${esc(r.who)} · ${'★'.repeat(r.n)}${'☆'.repeat(5 - r.n)}</small><p>${esc(sh(r))}</p></div>`).join('')}` };
     if (ui.edit === 'lib' || ui.edit === 'mine') {
@@ -1441,6 +1460,7 @@ ${[['ping', '먼저 연락 옴', '본편 답이 온 뒤 가끔 이어진 사람�
     const quizCard = !d.me.auto && full < 30 ? '<button class="ft-quizcard" data-act="quiz-start"><b>🎲 1분 성향 검사로 자동 작성</b><small>질문 10개에 답하면 프로필이 채워져요</small></button>' : '';
     return { body: `${quizCard}<div class="ft-full" data-tip="많이 채울수록 좋아요를 더 받아요"><b>프로필 완성도 ${full}%${d.me.auto ? ' <em class="ft-auto">🎲 자동 작성</em>' : ''}${d.me.hide?.all ? ' <em class="ft-auto">🙈 비공개</em>' : ''}</b><span><i style="width:${full}%"></i></span></div>
 ${line('saved', '💾 저장한 프로필', (cfg().meSaved ?? []).length ? `${cfg().meSaved.length}개` : '저장 · 불러오기', '지금 프로필을 저장해 두면 다른 챗에서 그대로 불러올 수 있어요')}
+${line('cards', '💾 저장한 카드', (cfg().cardSaved ?? []).length ? `${cfg().cardSaved.length}명` : '저장 · 불러오기', '마음에 든 사람 카드를 저장해 두면 다른 챗에서도 만날 수 있어요')}
 <label class="ft-field"><span>플링 이름</span><input data-me="name" value="${esc(d.me.name ?? '')}" placeholder="${d.me.alias ? '가명 · 별명을 적어 주세요' : esc(c.name1)}"></label>
 <button class="ft-line" data-act="alias" data-tip="진짜 이름은 전달되지 않고 가명만 보여요. 상대도 가명인 걸 알아서 좋아요와 호감이 조금 줄 수 있어요"><span>🎭 가명으로 쓰기</span><b>${d.me.alias ? '켬' : '끔'}</b><i class="ft-sw${d.me.alias ? ' on' : ''}"></i></button>
 ${oriOn() ? `<div class="ft-line static wishes" data-tip="상대가 이성애 · 동성애로 정해져 있으면 이어질지가 달라져요"><span>내 성별</span>${chips('mysex', [['f', '여'], ['m', '남']], (k) => mySex(d) === k)}</div>` : ''}
@@ -1633,6 +1653,9 @@ function onClick(e) {
     else if (act === 'me-save') { const s = cfg(), label = (d.me.name?.trim() || myName()) + (d.me.bio ? ` · ${cut(d.me.bio, 14)}` : ''); s.meSaved = [{ label, me: JSON.parse(JSON.stringify(d.me)), want: JSON.parse(JSON.stringify(d.want)), at: Date.now() }, ...(s.meSaved ?? [])].slice(0, 12); saveCfg(); toast('💾 프로필을 저장했어요'); }
     else if (act === 'me-load') { const x = cfg().meSaved?.[Number(k)]; if (x && sure('이 챗의 내 프로필을 저장한 걸로 바꿀까요?')) { d.me = { ...d.me, ...JSON.parse(JSON.stringify(x.me)) }; d.want = { ...d.want, ...JSON.parse(JSON.stringify(x.want ?? {})) }; save(); setStory(); toast('불러왔어요'); ui.edit = ''; } }
     else if (act === 'me-del') { const s = cfg(); if (s.meSaved?.[Number(k)] && sure('저장한 프로필을 지울까요?')) { s.meSaved.splice(Number(k), 1); saveCfg(); } }
+    else if (act === 'card-keep') { ui.menu = false; keepCard(k); }
+    else if (act === 'card-load') loadCard(Number(k));
+    else if (act === 'card-del') { const s = cfg(); if (s.cardSaved?.[Number(k)] && sure('저장한 카드를 지울까요?')) { s.cardSaved.splice(Number(k), 1); saveCfg(); } }
     else if (act === 'own-now') makeOwn(k);
     else if (act === 'mysex') { d.me.sex = k; save(); setStory(); }
     else if (act === 'wish') { d.me.wish = d.me.wish === k ? '' : k; save(); }
