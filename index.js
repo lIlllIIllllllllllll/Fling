@@ -1170,7 +1170,7 @@ JSON: {"replies":[{"who":"","sex":"m|f","text":""}]}`, noteFor('board'));
 }
 // 🧐 a few members of this world rate my profile
 // 🧐 grades: [lowest score, mark, name, rubies]; a better grade than ever before pays the difference, so judging again cannot be farmed
-const GRADES = [[4.6, 'dia', '다이아', 100], [4.3, 'gold', '골드', 40], [4.0, 'silver', '실버', 15], [3.5, 'bronze', '브론즈', 5], [0, 'stone', '탈락', 0]];
+const GRADES = [[4.8, 'dia', '다이아', 100], [4.4, 'gold', '골드', 40], [4.0, 'silver', '실버', 15], [3.5, 'bronze', '브론즈', 5], [0, 'stone', '탈락', 0]];
 // the grade's gem, drawn: one cut stone in the grade's colour
 const gem = (k) => `<svg class="ft-gem g-${k}" viewBox="0 0 24 24" aria-hidden="true"><path class="a" d="M6 3h6L9 9zM12 3h6l-3 6z"/><path class="b" d="M6 3 9 9H1zM12 3l3 6H9zM18 3l5 6h-8zM9 9h6l-3 13z"/><path class="c" d="M1 9h8l3 13zM15 9h8L12 22z"/><path class="s" d="M4.5 7.5 7 4.5"/></svg>`;
 const gradeOf = (s) => GRADES.find(([n]) => s >= n) ?? GRADES.at(-1);
@@ -1190,7 +1190,7 @@ async function judge() {
 New profile — ${u}: ${meLine({ ...d, judge: null })}
 Fling puts every new profile to a live vote: over a thousand members, men and women, rate it from 1.0 to 5.0 while comments scroll past. Write 24 of those comments in ${outLang()}, about half from men and half from women, each under an invented handle with that member's own score.
 Each comment is one very short line, a few words, the way people type into a live chat: a gut reaction to one thing they noticed — a photo, the line, the job, a detail, what is missing. Blunt, jokey, thirsty, jealous, nitpicky, bored, kind: no two alike, no full reviews, no advice paragraphs. Men and women notice different things.
-Scores are honest and spread out around what the profile deserves, and members are hard to impress: the average profile on Fling lands near 3.2 and 3.5 is the pass line. An empty or lazy profile scores 1 to 2.5; a decent but ordinary one 3 to 3.6; 4 and above is only for a profile that is filled in with care — attractive photos, wit, detail, a vivid sense of who they are — and 4.6 and above is rare.
+Scores are honest and spread out around what the profile deserves, and members are hard to impress: the average profile on Fling lands near 3.2 and 3.5 is the pass line. An empty or lazy profile scores 1 to 2.5; a decent but ordinary one 3 to 3.6; 4 and above is only for a profile that is filled in with care — attractive photos, wit, detail, a vivid sense of who they are — 4.5 and above is rare, and 4.8 and above almost never happens.
 JSON: {"reviews":[{"who":"","sex":"m|f","score":0,"text":""}]}`);
         still(cid); const o = jsonOf(res);
         const rs = await Promise.all((Array.isArray(o?.reviews) ? o.reviews : []).filter((r) => r?.text).slice(0, 30).map(async (r) => ({ who: String(r.who ?? '익명').slice(0, 24), sex: String(r.sex ?? '').toLowerCase().startsWith('f') ? 'f' : 'm', score: clamp(Math.round(Number(r.score) * 10) / 10 || 3, 1, 5), ...(await seen(String(r.text).slice(0, 200))) })));
