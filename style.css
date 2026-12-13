@@ -989,3 +989,7 @@
 /* 💎 게시판 글쓴이 등급 보석 */
 #fate .ft-bgem { display: inline-block; margin-right: 4px; vertical-align: middle; font-style: normal; line-height: 0; opacity: 1; }
 #fate .ft-bgem .ft-gem { width: 1.25em; height: 1.25em; }
+
+/* 🖼 a photo still to be drawn: tap to ask for it again */
+#fate .ft-att.ph.draw { cursor: pointer; }
+#fate .ft-att.ph.draw i { font-size: .82em; font-weight: 700; opacity: .9; }
