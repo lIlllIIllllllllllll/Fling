@@ -1,5 +1,5 @@
 # 기부 봇 목록 — 한 줄에 하나
-# 파일이름.png = 원본 주소 | 기부자 닉 | 장르 | 추가 사진(쉼표로 여러 장) | 대표 사진(카드 그림 대신, 예: pics/d4-38.webp)
+# 파일이름.png = 원본 주소 | 기부자 닉 | 장르 | 추가 사진(쉼표로 여러 장) | 대표 사진(카드 그림 대신, 예: pics/d4-38.webp) | 지향(이성애 · 동성애 · 양성애, 비우면 탐색중)
 # 주소·닉·장르는 비워 둬도 돼요. 파일은 bots 폴더에 넣어요.
 
 오웬 청.png = https://kkangtong.xyz/posts/169667 |  | modern, dance, street
@@ -13,6 +13,6 @@
 아를로 랑닉.png = https://kkangtong.xyz/posts/173800 |  | modern, band, music, sports
 리버 엔젤.png = https://kkangtong.xyz/posts/173799 |  | modern, band, music
 아논 피닉스.png = https://kkangtong.xyz/posts/173798 |  | modern, band, music
-기해랑.png = https://kkangtong.xyz/posts/176290 |  | modern, crime, nightlife
+기해랑.png = https://kkangtong.xyz/posts/176290 |  | modern, crime, nightlife |  |  | 이성애
 아드리안 폰 아이젠베르크.png = https://kkangtong.xyz/posts/81234 |  | modern, classical music, high society | 아드리안1.webp, 아드리안2.webp, 아드리안3.webp
-휴고 줄리언 윈덤.png = https://kkangtong.xyz/posts/171384 |  | modern, aristocracy, equestrian, high society |  | pics/d4-38.webp
+휴고 줄리언 윈덤.png = https://kkangtong.xyz/posts/171384 |  | modern, aristocracy, equestrian, high society |  | pics/d4-38.webp | 이성애
