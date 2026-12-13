@@ -985,3 +985,7 @@
 #fate-toasts .ft-toast.out { opacity: 0; transform: translateY(-8px) scale(.96); }
 @keyframes ft-toast-in { from { opacity: 0; transform: translateY(-12px) scale(.94); } }
 @media (prefers-reduced-motion: reduce) { #fate-toasts .ft-toast { animation: none; } }
+
+/* 💎 게시판 글쓴이 등급 보석 */
+#fate .ft-bgem { display: inline-block; margin-right: 4px; vertical-align: middle; font-style: normal; line-height: 0; opacity: 1; }
+#fate .ft-bgem .ft-gem { width: 1.25em; height: 1.25em; }
