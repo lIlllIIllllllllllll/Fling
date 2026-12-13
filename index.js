@@ -857,7 +857,10 @@ Rewrite his memory to include this, in English, under 250 words: what happened b
     done(`r:${id}`, rjob); if (here() === cid) { save(); setStory(); }
 }
 // what I type goes to the AI in English when translation is on; the screen keeps my own words
-async function mine(text) { const t = String(text).slice(0, 8000), en = trOn() ? await tr(t, 'en') : ''; return en ? { me: true, t: en, v: t } : { me: true, t }; }
+// with the chat language set to English and translation off, what I type in Korean still goes out in English; my bubble keeps what I typed
+const enChat = (t) => !trOn() && /english|영어/i.test(cfg().lang) && /[가-힣]/.test(t);
+const myEn = async (t) => (trOn() ? await tr(t, 'en') : enChat(t) ? await toEn(t) : '');
+async function mine(text) { const t = String(text).slice(0, 8000), en = await myEn(t); return en ? { me: true, t: en, v: t } : { me: true, t }; }
 const locked = (d, id) => d.royal && d.royal !== id;
 // my message goes out: plain words, or one of the things in the ＋ sheet
 async function push(m) {
@@ -876,7 +879,7 @@ async function push(m) {
 async function send(text) {
     const t = String(text ?? '').trim(), k = ui.attach; if (!t) { if (k === 'photo' && ui.attPic) toast('어떤 사진인지 한 줄 적어 주세요. 상대는 그 글로 사진을 봐요'); return; }
     if (ui.view === 'talk' && (k === 'photo' || k === 'video' || k === 'location')) {
-        const img = k === 'photo' ? ui.attPic : '', en = (trOn() ? await tr(t, 'en') : '') || (img ? await toEn(t) : '');
+        const img = k === 'photo' ? ui.attPic : '', en = await myEn(t) || (img ? await toEn(t) : '');
         ui.attPic = ''; return push({ me: true, kind: k, t: aiText(k, en || t), v: t.slice(0, 300), ...(img ? { img } : {}) });
     }
     const m = await mine(t);
