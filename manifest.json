@@ -1,9 +1,9 @@
 {
-    "display_name": "스위티 (Sweetie) — 소개팅 앱",
+    "display_name": "페이트 (Fate)",
     "loading_order": 70,
     "js": "index.js",
     "css": "style.css",
-    "author": "sweetie",
+    "author": "fate",
     "version": "1.0.0",
     "auto_update": false,
     "homePage": "https://github.com/rgrgrgrg222/Fate"
