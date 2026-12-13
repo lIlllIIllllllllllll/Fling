@@ -1392,6 +1392,8 @@ function render() {
     const d = data();
     if (!d) { box.classList.remove('full'); box.innerHTML = '<header><span class="ft-logo">fling</span><button class="ft-x" data-act="close" aria-label="닫기">✕</button></header><div class="ft-body"><div class="ft-empty"><p>채팅을 먼저 열어 주세요</p></div></div>'; return; }
     const TITLE = { talk: '대화', board: '게시판', me: '나', ruby: '루비', surf: '서핑' };
+    // big screen: the talk tab opens on the latest conversation instead of an empty half
+    if (wide && ui.view === 'talk' && !ui.who) ui.who = Object.values(d.people).filter((p) => p.status !== 'gone').sort((x, y) => (y.at ?? 0) - (x.at ?? 0))[0]?.id ?? '';
     let v0 = ui.view === 'talk' ? talkView(d) : ui.view === 'surf' ? surfView(d) : ui.view === 'note' ? noteView(d) : ui.view === 'board' ? boardView(d) : ui.view === 'me' ? meView(d) : { body: ui.view === 'ruby' ? rubyView(d) : ui.view === 'likes' ? likesView(d) : meetView(d) };
     // big screen: the chat list and the open room side by side
     if (wide && ui.view === 'talk') {
