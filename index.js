@@ -279,12 +279,11 @@ const oops = (pre, e) => { if (e?.message !== LEFT && e?.message !== STOP) toast
 // ---------- AI: the chosen connection profile, or the main connection; length follows the preset ----------
 const within = (p, ms) => { let t; return Promise.race([p, new Promise((_, no) => { t = setTimeout(() => no(new Error('응답이 너무 늦어요')), ms); })]).finally(() => clearTimeout(t)); };
 let ownCall = 0;
-// ■ stop: every Fling call that is still waiting is dropped at once, and the connection is told to stop
+// ■ stop: every Fling call that is still waiting is dropped at once (a call through a connection profile is aborted too)
 const STOP = '중지했어요';
 const stoppers = new Set();
 function stopAll() {
-    for (const f of [...stoppers]) f();
-    try { ctx().stopGeneration?.(); } catch (e) { /* nothing running */ }
+    for (const f of [...stoppers]) f();   // the story's own generation is left alone: this stops only Fling
     toast('■ 생성을 멈췄어요');
 }
 // ✎ extra instructions the user wrote for one part of Fling (meet, talk, surf, board) or for one man; they go in English
