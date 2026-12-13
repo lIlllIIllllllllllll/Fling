@@ -454,6 +454,8 @@ function likeBack(d, id) {
 const focusOf = (p, d) => clamp((p.like - 20) / 60 + (d.judge ? (d.judge.score - 3) * .12 : 0) + (ratedMe(d).length ? (ratedAvg(d) - 3) * .06 : 0), 0, 1);
 const others = (p, d) => (d.royal === p.id ? 0 : Math.round((p.talking ?? 0) * (1 - focusOf(p, d))));
 const onlyMe = (p, d) => d.royal === p.id || ((p.talking ?? 0) > 0 && others(p, d) === 0);
+// 🧹 what can be emptied in this chat, one part at a time
+const WIPE = [['meet', '만나기', '만나기 카드와 스와이프 취향을'], ['talk', '대화', '이어진 사람과 대화를 모두'], ['surf', '서핑', '서핑 대화를'], ['board', '게시판', '게시판 글과 쪽지를'], ['me', '내 프로필', '내 프로필과 이끌림을'], ['all', '전부', '플링 사람·대화·루비·취향을 모두']];
 // 💾 any card kept for every chat, like my own saved profiles: the card itself, without what happened in this chat
 const KEEP = ['name', 'age', 'job', 'height', 'wealth', 'km', 'bio', 'tags', 'type', 'on', 'off', 'look', 'core', 'grade', 'rating', 'badges', 'vitals', 'prompts', 'ideal', 'likes', 'dislikes', 'sheet', 'wants', 'wish', 'opener', 'orient', 'desires', 'info', 'talking', 'exes', 'img', 'pics', 'by', 'link', 'botFile', 'faces', 'v', 'full', 'private', 'ref'];
 const sameCard = (a, b) => a.name === b.name && (a.botFile ?? '') === (b.botFile ?? '');
@@ -1457,7 +1459,7 @@ ${[['ping', '먼저 연락 옴', '본편 답이 온 뒤 가끔 이어진 사람�
 <label class="ft-field col"><span>플링 프롬프트 (영어)</span><textarea data-cfg="prompt" rows="8">${esc(promptOf())}</textarea></label>
 <label class="ft-field col"><span data-tip="플링의 모든 AI 호출 끝에 붙어요. 비워 두면 안 붙어요">추가 지침</span><textarea data-cfg="extra" rows="4" placeholder="비워 두면 안 붙어요">${esc(s.extra)}</textarea></label>
 <button class="ft-quiet" data-act="reset-prompt">프롬프트 기본값으로</button>
-<button class="ft-quiet warn" data-act="wipe">이 챗의 플링 비우기</button>` };
+<p class="ft-label">🧹 이 챗에서 골라 비우기</p><span class="ft-tags">${WIPE.map(([k, l]) => `<button class="ft-chip" data-act="wipe" data-k="${k}">${l}</button>`).join('')}</span>` };
     const t = tasteWords(d), line = (k, label, val, tip = '') => `<button class="ft-line" data-act="edit" data-k="${k}"${tip ? ` data-tip="${esc(tip)}"` : ''}><span>${label}</span><b>${esc(val)}</b><i>›</i></button>`;
     const full = Math.round(fullness(d) * 100), rv = ratedMe(d);
     const quizCard = !d.me.auto && full < 30 ? '<button class="ft-quizcard" data-act="quiz-start"><b>🎲 1분 성향 검사로 자동 작성</b><small>질문 10개에 답하면 프로필이 채워져요</small></button>' : '';
@@ -1669,7 +1671,16 @@ function onClick(e) {
     else if (act === 'off') { toggleIn(d.want.off, k, 3); d.want.on = d.want.on.filter((x) => x !== k); save(); }
     else if (act === 'age') { toggleIn(d.want.ages, Number(k), 3); save(); }
     else if (act === 'reset-prompt') { cfg().prompt = ''; saveCfg(); }
-    else if (act === 'wipe') { if (sure('이 챗의 플링 사람·대화·루비·취향을 모두 지울까요?')) { delete ctx().chatMetadata[KEY]; save(); setStory(); ui.edit = ''; ui.view = 'meet'; } }
+    else if (act === 'wipe') {
+        const w = WIPE.find((x) => x[0] === k); if (!w || !sure(`이 챗의 ${w[2]} 지울까요? 되돌릴 수 없어요`)) return;
+        if (k === 'all') { delete ctx().chatMetadata[KEY]; ui.edit = ''; ui.view = 'meet'; }
+        else if (k === 'meet') { d.deck = []; d.passed = []; d.undo = null; d.cold = null; d.taste = {}; delete d.botsSeen; const held = new Set(Object.values(d.people).map((x) => packFile(x.img)).filter(Boolean)); d.usedPics = (d.usedPics ?? []).filter((f) => held.has(f)); }
+        else if (k === 'talk') { d.people = {}; d.royal = ''; ui.who = ''; ui.match = ''; }
+        else if (k === 'surf') d.surf = null;
+        else if (k === 'board') { d.board = []; d.posts = []; d.notes = {}; }
+        else if (k === 'me') { d.me = { bio: '', tags: [], wealth: '' }; d.want = { ages: [], on: [], off: [] }; delete d.judge; }
+        save(); setStory(); toast(`${w[1]} 비웠어요`);
+    }
     render();
 }
 function onChange(e) {
