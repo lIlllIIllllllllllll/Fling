@@ -790,3 +790,13 @@
 /* settings rows: the label keeps one line, the value sits on the right like a phone's settings */
 #fate button.ft-line > span, #fate a.ft-line > span { width: auto; min-width: 92px; flex: 0 0 auto; white-space: nowrap; }
 #fate button.ft-line > b, #fate a.ft-line > b { text-align: right; }
+/* a big screen that is not that wide: the sidebar shrinks to icons and the chat list narrows, so the room keeps its room */
+#fate.wide .ft-v-talk > .ft-split { grid-template-columns: minmax(240px, 340px) minmax(0, 1fr); }
+@media (max-width: 1150px) {
+    #fate.wide nav { width: 78px; padding: 14px 8px; align-items: stretch; }
+    #fate.wide nav .ft-logo { padding: 4px 0 14px; font-size: 20px; justify-content: center; }
+    #fate.wide nav button { font-size: 0; justify-content: center; padding: 13px 0; position: relative; }
+    #fate.wide nav .ft-dot { position: absolute; top: 8px; right: 14px; margin: 0; }
+    #fate.wide header { padding-left: 20px; padding-right: 20px; }
+    #fate.wide .ft-body { padding-left: 20px; padding-right: 20px; }
+}
