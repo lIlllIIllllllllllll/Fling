@@ -851,7 +851,9 @@ function apGo(m) {
 }
 // a photo message that came with tags: kept on the message, and drawn right away
 function snap(m, o) { const art = apOn() ? artOf(o) : null; if (!art || m.img) return m; m.art = art; m.aid = Math.random().toString(36).slice(2, 10); apGo(m); return m; }
-const apFind = (d, aid) => [...Object.values(d.people ?? {}), ...Object.values(d.notes ?? {}), d.surf].flatMap((x) => x?.msgs ?? []).find((m) => m.aid === aid);
+const apFind = (d, aid) => [...Object.values(d.people ?? {}), ...Object.values(d.notes ?? {}), d.surf].flatMap((x) => x?.msgs ?? []).find((m) => m.aid === aid) ?? (d.board ?? []).find((x) => x.aid === aid);
+// a photo I describe, drawn for me: the words go out at once and the picture follows
+const myDraw = (o, en) => { if (!apHas() || !en) return o; o.art = { scene: tagText(en), him: '' }; o.aid = Math.random().toString(36).slice(2, 10); return o; };
 
 // ---------- 💬 texting ----------
 const thread = (msgs, him, n) => msgs.filter((m) => !m.sys).slice(-n).map((m) => `${m.me ? myName() : him}: ${m.t}`).join('\n');
@@ -989,8 +991,11 @@ async function send(text) {
         if (busy('see')) return;
         let seen = '';
         if (img) { const sj = begin('see'); seen = await seeNow(img); done('see', sj); if (!seen && !t) return toast(seeOn() ? '사진을 못 알아봤어요. 어떤 사진인지 한 줄 적어 주세요' : '어떤 사진인지 한 줄 적어 주세요. 상대는 그 글로 사진을 봐요'); }
-        const en = t ? await myEn(t) || (img ? await toEn(t) : '') : '';
-        if (ui.attPic === img) ui.attPic = ''; return push({ me: true, kind: k, t: aiText(k, img ? photoEn(seen, en || t) : en || t), v: t.slice(0, 300), ...(img ? { img } : {}) });
+        const draw = k === 'photo' && !img && ui.attDraw && apHas(), en = t ? await myEn(t) || (img || draw ? await toEn(t) : '') : '';
+        if (ui.attPic === img) ui.attPic = ''; ui.attDraw = false;
+        const m = { me: true, kind: k, t: aiText(k, img ? photoEn(seen, en || t) : en || t), v: t.slice(0, 300), ...(img ? { img } : {}) };
+        if (draw) { myDraw(m, en || t); await push(m); return apGo(m); }
+        return push(m);
     }
     const m = await mine(t);
     if (ui.view === 'talk' && ui.quote) { m.t = `[about your profile answer "${ui.quote}"] ${m.t}`; m.q = ui.quote; ui.quote = ''; }
@@ -1204,13 +1209,14 @@ JSON: {"posts":[{"who":"","by":null,"sex":"m|f","text":"","likes":0,"comments":[
 }
 // my own post goes up without my name; likes and comments pay a few rubies
 async function post(text, pub = false) {
-    const d = data(), t = String(text ?? '').trim(), img = ui.bPic || '', look = String(ui.bLook ?? '').trim().slice(0, 300); if (!d || (!t && !img) || busy('post')) return;
+    const d = data(), t = String(text ?? '').trim(), img = ui.bPic || '', look = String(ui.bLook ?? '').trim().slice(0, 300), ph = !!(img || ui.bPh), draw = ph && !img && ui.bDraw && apHas(), hasPh = !!(img || (ph && look));
+    if (!d || (!t && !hasPh) || busy('post')) return; if (draw && !look) return toast('어떤 사진을 그릴지 적어 주세요');
     let seenB = '';
     if (img) { if (busy('see')) return; const sj = begin('see'); render(); seenB = await seeNow(img); done('see', sj); if (!look && !seenB) { render(); return toast(seeOn() ? '사진을 못 알아봤어요. 어떤 사진인지 한 줄 적어 주세요' : '어떤 사진인지 한 줄 적어 주세요. 다들 그 글로 사진을 봐요'); } }
     const job = begin('post'), cid = here(); let lost = ''; render();
     try {
-        const m = t ? await mine(t) : { t: '', v: '' }, lookEn = img ? photoEn(seenB, look ? (trOn() ? await tr(look, 'en') : '') || await toEn(look) || look : '') : '';
-        const said = `"${m.t}"${img ? ` with a photo attached (${lookEn})` : ''}`;
+        const m = t ? await mine(t) : { t: '', v: '' }, capEn = hasPh && look ? (trOn() ? await tr(look, 'en') : '') || await toEn(look) || look : '', lookEn = img ? photoEn(seenB, capEn) : capEn;
+        const said = `"${m.t}"${hasPh ? ` with a photo attached (${lookEn})` : ''}`;
         const res = await ask('You write the reactions to a post on the anonymous board of the dating app Fling. Answer with JSON only, no other text.', `Setting: ${d.world ?? 'the world of the current story'}
 ${pub ? `${myName()} posted this openly under their own Fling profile (${meLine(d)}): ${said}
 Other users, men and women both, react under invented handles; they all see who wrote it and may react to ${myName()} as a person, flirting with or judging them.` : `Someone posted this without a name: ${said}
@@ -1220,13 +1226,13 @@ JSON: {"likes":0-40,"comments":[{"who":"an invented handle","sex":"m|f","text":"
         still(cid); const o = jsonOf(res), likes = clamp(Math.round(Number(o?.likes)) || 0, 0, 40), cs = [];
         for (const c of (Array.isArray(o?.comments) ? o.comments : []).slice(0, 4)) if (c?.text) cs.push({ who: String(c.who ?? '익명').slice(0, 24), sex: /^m/i.test(String(c.sex ?? '')) ? 'm' : /^f/i.test(String(c.sex ?? '')) ? 'f' : '', ...(await seen(String(c.text).slice(0, 3000))) });
         const got = Math.min(15, Math.floor(likes / 5) + cs.length);
-        d.board.unshift({ id: `${Date.now().toString(36)}m`, who: pub ? myName() : '익명', sex: mySex(d), ...(pub ? { pub: true } : {}), t: m.t, v: m.v, ...(img ? { img, look, lookEn } : {}), likes, comments: cs, mine: true, ruby: got }); ui.bPic = ''; ui.bLook = ''; d.board = d.board.slice(0, 40); d.rubies += got;
+        const bp = { id: `${Date.now().toString(36)}m`, who: pub ? myName() : '익명', sex: mySex(d), ...(pub ? { pub: true } : {}), t: m.t, v: m.v, ...(hasPh ? { look, lookEn, ...(img ? { img } : {}) } : {}), likes, comments: cs, mine: true, ruby: got }; if (draw) myDraw(bp, capEn || look); d.board.unshift(bp); if (draw) apGo(bp); ui.bPic = ''; ui.bLook = ''; ui.bPh = false; ui.bDraw = false; d.board = d.board.slice(0, 40); d.rubies += got;
         if (got) toast(`◆ 루비 ${got}개가 들어왔어요`);
         const ns = (Array.isArray(o?.notes) ? o.notes : o?.note ? [o.note] : []).filter((x) => x?.text).slice(0, 6);
         for (const [i, x] of ns.entries()) {
             const id = `n${Date.now().toString(36)}${i}`, ph = String(x.photo ?? '').trim(), msgs = [await seen(String(x.text).slice(0, 3000))];
             if (ph && ph.toLowerCase() !== 'null') msgs.push(snap({ kind: 'photo', t: aiText('photo', ph.slice(0, 600)), v: (await tr(ph)) || ph }, x.art));
-            d.notes ??= {}; d.notes[id] = { id, who: String(x.who ?? '익명').slice(0, 24), post: cut(`${m.t}${img ? ` [photo: ${lookEn}]` : ''}`, 600), mine: true, ...(pub ? { pub: true } : {}), msgs, ask: '', unread: msgs.length, at: Date.now() };
+            d.notes ??= {}; d.notes[id] = { id, who: String(x.who ?? '익명').slice(0, 24), post: cut(`${m.t}${hasPh ? ` [photo: ${lookEn}]` : ''}`, 600), mine: true, ...(pub ? { pub: true } : {}), msgs, ask: '', unread: msgs.length, at: Date.now() };
         }
         if (ns.length) toast(ns.length > 1 ? `✉️ 익명 쪽지가 ${ns.length}통 왔어요` : '✉️ 익명 쪽지가 왔어요');
     } catch (e) { toast(`못 올렸어요: ${e?.message ?? e}`); lost = t; }
@@ -1469,9 +1475,9 @@ function footOf(p) {
     const x = '<button type="button" class="ft-plus on" data-act="att" data-k="" aria-label="취소">✕</button>';
     if (ui.attach === 'date') return `<form class="ft-send" data-act="date-send">${x}<input name="when" placeholder="언제" autocomplete="off"><input name="where" placeholder="어디서" autocomplete="off"><button aria-label="보내기">↑</button></form>`;
     if (ui.attach === 'char') return `<div class="ft-send">${x}<select data-pick="send-char"><option value="">보낼 캐릭터 고르기</option>${(ctx().characters ?? []).map((c, i) => `<option value="${i}">${esc(nm(c))}</option>`).join('')}</select></div>`;
-    const hint = { photo: ui.attPic ? (seeOn() ? '한마디 (안 적어도 돼요)' : '어떤 사진인지 묘사 (상대는 이 글로 봐요)') : '어떤 사진인지 적어 주세요', video: '어떤 영상인지 적어 주세요', location: '어디인지 적어 주세요' }[ui.attach];
+    const hint = { photo: ui.attPic ? (seeOn() ? '한마디 (안 적어도 돼요)' : '어떤 사진인지 묘사 (상대는 이 글로 봐요)') : ui.attDraw ? '어떤 사진을 그릴지 적어 주세요' : '어떤 사진인지 적어 주세요', video: '어떤 영상인지 적어 주세요', location: '어디인지 적어 주세요' }[ui.attach];
     const quote = ui.quote ? `<div class="ft-quote"><span>${esc(ui.quote)}</span><button data-act="unquote" aria-label="취소">✕</button></div>` : '';
-    const pick = ui.attach === 'photo' ? `<div class="ft-quote">${ui.attPic ? `<img class="ft-thumb" src="${esc(ui.attPic)}" alt=""><span>${seeOn() ? '상대가 이 사진을 직접 봐요' : '이 사진에 묘사를 달아 보내요'}</span><button data-act="att-pic-x" aria-label="빼기">✕</button>` : `<label class="ft-pic"><span>${busy('attpic') ? '올리는 중…' : '🖼 진짜 사진 고르기 (선택)'}</span><input type="file" accept="image/*" data-att-pic hidden></label>`}</div>` : '';
+    const pick = ui.attach === 'photo' ? `<div class="ft-quote">${ui.attPic ? `<img class="ft-thumb" src="${esc(ui.attPic)}" alt=""><span>${seeOn() ? '상대가 이 사진을 직접 봐요' : '이 사진에 묘사를 달아 보내요'}</span><button data-act="att-pic-x" aria-label="빼기">✕</button>` : `<label class="ft-pic"><span>${busy('attpic') ? '올리는 중…' : '🖼 사진 올리기'}</span><input type="file" accept="image/*" data-att-pic hidden></label>${apHas() ? `<button class="ft-pic${ui.attDraw ? ' on' : ''}" data-act="att-draw">🎨 그려서 보내기</button>` : ''}`}</div>` : '';
     const tiles = [['att', 'photo', '📷', '사진'], ['att', 'video', '🎬', '영상'], ['att', 'location', '📍', '위치'], ['att', 'date', '📅', '약속'], ['att', 'char', '👤', '캐릭터'], ['gift', p.id, '◆', `선물 ${COST.gift}`], ['skip', 'read', '👀', '읽씹'], ['skip', 'day', '⏭', '하루 넘기기'], ...(p.mission ? [] : [['m-ask', p.id, '🎯', '미션 받기']])];
     const sheet = ui.plus ? `<div class="ft-sheet">${tiles.map(([a, k, e, l]) => `<button data-act="${a}" data-k="${k}"><i>${e}</i>${l}</button>`).join('')}</div>` : '';
     return `${sheet}${quote}${pick}<form class="ft-send" data-act="send">${hint ? x : `<button type="button" class="ft-plus${ui.plus ? ' on' : ''}" data-act="plus" aria-label="더 보내기">＋</button>`}<input placeholder="${hint ?? '메시지'}" autocomplete="off" aria-label="메시지"><button aria-label="보내기">↑</button></form>`;
@@ -1580,10 +1586,10 @@ function boardGem(x, d, post = null) {
 }
 function boardView(d) {
     const sx = (x) => (x.sex ? `<i class="ft-sx ${x.sex}">${x.sex === 'm' ? '남' : '여'}</i>` : '');
-    const one = (p) => `<div class="ft-post${p.pub ? ' pub' : ''}"><small>${sx(p)}${boardGem(p, d, p)}${p.pub ? '<i class="ft-pubtag">공개</i>' : ''}${esc(p.who)}${p.mine ? ' · 내 글' : ''}</small>${p.img ? `<figure class="ft-postpic"><img src="${esc(p.img)}" alt="" loading="lazy">${p.look ? `<figcaption>📷 ${esc(p.look)}</figcaption>` : ''}</figure>` : ''}${sh(p) ? `<p>${esc(sh(p))}${trBtn(p)}</p>` : ''}<span class="ft-yn"><button class="${p.liked ? '' : 'off'}" data-act="b-like" data-k="${p.id}">${p.liked ? '♥' : '♡'} ${p.likes + (p.liked ? 1 : 0)}</button><button class="off" data-act="b-open" data-k="${p.id}">💬 ${p.comments.length}</button>${!p.mine && p.pub && p.man ? `<button class="off" data-act="b-man" data-k="${p.id}">👤 프로필</button>` : !p.mine && !p.pub && p.sex !== 'f' ? `<button class="off" data-act="note" data-k="${p.id}">✉️ 쪽지</button>` : ''}${p.ruby ? `<em>${ruby(`+${p.ruby}`)}</em>` : ''}</span>${ui.post === p.id ? `${p.comments.map((x, ci) => `<div class="ft-cmt${x.me ? ' me' : ''}"><p>${sx(x)}${boardGem(x, d)}<b>${esc(x.who)}</b> ${esc(sh(x))}${trBtn(x)}</p>${(x.re ?? []).map((r) => `<p class="ft-re${r.me ? ' me' : ''}">↳ ${sx(r)}${boardGem(r, d)}<b>${esc(r.who)}</b> ${esc(sh(r))}${trBtn(r)}</p>`).join('')}<button class="ft-reb${ui.reTo === ci ? ' on' : ''}" data-act="b-re" data-k="${ci}">↳ 답글</button></div>`).join('')}${busy(`c:${p.id}`) ? '<p class="ft-sys left">답글이 달리는 중…</p>' : ''}<form class="ft-form row" data-act="b-comment"><input placeholder="${ui.reTo != null && p.comments[ui.reTo] ? `↳ ${esc(p.comments[ui.reTo].who)}에게 답글` : '익명으로 댓글'}" autocomplete="off"><button class="ft-chip on">달기</button></form>` : ''}</div>`;
+    const one = (p) => `<div class="ft-post${p.pub ? ' pub' : ''}"><small>${sx(p)}${boardGem(p, d, p)}${p.pub ? '<i class="ft-pubtag">공개</i>' : ''}${esc(p.who)}${p.mine ? ' · 내 글' : ''}</small>${p.img ? `<figure class="ft-postpic"><img src="${esc(p.img)}" alt="" loading="lazy">${p.look ? `<figcaption>📷 ${esc(p.look)}</figcaption>` : ''}</figure>` : p.look ? `<p class="ft-postph"${p.art ? ` data-act="snap" data-k="${esc(p.aid)}"` : ''}>${p.art ? `<b>${apBusy.has(p.aid) ? '⏳ 사진 받는 중…' : '↻ 눌러서 사진 받기'}</b>` : ''}📷 ${esc(p.look)}</p>` : ''}${sh(p) ? `<p>${esc(sh(p))}${trBtn(p)}</p>` : ''}<span class="ft-yn"><button class="${p.liked ? '' : 'off'}" data-act="b-like" data-k="${p.id}">${p.liked ? '♥' : '♡'} ${p.likes + (p.liked ? 1 : 0)}</button><button class="off" data-act="b-open" data-k="${p.id}">💬 ${p.comments.length}</button>${!p.mine && p.pub && p.man ? `<button class="off" data-act="b-man" data-k="${p.id}">👤 프로필</button>` : !p.mine && !p.pub && p.sex !== 'f' ? `<button class="off" data-act="note" data-k="${p.id}">✉️ 쪽지</button>` : ''}${p.ruby ? `<em>${ruby(`+${p.ruby}`)}</em>` : ''}</span>${ui.post === p.id ? `${p.comments.map((x, ci) => `<div class="ft-cmt${x.me ? ' me' : ''}"><p>${sx(x)}${boardGem(x, d)}<b>${esc(x.who)}</b> ${esc(sh(x))}${trBtn(x)}</p>${(x.re ?? []).map((r) => `<p class="ft-re${r.me ? ' me' : ''}">↳ ${sx(r)}${boardGem(r, d)}<b>${esc(r.who)}</b> ${esc(sh(r))}${trBtn(r)}</p>`).join('')}<button class="ft-reb${ui.reTo === ci ? ' on' : ''}" data-act="b-re" data-k="${ci}">↳ 답글</button></div>`).join('')}${busy(`c:${p.id}`) ? '<p class="ft-sys left">답글이 달리는 중…</p>' : ''}<form class="ft-form row" data-act="b-comment"><input placeholder="${ui.reTo != null && p.comments[ui.reTo] ? `↳ ${esc(p.comments[ui.reTo].who)}에게 답글` : '익명으로 댓글'}" autocomplete="off"><button class="ft-chip on">달기</button></form>` : ''}</div>`;
     const nn = Object.keys(d.notes ?? {}).length, inbox = nn ? `<button class="ft-chip ft-inbox" data-act="view" data-k="inbox">✉️ 쪽지함 ${nn}${noteUnread(d) ? `<i class="ft-dot"></i>` : ''}</button>` : '';
     return { body: `${inbox}<button class="ft-chip" data-act="board-more">${busy('board') ? '불러오는 중…' : '새 글 보기'}</button>${d.board.length ? '<p class="ft-sys">♡ 누른 글만 남고, 플링 사람들이 기억해요</p>' : ''}${busy('post') ? '<p class="ft-sys">반응을 기다리는 중이에요</p>' : busy('see') ? '<p class="ft-sys">사진을 보는 중이에요</p>' : ''}${d.board.map(one).join('') || '<div class="ft-empty"><h3>게시판</h3><p>이름을 걸고도, 숨기고도 글이 올라와요<br>「새 글 보기」를 눌러 보세요</p></div>'}`,
-        foot: `${ui.bPic || busy('bpic') ? `<div class="ft-quote">${ui.bPic ? `<img class="ft-thumb" src="${esc(ui.bPic)}" alt=""><input data-blook value="${esc(ui.bLook ?? '')}" placeholder="${seeOn() ? '사진 한마디 (안 적어도 돼요)' : '어떤 사진인지 (다들 이 글로 봐요)'}" autocomplete="off"><button data-act="bpic-x" aria-label="사진 빼기">✕</button>` : '<span>사진 올리는 중…</span>'}</div>` : ''}<form class="ft-send" data-act="post"><button type="button" class="ft-plus${ui.pub ? ' on' : ''}" data-act="pub" data-tip="${ui.pub ? '내 플링 프로필로 올라가요' : '이름 없이 올라가요'}" aria-label="공개 · 익명 바꾸기"><small class="ft-pubsw">${ui.pub ? '공개' : '익명'}</small></button><label class="ft-plus ft-cam" aria-label="사진 올리기">📷<input type="file" accept="image/*" data-bpic hidden></label><input placeholder="${ui.pub ? '내 이름으로 글 쓰기' : '익명으로 글 쓰기'}" autocomplete="off" aria-label="글 쓰기"><button aria-label="올리기">↑</button></form>` };
+        foot: `${ui.bPic || ui.bPh || busy('bpic') ? `<div class="ft-quote ph">${ui.bPic ? `<img class="ft-thumb" src="${esc(ui.bPic)}" alt="">` : busy('bpic') ? '<span>사진 올리는 중…</span>' : `<label class="ft-pic"><span>🖼 사진 올리기</span><input type="file" accept="image/*" data-bpic hidden></label>${apHas() ? `<button class="ft-pic${ui.bDraw ? ' on' : ''}" data-act="bdraw">🎨 그려서 올리기</button>` : ''}`}<input data-blook value="${esc(ui.bLook ?? '')}" placeholder="${ui.bPic ? (seeOn() ? '사진 한마디 (안 적어도 돼요)' : '어떤 사진인지 (다들 이 글로 봐요)') : ui.bDraw ? '어떤 사진을 그릴지' : '어떤 사진인지 (글로만 올려도 돼요)'}" autocomplete="off"><button data-act="bpic-x" aria-label="사진 빼기">✕</button></div>` : ''}<form class="ft-send" data-act="post"><button type="button" class="ft-plus${ui.pub ? ' on' : ''}" data-act="pub" data-tip="${ui.pub ? '내 플링 프로필로 올라가요' : '이름 없이 올라가요'}" aria-label="공개 · 익명 바꾸기"><small class="ft-pubsw">${ui.pub ? '공개' : '익명'}</small></button><button type="button" class="ft-plus ft-cam${ui.bPh || ui.bPic ? ' on' : ''}" data-act="bph" aria-label="사진 넣기">📷</button><input placeholder="${ui.pub ? '내 이름으로 글 쓰기' : '익명으로 글 쓰기'}" autocomplete="off" aria-label="글 쓰기"><button aria-label="올리기">↑</button></form>` };
 }
 function likesView(d) {
     const all = likers(d), hidden = all.filter((c) => !c.shown && !c.peek);
@@ -1772,7 +1778,7 @@ function onClick(e) {
     else if (act === 'more') { if (Date.now() - swiped < 300) return; ui.more = !ui.more; }
     else if (act === 'heart' || act === 'pass') return swipe(act === 'heart');
     else if (act === 'zap') ui.zap = !ui.zap;
-    else if (act === 'snap') { const m = apFind(d, k); if (!apOn()) toast('설정에서 오토픽 사진을 켜 주세요'); else if (m) apGo(m); }
+    else if (act === 'snap') { const m = apFind(d, k); if (!apHas()) toast('오토픽이 켜져 있어야 그릴 수 있어요'); else if (m) apGo(m); }
     else if (act === 'ph') {
         ui.ph ??= {}; ui.ph[k] = Number(b.dataset.i) || 0;
         // only the picture changes, in place: nothing else moves and the box keeps its height
@@ -1805,7 +1811,8 @@ function onClick(e) {
     else if (act === 'att-pic-x') ui.attPic = '';
     else if (act === 'menu') { ui.menu = !ui.menu; ui.mOpen = ui.myOpen = false; }
     else if (act === 'plus') { ui.plus = !ui.plus; ui.menu = false; }
-    else if (act === 'att') { ui.attach = k; ui.plus = false; if (k !== 'photo') ui.attPic = ''; }
+    else if (act === 'att') { ui.attach = k; ui.plus = false; ui.attDraw = false; if (k !== 'photo') ui.attPic = ''; }
+    else if (act === 'att-draw') ui.attDraw = !ui.attDraw;
     else if (act === 'm-open') { ui.mOpen = !ui.mOpen; ui.menu = ui.myOpen = false; }
     else if (act === 'm-claim' || act === 'm-pass') { ui.menu = false; return missionClaim(k, act === 'm-pass'); }
     else if (act === 'date-yes' || act === 'date-no') return dateAnswer(ui.who, k, act === 'date-yes');
@@ -1864,7 +1871,9 @@ function onClick(e) {
         put(''); if (t) toEn(t).then((en) => { if (en) put(en); });
         toast(t ? '✎ 추가 지시를 저장했어요' : '✎ 추가 지시를 지웠어요');
     }
-    else if (act === 'bpic-x') { ui.bPic = ''; ui.bLook = ''; }
+    else if (act === 'bpic-x') { ui.bPic = ''; ui.bLook = ''; ui.bPh = false; ui.bDraw = false; }
+    else if (act === 'bph') { ui.bPh = !(ui.bPh || ui.bPic); if (!ui.bPh) { ui.bPic = ''; ui.bLook = ''; ui.bDraw = false; } }
+    else if (act === 'bdraw') ui.bDraw = !ui.bDraw;
     else if (act === 'add-kind') { ui.addKind = k; if ((k === 'desc' || k === 'link') && !ui.lore?.books) loreBooks(); }
     else if (act === 'b-man') {
         const b = d.board.find((x) => x.id === k), man = b?.man; if (!man) return;

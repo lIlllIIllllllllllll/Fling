@@ -1034,3 +1034,10 @@
 #fate .ft-trb { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 99px; font-size: .68em; font-weight: 700; line-height: 1.6; vertical-align: middle; opacity: .45; border: 1px solid currentColor; }
 #fate .ft-trb:hover { opacity: .8; }
 #fate .ft-trb:disabled { opacity: .3; cursor: default; }
+
+/* 📷 a photo three ways: uploaded, drawn, or only described */
+#fate .ft-quote.ph { flex-wrap: wrap; }
+#fate .ft-quote.ph input[data-blook] { flex: 1 1 160px; min-width: 0; }
+#fate .ft-pic.on { border-style: solid; background: linear-gradient(135deg, #ff8fb4, #f2346b); color: #fff; }
+#fate .ft-postph { margin: 2px 0 0; padding: 12px 14px; border-radius: 16px; background: linear-gradient(160deg, #7a5f8d, #2b1d36); color: #fff; font-size: .88em; display: flex; flex-direction: column; gap: 4px; }
+#fate .ft-postph[data-act] { cursor: pointer; }
