@@ -939,3 +939,22 @@
 #fate .ft-line .ft-cost { flex: none; width: auto; min-width: 0; opacity: 1; font-weight: 800; color: var(--ink); white-space: nowrap; }
 
 #fate .ft-qa .ft-tags { margin-top: 10px; }
+
+/* 🧐 profile review: the live vote */
+#fate .ft-jg { padding: 14px 16px; border-radius: 20px; background: var(--milk); border: var(--edge); display: flex; flex-direction: column; gap: 9px; }
+#fate .ft-jg-top { display: flex; align-items: baseline; gap: 8px; }
+#fate .ft-jg-top b { font-size: 2.3em; line-height: 1; font-weight: 800; font-variant-numeric: tabular-nums; }
+#fate .ft-jg-top small { opacity: .65; font-variant-numeric: tabular-nums; }
+#fate .ft-jg-top em { margin-left: auto; font-style: normal; font-weight: 800; font-size: .82em; padding: 3px 10px; border-radius: 999px; color: #fff; background: var(--ft-grad); }
+#fate .ft-jg.live .ft-jg-top em { animation: ft-beat 1s infinite; }
+#fate .ft-jg-bar { position: relative; height: 14px; border-radius: 999px; background: var(--ft-soft); overflow: hidden; }
+#fate .ft-jg-bar i { position: absolute; inset: 0 auto 0 0; border-radius: 999px; background: var(--ft-grad); transition: width .25s ease-out; }
+#fate .ft-jg-bar u { position: absolute; left: 60%; top: 0; bottom: 0; width: 2px; background: var(--ink); opacity: .45; }
+#fate .ft-jg-mf { display: flex; gap: 14px; font-size: .86em; opacity: .85; font-variant-numeric: tabular-nums; }
+#fate .ft-jg-feed { display: flex; flex-direction: column; gap: 5px; }
+#fate .ft-jc { display: flex; align-items: baseline; gap: 7px; padding: 7px 12px; border-radius: 14px; background: var(--milk); border: 1.5px solid var(--ft-line); font-size: .9em; animation: ft-jc .25s ease-out; }
+#fate .ft-jc small { flex: none; max-width: 34%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: .6; }
+#fate .ft-jc span { flex: 1; min-width: 0; }
+#fate .ft-jc b { flex: none; font-size: .82em; color: var(--pink); font-variant-numeric: tabular-nums; }
+#fate .ft-jc.f small { color: var(--red); opacity: .8; }
+@keyframes ft-jc { from { opacity: 0; transform: translateY(-6px); } }
