@@ -879,3 +879,6 @@
 #fate.wide .ft-room { border-radius: 22px; }
 #fate.wide .ft-body > * { max-width: 640px; }
 @media (max-width: 1050px) { #fate.wide nav { width: 64px; } }
+#fate.wide nav button.ft-navp { padding: 5px 10px; }
+#fate.wide nav .ft-navlbl { margin: 12px 12px 4px; }
+#fate.wide nav { gap: 3px; }
