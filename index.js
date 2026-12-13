@@ -1142,6 +1142,17 @@ const navSide = (d) => {
 const unreadAll = () => Object.values(data(false)?.people ?? {}).reduce((n, p) => n + (p.unread ?? 0), 0);
 function badge() { const b = $('fate-open'); if (b) b.classList.toggle('ft-new', unreadAll() > 0); }
 const wishTag = (c, d) => (wishOf(c.wish) ? `<span class="ft-wish${c.wish === d.me.wish ? ' hit' : ''}">💘 ${esc(wishOf(c.wish)[1])}</span>` : '');
+const isWide = () => cfg().place === 'wide' && innerWidth >= 900;
+// big screen: the free space beside the card shows the rest of his card, the way dating sites do on a computer
+function peek(c, d) {
+    const chip = (ks) => ks.map((k) => `<em>${esc(ko(k))}</em>`).join('');
+    return `<aside class="ft-peek"><p class="ft-peek-k">프로필 미리보기</p><h3>${esc(c.name)}${c.age ? `<small>${esc(c.age)}</small>` : ''}</h3>${shc(c, 'job') ? `<p class="ft-peek-job">${esc(shc(c, 'job'))}</p>` : ''}<p class="ft-peek-sub">${[c.km != null ? `📍 ${c.km}km` : '', c.by ? `🎁 ${esc(c.by)}` : ''].filter(Boolean).join(' · ')}</p>
+<span class="ft-rank">${rank(c)}<em>💞 ${compatOf(c, d)}%</em>${oriTag(c, d, true)}${checks(c)}</span>${wishTag(c, d)}${crossTag(c)}
+${shc(c, 'bio') ? `<blockquote>${esc(shc(c, 'bio'))}</blockquote>` : ''}
+<p class="ft-label">특성</p>${tagRow(c, d)}
+${c.on.length ? `<p class="ft-label">이런 사람에게 끌려요</p><span class="ft-tags">${chip(c.on)}</span>` : ''}${c.off.length ? `<p class="ft-label">이런 건 별로예요</p><span class="ft-tags">${chip(c.off)}</span>` : ''}
+${c.link ? `<a class="ft-line" href="${esc(c.link)}" target="_blank" rel="noopener noreferrer"><span>원본 봇카드</span><b>보러 가기</b><i>›</i></a>` : ''}<p class="ft-sys">♥를 누르면 ${c.shown ? '바로 이어져요' : '상대도 나를 좋아할 때 이어져요'}</p></aside>`;
+}
 function tagRow(c, d) { return `<span class="ft-tags">${c.type ? `<em class="type${d.want.on.includes(c.type) ? ' hit' : d.want.off.includes(c.type) ? ' miss' : ''}">${esc(ko(c.type))}</em>` : ''}${c.tags.map((k) => `<em class="${d.want.on.includes(k) ? 'hit' : d.want.off.includes(k) ? 'miss' : ''}">${esc(ko(k))}</em>`).join('')}</span>`; }
 const crossTag = (c) => (c.crossed ? `<span class="ft-cross">👣 ${esc(shc(c, 'crossed'))}</span>` : '');
 const sharedTag = (p, d) => (shared(p, d).length ? `<span class="ft-wish hit">🤫 서로 통해요 · ${esc(shared(p, d).map((k) => DESIRES.find((x) => x[0] === k)[1]).join(', '))}</span>` : '');
@@ -1209,7 +1220,7 @@ function meetView(d) {
     if (!c) return `<div class="ft-empty">${HEARTS(false)}<h3>오늘은 누구랑 이어질까</h3><p>${d.app?.what ? esc(d.app.v ?? d.app.what) : '이 세계의 사람들을 만나 보세요'}</p><button class="ft-cta wide" data-act="find">새 사람 찾기${findsLeft(d) ? '' : ` · ${ruby(COST.find)}`}</button><small class="ft-left">${findsLeft(d) ? `오늘 무료 ${findsLeft(d)}번 남음` : '오늘 무료 찾기를 다 썼어요'}</small><button class="ft-chip" data-act="bots">🎁 기부 캐릭터 둘러보기 · AI 호출 없음</button>${d.undo ? '<button class="ft-quiet" data-act="rewind">↩ 방금 넘긴 사람 다시 보기</button>' : ''}</div>`;
     const deal = ui.dealt; ui.dealt = false;
     return `<div class="ft-deck">${d.deck[1] ? `<div class="ft-under">${pic(d.deck[1])}</div>` : ''}<div class="ft-card${ui.more ? ' more' : ''}${deal ? ' deal' : ''}" data-act="more">${pic(c, false, false, phAt(c))}${phBar(c)}<span class="ft-flags">${c.shown ? '<em class="like">💗 나를 좋아해요</em>' : ''}${c.lucky ? '<em>✨ 운명</em>' : ''}${c.again ? '<em>🔁 또 만났어요</em>' : ''}</span><span class="ft-rank on-pic">${rank(c)}<em>💞 ${compatOf(c, d)}%</em>${oriTag(c, d)}${c.badges ? `<em class="ok">✓ ${c.badges.split('\n').length}</em>` : ''}</span><div class="ft-info"><b>${esc(c.name)}${c.age ? `, <small>${esc(c.age)}</small>` : ''}</b><span>${esc(where(c))}</span>${crossTag(c)}${wishTag(c, d)}<p>${esc(shc(c, 'bio'))}</p>${tagRow(c, d)}</div></div></div>
-${ui.zap ? `<form class="ft-send zap" data-act="zap-send"><button type="button" class="ft-plus on" data-act="zap" aria-label="취소">✕</button><input placeholder="⚡ 한마디 붙이기 (안 써도 돼요)" autocomplete="off"><button aria-label="슈퍼 라이크 보내기">⚡</button></form>` : ''}<div class="ft-btns${ui.zap ? ' hide' : ''}">${d.undo ? '<button data-act="rewind" aria-label="되돌리기" title="방금 넘긴 사람 다시 보기">↩</button>' : ''}<button class="no" data-act="pass" aria-label="넘기기">✕</button><button class="zap" data-act="zap" aria-label="슈퍼 라이크" title="슈퍼 라이크 · 루비 ${COST.zap} · 무조건 이어져요">⚡</button><button class="yes" data-act="heart" aria-label="좋아요">♥</button></div>`;
+${ui.zap ? `<form class="ft-send zap" data-act="zap-send"><button type="button" class="ft-plus on" data-act="zap" aria-label="취소">✕</button><input placeholder="⚡ 한마디 붙이기 (안 써도 돼요)" autocomplete="off"><button aria-label="슈퍼 라이크 보내기">⚡</button></form>` : ''}<div class="ft-btns${ui.zap ? ' hide' : ''}">${d.undo ? '<button data-act="rewind" aria-label="되돌리기" title="방금 넘긴 사람 다시 보기">↩</button>' : ''}<button class="no" data-act="pass" aria-label="넘기기">✕</button><button class="zap" data-act="zap" aria-label="슈퍼 라이크" title="슈퍼 라이크 · 루비 ${COST.zap} · 무조건 이어져요">⚡</button><button class="yes" data-act="heart" aria-label="좋아요">♥</button></div>${isWide() ? peek(c, d) : ''}`;
 }
 // on the card only a set label shows; the profile always says it
 const oriTag = (c, d, all) => { if (!oriOn()) return ''; const o = ORIENT.find((x) => x[0] === (c.orient ?? 'open')) ?? ORIENT[3]; return all || o[0] !== 'open' ? `<em class="ft-ori${intoMe(c, d) ? '' : ' no'}">${o[1]}</em>` : ''; };
