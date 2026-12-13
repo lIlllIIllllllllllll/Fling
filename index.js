@@ -156,7 +156,7 @@ const heatLine = () => { const h = clamp(Math.round(Number(cfg().heat)) || 0, 0,
 const moodLine = (k) => MOODS[k][1][cfg().mood[k]]?.[1] ?? '';
 // 🗨 how men of his age really type in Korean; only when the texts come out in Korean
 function koVoice(p) {
-    if (!/한국|korean/i.test(outLang())) return '';
+    if (trOn() || !isKo(cfg().lang)) return '';
     const a = Number(p.age) || 30, sp = cfg().mood.speech === 'auto';
     const age = a < 28 ? 'At his age he types fast and loose: short bursts, clipped endings and light misspellings on purpose (넹, 그니까, 아 진짜?, ㄱㄱ, ㅇㅇ), ㅋㅋ freely, hardly any punctuation.'
         : a < 38 ? 'At his age he types clean but relaxed: short plain sentences, ㅋㅋ where something is funny, an occasional 아 or 음, little punctuation, nothing cutesy.'
@@ -299,7 +299,8 @@ const cut = (s, n) => { const t = String(s ?? '').replace(/\s+/g, ' ').trim(); r
 
 // ---------- 🌐 translation: with it on, the AI writes English and the screen shows the translation ----------
 const trOn = () => cfg().tr !== 'off';
-const outLang = () => (trOn() ? 'English' : cfg().lang);
+const isKo = (l) => !String(l ?? '').trim() || /한국|한글|korean|^\s*(ko|kr)\s*$/i.test(l);
+const outLang = () => (trOn() ? 'English' : String(cfg().lang ?? '').trim() || '한국어');
 let trMod = null;
 async function tr(text, to) {
     if (!trOn() || !String(text ?? '').trim()) return '';
@@ -406,15 +407,15 @@ function mergeLib() {
 // the free translator, whatever the translation setting: descriptions the user types go to the AI in English
 // 🈯 the men may text in a foreign language while the screen stays Korean: names and profiles are then shown in Korean,
 // and the AI keeps reading the originals
-const foreign = () => !trOn() && !/한국|korean/i.test(cfg().lang);
+const foreign = () => !trOn() && !isKo(cfg().lang);
 async function toKo(text) {
     if (!String(text ?? '').trim()) return '';
     try { trMod ??= await import('/scripts/extensions/translate/index.js'); return (await trMod.translate(String(text), 'ko', 'google')) || ''; } catch (e) { return ''; }
 }
 // men made before this, with foreign-language profiles, get their Korean view once
 async function koCatchUp() {
-    const d = data(false); if (!d || !foreign()) return false;
-    const l = [...d.deck, ...Object.values(d.people)].filter((c) => !c.v?.name && !c.koTried && !/[가-힣]/.test(c.name)).slice(0, 12); if (!l.length) return false;
+    const d = data(false); if (!d || !(foreign() || trOn())) return false;
+    const l = [...d.deck, ...Object.values(d.people)].filter((c) => !c.v?.name && !c.koTried && (trOn() || !/[가-힣]/.test(c.name))).slice(0, 12); if (!l.length) return false;
     for (const c of l) c.koTried = true; await showCards(l); save(); return true;
 }
 const disp = (t) => (trOn() ? tr(t) : foreign() ? toKo(t) : '');
@@ -613,7 +614,7 @@ JSON: {"world":"one English sentence naming the setting and era","app":{"what":"
     if (o?.app?.what) { const what = String(o.app.what).slice(0, 60); d.app = { what, v: await disp(what) || undefined }; }
     if (own) { const mine = cards.find((x) => x.mine) ?? cards.find((x) => x.name === own.name); if (mine) { mine.name = own.name; if (own.avatar) { const i = String(mine.img ?? '').indexOf('/pack/'); if (i >= 0) { let f = ''; try { f = decodeURIComponent(mine.img.slice(i + 6)); } catch (e) { /* odd address */ } d.usedPics = (d.usedPics ?? []).filter((x) => x !== f); } mine.img = own.avatar; delete mine.by; delete mine.faces; } if (own.ref) mine.ref = cut(own.ref, 6000); if (own.botFile) { mine.botFile = own.botFile; (d.libUsed ??= []).push(own.botFile); } else own.used = true; } }
     if (lucky && cards.length) d.lucky = false;
-    for (const c of cards) { c.liked = !!(c.mine || c.lucky) || Math.random() < clamp(.3 + .14 * fitOf(c, d) + (d.judge ? (d.judge.pass ? .06 : -.06) : 0) + .12 * fullness(d) - (aliasOn(d) ? .05 : 0) + (ratedMe(d).length ? (ratedAvg(d) - 3) * .04 : 0), .12, .85); if (!intoMe(c, d)) c.liked = false; c.shown = c.liked && Math.random() < .6; }
+    for (const c of cards) { c.liked = !!(c.mine || c.lucky) || Math.random() < clamp(.3 + .14 * fitOf(c, d) + (d.judge ? (d.judge.score >= PASS ? .06 : -.06) : 0) + .12 * fullness(d) - (aliasOn(d) ? .05 : 0) + (ratedMe(d).length ? (ratedAvg(d) - 3) * .04 : 0), .12, .85); if (!intoMe(c, d)) c.liked = false; c.shown = c.liked && Math.random() < .6; }
     for (const k of knocks) { d.people[k.id] = { ...k, like: clamp(22 + 5 * fitOf(k, d), 10, 40), msgs: [{ t: k.opener || '…', ...(k.v?.opener ? { v: k.v.opener } : {}) }], status: 'knock', unread: 1, since: now(d), sinceTurn: turnNo() }; if (k.botFile) setTimeout(() => detail(k.id), 0); toast(`💌 ${nm(k)}님이 먼저 연락했어요`); }
     return cards;
 }
@@ -1168,24 +1169,35 @@ JSON: {"replies":[{"who":"","sex":"m|f","text":""}]}`, noteFor('board'));
     done(`c:${pid}`, job); if (here() === cid) save(); render();
 }
 // 🧐 a few members of this world rate my profile
+// 🧐 grades: [lowest score, mark, name, rubies]; a better grade than ever before pays the difference, so judging again cannot be farmed
+const GRADES = [[4.8, '💎', '다이아', 100], [4.6, '💙', '사파이어', 60], [4.4, '💚', '에메랄드', 40], [4.2, '🥇', '골드', 25], [4.0, '🥈', '실버', 15], [3.5, '🥉', '브론즈', 5], [2.5, '🪨', '돌멩이', 0], [0, '🧊', '얼음', 0]];
+const gradeOf = (s) => GRADES.find(([n]) => s >= n) ?? GRADES.at(-1);
+const PASS = 3.5, MEAN = 3.2;
+// where the score stands among all members: top or bottom so many percent
+const rankOf = (s) => { const p = 1 / (1 + Math.exp(-1.702 * (s - MEAN) / .6)); return p >= .5 ? `상위 ${Math.max(1, Math.round((1 - p) * 100))}%` : `하위 ${Math.max(1, Math.round(p * 100))}%`; };
+const gradeText = (j) => { const g = gradeOf(j.score); return `${g[1]} ${j.score} · ${g[2]}`; };
+// the prize is handed over when the vote ends, not before
+function judgePay(d) { const j = d?.judge; if (!j?.gain) return 0; const n = j.gain; delete j.gain; d.rubies += n; save(); return n; }
+const judgeToast = (d) => { const j = d.judge, n = judgePay(d); toast(`🧐 ${gradeText(j)} · ${rankOf(j.score)}${j.score >= PASS ? '' : ' · 탈락'}${n ? ` · ◆ +${n}` : ''}`); };
 // 🧐 profile review: one call writes a crowd's worth of short comments; the screen then plays them as a live vote
 async function judge() {
     const d = data(); if (!d || busy('judge')) return;
-    const job = begin('judge'), cid = here(), u = myName(); ui.live = null; render();
+    const job = begin('judge'), cid = here(), u = myName(); ui.live = null; judgePay(d); render();
     try {
         const res = await ask('You write the live reactions to a new profile on the dating app Fling inside a story world. Answer with JSON only, no other text.', `Setting: ${d.world ?? cut(worldText(), 600)}
 New profile — ${u}: ${meLine({ ...d, judge: null })}
 Fling puts every new profile to a live vote: over a thousand members, men and women, rate it from 1.0 to 5.0 while comments scroll past. Write 24 of those comments in ${outLang()}, about half from men and half from women, each under an invented handle with that member's own score.
 Each comment is one very short line, a few words, the way people type into a live chat: a gut reaction to one thing they noticed — a photo, the line, the job, a detail, what is missing. Blunt, jokey, thirsty, jealous, nitpicky, bored, kind: no two alike, no full reviews, no advice paragraphs. Men and women notice different things.
-Scores are honest and spread out around what the profile deserves: an empty or lazy profile scores low; a charming one — attractive photos, wit, a vivid sense of who they are — scores high.
+Scores are honest and spread out around what the profile deserves, and members are hard to impress: the average profile on Fling lands near 3.2 and 3.5 is the pass line. An empty or lazy profile scores 1 to 2.5; a decent but ordinary one 3 to 3.6; 4 and above is only for a profile that is filled in with care — attractive photos, wit, detail, a vivid sense of who they are — and 4.6 and above is rare.
 JSON: {"reviews":[{"who":"","sex":"m|f","score":0,"text":""}]}`);
         still(cid); const o = jsonOf(res);
         const rs = await Promise.all((Array.isArray(o?.reviews) ? o.reviews : []).filter((r) => r?.text).slice(0, 30).map(async (r) => ({ who: String(r.who ?? '익명').slice(0, 24), sex: String(r.sex ?? '').toLowerCase().startsWith('f') ? 'f' : 'm', score: clamp(Math.round(Number(r.score) * 10) / 10 || 3, 1, 5), ...(await seen(String(r.text).slice(0, 200))) })));
         still(cid); if (!rs.length) throw new Error('심사평이 없어요');
         const avg = (l) => (l.length ? Math.round(l.reduce((n, r) => n + r.score, 0) / l.length * 10) / 10 : 0), fix = (v) => (d.me.auto ? clamp(v, 2.8, 3.4) : v);   // a quiz-made profile lands in the middle: nothing wrong with it, nothing that stands out
         const score = fix(avg(rs));
-        d.judge = { score, pass: score >= 3, reviews: rs, n: 1000 + Math.floor(Math.random() * 480), m: fix(avg(rs.filter((r) => r.sex === 'm')) || score), f: fix(avg(rs.filter((r) => r.sex === 'f')) || score) };
-        ui.live = { at: Date.now(), ms: 9000 + rs.length * 450, seed: Math.random() * 9 };
+        const paid = d.judgePaid ?? 0, prize = gradeOf(score)[3]; d.judgePaid = Math.max(paid, prize);
+        d.judge = { score, pass: score >= PASS, ...(prize > paid ? { gain: prize - paid } : {}), reviews: rs, n: 1000 + Math.floor(Math.random() * 480), m: fix(avg(rs.filter((r) => r.sex === 'm')) || score), f: fix(avg(rs.filter((r) => r.sex === 'f')) || score) };
+        ui.live = { cid, at: Date.now(), ms: 9000 + rs.length * 450, seed: Math.random() * 9 };
     } catch (e) { toast(`심사를 못 받았어요: ${e?.message ?? e}`); }
     done('judge', job); if (here() === cid) save(); render(); judgeLive();
 }
@@ -1193,20 +1205,20 @@ JSON: {"reviews":[{"who":"","sex":"m|f","score":0,"text":""}]}`);
 const judgeRow = (r) => `<div class="ft-jc ${r.sex ?? ''}"><small>${r.sex === 'f' ? '♀' : r.sex === 'm' ? '♂' : ''} ${esc(r.who)}</small><span>${esc(sh(r))}</span><b>★ ${r.score}</b></div>`;
 const judgeBtn = (d) => (ui.live ? '' : `<button class="ft-cta" data-act="judge">${busy('judge') ? '회원들이 프로필을 보는 중…' : d.judge ? '다시 심사받기' : '심사받기'}</button>`);
 function judgeBox(d) {
-    const j = d.judge, on = !!ui.live;
-    return `<div class="ft-jg${on ? ' live' : ''}"><div class="ft-jg-top"><b id="ft-jg-s">${on ? '0.0' : j.score}</b><small id="ft-jg-c">${on ? '투표 시작…' : j.n ? `${j.n.toLocaleString()}명 참여` : `${j.reviews.length}명 참여`}</small><em id="ft-jg-p">${on ? 'LIVE' : j.pass ? '통과' : '탈락'}</em></div><div class="ft-jg-bar"><i id="ft-jg-b" style="width:${on ? 0 : j.score * 20}%"></i><u></u></div>${j.n ? `<div class="ft-jg-mf"><span>♂ 남자 <b id="ft-jg-m">${on ? '–' : j.m}</b></span><span>♀ 여자 <b id="ft-jg-f">${on ? '–' : j.f}</b></span></div>` : ''}</div>${judgeBtn(d)}<div class="ft-jg-feed" id="ft-jg-feed">${on ? '' : j.reviews.map(judgeRow).join('')}</div>`;
+    const j = d.judge, on = !!ui.live; if (!on) judgePay(d);
+    return `<div class="ft-jg${on ? ' live' : ''}"><div class="ft-jg-top"><b id="ft-jg-s">${on ? '0.0' : j.score}</b><small id="ft-jg-c">${on ? '투표 시작…' : j.n ? `${j.n.toLocaleString()}명 참여` : `${j.reviews.length}명 참여`}</small><em id="ft-jg-p">${on ? 'LIVE' : `${gradeOf(j.score)[1]} ${gradeOf(j.score)[2]}`}</em></div><div class="ft-jg-bar"><i id="ft-jg-b" style="width:${on ? 0 : j.score * 20}%"></i><u style="left:${PASS * 20}%"></u></div>${j.n ? `<div class="ft-jg-mf"><span>♂ 남자 <b id="ft-jg-m">${on ? '–' : j.m}</b></span><span>♀ 여자 <b id="ft-jg-f">${on ? '–' : j.f}</b></span>${on ? '' : `<span class="ft-jg-rk">${rankOf(j.score)} · 평균 ${MEAN}</span>`}</div>` : ''}<div class="ft-jg-gr">${GRADES.slice(0, 6).reverse().map((g) => `<span class="${!on && gradeOf(j.score) === g ? 'on' : ''}" data-g="${g[0]}" data-tip="${g[2]} · ${g[0]}점부터 · 루비 ${g[3]}개">${g[1]}<small>${g[0].toFixed(1)}</small></span>`).join('')}</div></div>${judgeBtn(d)}<div class="ft-jg-feed" id="ft-jg-feed">${on ? '' : j.reviews.map(judgeRow).join('')}</div>`;
 }
 let judgeT = 0;
 function judgeLive() {
     clearInterval(judgeT); if (!ui.live) return;
     const step = () => {
         const L = ui.live, j = data(false)?.judge, box = $('ft-jg-feed');
-        if (!L || !j || !box || ui.edit !== 'judge' || !ui.open) { clearInterval(judgeT); if (ui.live) { ui.live = null; render(); if (j) toast(`🧐 ${j.score}점 · ${j.pass ? '통과!' : '탈락'}`); } return; }
+        if (!L || !j || !box || ui.edit !== 'judge' || !ui.open) { clearInterval(judgeT); if (ui.live) { const same = here() === ui.live.cid; ui.live = null; if (j && same) judgeToast(data(false)); render(); } return; }
         const q = clamp((Date.now() - L.at) / L.ms, 0, 1), ease = 1 - (1 - q) ** 2, t = q * 40 + L.seed;
-        if (q >= 1) { clearInterval(judgeT); ui.live = null; render(); return toast(`🧐 ${j.score}점 · ${j.pass ? '통과!' : '탈락'}`); }
+        if (q >= 1) { clearInterval(judgeT); ui.live = null; judgeToast(data(false)); return render(); }
         // early votes swing wide, later ones barely move the needle
         const sway = (k) => (Math.sin(t * 1.7 + k) + Math.sin(t * .6 + k * 2)) * .45 * (1 - ease) ** 1.5, at = (v, k) => clamp(v + sway(k), 1, 5).toFixed(1);
-        $('ft-jg-s').textContent = at(j.score, 0); $('ft-jg-b').style.width = `${at(j.score, 0) * 20}%`;
+        $('ft-jg-s').textContent = at(j.score, 0); const gNow = gradeOf(Number(at(j.score, 0)))[0]; document.querySelectorAll('#fate .ft-jg-gr span').forEach((x) => x.classList.toggle('on', Number(x.dataset.g) === gNow)); $('ft-jg-b').style.width = `${at(j.score, 0) * 20}%`;
         $('ft-jg-c').textContent = `${Math.max(1, Math.round(j.n * ease)).toLocaleString()}명 참여 중`;
         if ($('ft-jg-m')) { $('ft-jg-m').textContent = at(j.m, 2); $('ft-jg-f').textContent = at(j.f, 4); }
         const k = Math.min(j.reviews.length, Math.floor(q * (j.reviews.length + 1)));
@@ -1495,7 +1507,7 @@ function meView(d) {
     if (ui.edit === 'on') return { body: `${top('끌리는 것', `${d.want.on.length}/5`)}${chips('on', ATTR, (k) => d.want.on.includes(k))}` };
     if (ui.edit === 'off') return { body: `${top('깨는 것', `${d.want.off.length}/3`)}${chips('off', ATTR, (k) => d.want.off.includes(k))}` };
     if (ui.edit === 'secret') return { body: `${top('🤫 몰래 원하는 것', `${(d.me.secret ?? []).length}/6`, '아무에게도 안 보여요. 서로 맞물릴 때만 「서로 통해요」로 둘 다에게 보여요 (리드하기 ↔ 리드당하기처럼)')}${chips('secret', DESIRES, (k) => (d.me.secret ?? []).includes(k))}` };
-    if (ui.edit === 'judge') { const j = d.judge; return { body: `${top('🧐 프로필 심사', j && !ui.live ? `${j.score} · ${j.pass ? '통과' : '탈락'}` : '', '회원 천여 명이 실시간으로 점수를 매겨요. 3점을 넘기면 통과, 좋아요를 조금 더 받아요')}${j ? judgeBox(d) : judgeBtn(d)}` }; }
+    if (ui.edit === 'judge') { const j = d.judge; return { body: `${top('🧐 프로필 심사', j && !ui.live ? rankOf(j.score) : '', '회원 천여 명이 실시간으로 점수를 매겨요. 3.5점부터 통과, 등급이 오를 때마다 루비를 받아요 (💎 다이아는 100개)')}${j ? judgeBox(d) : judgeBtn(d)}` }; }
     if (ui.edit === 'quiz') {
         const i = ui.qi ?? 0, q = QUIZ[i];
         return { body: `${top('🎲 성향 검사', `${i + 1} / ${QUIZ.length}`, '답하면 프로필이 자동으로 채워져요. 상대에게는 「자동 작성」으로 보여요')}<div class="ft-quiz"><span><i style="width:${(i / QUIZ.length) * 100}%"></i></span><h3>${esc(q[0])}</h3>${q[1].map(([l], k) => `<button class="ft-qopt" data-act="quiz" data-k="${k}">${esc(l)}</button>`).join('')}${i ? '<button class="ft-quiet" data-act="quiz-back">‹ 이전 질문</button>' : ''}</div>` };
@@ -1583,7 +1595,7 @@ ${line('off', '깨는 것', d.want.off.length ? d.want.off.map(ko).join(' · ') 
 <div class="ft-line static"><span>나이</span>${chips('age', AGES, (k) => d.want.ages.includes(Number(k)))}</div>
 ${t.up.length ? `<p class="ft-label">요즘 취향</p><p class="ft-taste">${t.up.map((k) => `<em>${esc(ko(k))}</em>`).join('')}</p>` : ''}
 <p class="ft-label">더 보기</p>
-${line('secret', '🤫 몰래 원하는 것', (d.me.secret ?? []).length ? (d.me.secret ?? []).map((k) => DESIRES.find((x) => x[0] === k)?.[1]).join(' · ') : '골라 보기', '서로 맞물릴 때만 「서로 통해요」로 보여요')}${line('judge', '🧐 프로필 심사', d.judge ? `${d.judge.score} · ${d.judge.pass ? '통과' : '탈락'}` : '받아 보기', '회원들이 점수를 매겨요. 통과하면 좋아요 보너스')}${line('mood', '🎚 분위기', `${(TONES[s.tone] ?? TONES.normal)[0]} · 🔥 ${s.heat}`, '순한맛~미친맛, 말투 · 적극성 · 답장 길이')}${line('bible', '📖 설정집', d.bible ? '있음' : '카드 참고 중', '플링이 아는 세계 정리')}${line('quiz', '🎲 성향 검사', d.me.auto ? '다시 하기' : '자동 작성', '질문 10개로 프로필을 자동으로 채워요')}${line('hide', '🙈 비공개', HIDE.filter(([k]) => d.me.hide?.[k]).map(([, l]) => l).join(' · ') || '없음', '보여 주기 싫은 부분을 숨겨요. 점수는 내려가요')}${line('lib', '🧸 캐릭터 넣기', (lib().pics.length + lib().bots.length + d.mine.length) ? `${lib().pics.length + lib().bots.length + d.mine.length}개` : '그림 · 봇카드 · 설명', '넣어 두면 사람을 찾을 때 AI가 한 번 프로필로 만들어 카드로 띄워요')}${line('set', '⚙️ 설정', '')}` };
+${line('secret', '🤫 몰래 원하는 것', (d.me.secret ?? []).length ? (d.me.secret ?? []).map((k) => DESIRES.find((x) => x[0] === k)?.[1]).join(' · ') : '골라 보기', '서로 맞물릴 때만 「서로 통해요」로 보여요')}${line('judge', '🧐 프로필 심사', d.judge ? `${gradeText(d.judge)} · ${rankOf(d.judge.score)}` : '받아 보기', '회원들이 점수를 매겨요. 등급이 높을수록 루비를 크게 받아요')}${line('mood', '🎚 분위기', `${(TONES[s.tone] ?? TONES.normal)[0]} · 🔥 ${s.heat}`, '순한맛~미친맛, 말투 · 적극성 · 답장 길이')}${line('bible', '📖 설정집', d.bible ? '있음' : '카드 참고 중', '플링이 아는 세계 정리')}${line('quiz', '🎲 성향 검사', d.me.auto ? '다시 하기' : '자동 작성', '질문 10개로 프로필을 자동으로 채워요')}${line('hide', '🙈 비공개', HIDE.filter(([k]) => d.me.hide?.[k]).map(([, l]) => l).join(' · ') || '없음', '보여 주기 싫은 부분을 숨겨요. 점수는 내려가요')}${line('lib', '🧸 캐릭터 넣기', (lib().pics.length + lib().bots.length + d.mine.length) ? `${lib().pics.length + lib().bots.length + d.mine.length}개` : '그림 · 봇카드 · 설명', '넣어 두면 사람을 찾을 때 AI가 한 번 프로필로 만들어 카드로 띄워요')}${line('set', '⚙️ 설정', '')}` };
 }
 function render() {
     const box = $('fate'); if (!box) return;
