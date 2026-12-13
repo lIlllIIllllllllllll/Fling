@@ -977,3 +977,11 @@
 #fate .ft-jg-gr span { font-size: 1em; }
 #fate .ft-jg-gr span.on { background: var(--milk); color: var(--ink); border: var(--edge); box-shadow: var(--pop); opacity: 1; }
 #fate .ft-jg-gr span:not(.on) .ft-gem { filter: saturate(.7); }
+
+/* 🔔 플링 알림: 플링 창 위쪽(닫혀 있으면 화면 위쪽)에 뜨는 유리 알약 */
+#fate-toasts { position: fixed; z-index: 3600; translate: -50% 0; width: max-content; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; }
+#fate-toasts .ft-toast { pointer-events: auto; cursor: pointer; box-sizing: border-box; max-width: 100%; padding: 10px 18px 10px 14px; border-radius: 22px; font-size: 14.5px; font-weight: 700; line-height: 1.35; color: #3a1230; word-break: keep-all; overflow-wrap: anywhere; background: linear-gradient(180deg, rgb(255 255 255 / .94), rgb(255 230 241 / .9)); border: 1px solid rgb(255 255 255 / .9); box-shadow: 0 12px 28px -12px rgb(190 40 100 / .6), 0 2px 6px rgb(120 10 60 / .12), inset 0 1px 0 #fff; -webkit-backdrop-filter: blur(14px) saturate(1.3); backdrop-filter: blur(14px) saturate(1.3); animation: ft-toast-in .3s cubic-bezier(.2, .9, .3, 1.2); transition: opacity .25s, transform .25s; }
+#fate-toasts .ft-toast::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 9px; border-radius: 50%; background: linear-gradient(135deg, #ff86b0, #f2346b); box-shadow: 0 0 0 3px rgb(255 92 147 / .2); vertical-align: 1px; }
+#fate-toasts .ft-toast.out { opacity: 0; transform: translateY(-8px) scale(.96); }
+@keyframes ft-toast-in { from { opacity: 0; transform: translateY(-12px) scale(.94); } }
+@media (prefers-reduced-motion: reduce) { #fate-toasts .ft-toast { animation: none; } }

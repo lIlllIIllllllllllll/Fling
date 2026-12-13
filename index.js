@@ -8,7 +8,18 @@ const ctx = () => SillyTavern.getContext();
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
-const toast = (t) => { try { globalThis.toastr?.info(t, '', { timeOut: 2500, escapeHtml: true }); } catch (e) { /* no toastr */ } };
+// 🔔 Fling's own notes, in Fling's look: over the Fling window while it is open, at the top of the screen while it is closed
+function toast(t) {
+    try {
+        let host = $('fate-toasts'); if (!host) { host = document.createElement('div'); host.id = 'fate-toasts'; document.body.appendChild(host); }
+        const box = $('fate'), r = ui.open && box ? box.getBoundingClientRect() : null;
+        Object.assign(host.style, r?.width ? { left: `${r.left + r.width / 2}px`, top: `${Math.max(0, r.top) + 14}px`, maxWidth: `${Math.min(380, r.width - 28)}px` } : { left: '50%', top: '14px', maxWidth: 'min(380px, calc(100vw - 24px))' });
+        host.style.fontFamily = fontOf();
+        const el = document.createElement('div'); el.className = 'ft-toast'; el.textContent = String(t ?? ''); el.addEventListener('click', () => el.remove());
+        host.appendChild(el); while (host.childElementCount > 3) host.firstElementChild.remove();
+        setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 260); }, 3200);
+    } catch (e) { /* no screen */ }
+}
 
 // ---------- words: the English key goes to the AI, the Korean label is only shown ----------
 const TRAITS = [['kind', '다정한'], ['playful', '장난스러운'], ['calm', '차분한'], ['blunt', '무뚝뚝한'], ['shy', '수줍은'], ['bold', '적극적인'], ['witty', '웃긴'], ['serious', '진지한'], ['proud', '도도한'], ['affectionate', '애교 많은'], ['mature', '어른스러운'], ['wild', '제멋대로인'], ['smart', '똑똑한'], ['sporty', '운동하는'], ['artsy', '예술적인'], ['rich', '돈 많은'], ['homebody', '집돌이'], ['mysterious', '비밀 많은']];
@@ -682,6 +693,7 @@ async function findBots() {
 }
 async function findPeople() {
     const d = data(); if (!d || busy('find')) return;
+    if (!d.judge) { ui.view = 'me'; ui.edit = 'judge'; toast('🧐 프로필 심사를 먼저 받아 주세요'); return render(); }
     const free = findsLeft(d) > 0; if (!free && d.rubies < COST.find) return toast('오늘 무료 찾기를 다 썼어요. 루비가 모자라요');
     const job = begin('find'), cid = here(); render();
     try { const cards = await gen(5, d.royal ? '' : d.boost ? 'two or three more men' : cfg().welcome ? 'zero to two more men' : ''); d.boost = false; if (cards.length) { d.deck = cards; comeBack(d); if (free) d.finds.n++; else d.rubies -= COST.find; } else toast('사람을 못 찾았어요. 한 번 더 눌러 주세요.'); }
@@ -1309,7 +1321,7 @@ async function onStoryReply(mid, type) {
     const pool = Object.entries(d.people).filter(([id, p]) => !busy(id) && (p.status === 'match' || p.status === 'story') && !locked(d, id) && p.like >= 20 && p.msgs.slice(-2).some((m) => m.me));
     const later = (fn) => { const cid = here(); setTimeout(() => { if (here() === cid) fn(); }, 6000 + Math.random() * 6000); };
     if (s.ping && pool.length && Math.random() < .12) { const id = pool[Math.floor(Math.random() * pool.length)][0]; return later(() => { if (!busy(id)) reply(id, true); }); }
-    if (s.welcome && !d.royal && !busy('find') && Math.random() < .06) later(async () => { try { await gen(0, 'one man'); save(); render(); badge(); } catch (e) { /* next time */ } });
+    if (s.welcome && d.judge && !d.royal && !busy('find') && Math.random() < .06) later(async () => { try { await gen(0, 'one man'); save(); render(); badge(); } catch (e) { /* next time */ } });
 }
 
 // ---------- screen ----------
@@ -1408,7 +1420,7 @@ function meetView(d) {
     if (d.cold) return `<div class="ft-match"><div class="ft-pair one"><span>${pic(d.cold)}</span></div><h3>아직 답이 없어요</h3><p>${esc(nm(d.cold))}님은 좋아요를 누르지 않았어요</p><button class="ft-cta wide" data-act="cold-go">먼저 연락하기 · ${ruby(COST.zap)}</button><button class="ft-quiet" data-act="cold-skip">넘어가기</button></div>`;
     if (busy('find')) return `<div class="ft-empty">${HEARTS(true)}<h3>둘러보는 중</h3><p>근처에 누가 있나 보고 있어요</p></div>`;
     const c = d.deck[0];
-    if (!c) return `<div class="ft-empty">${HEARTS(false)}<h3>오늘은 누구랑 이어질까</h3><p>${d.app?.what ? esc(d.app.v ?? d.app.what) : '이 세계의 사람들을 만나 보세요'}</p><button class="ft-cta wide" data-act="find">새 사람 찾기${findsLeft(d) ? '' : ` · ${ruby(COST.find)}`}</button><small class="ft-left">${findsLeft(d) ? `오늘 무료 ${findsLeft(d)}번 남음` : '오늘 무료 찾기를 다 썼어요'}</small><button class="ft-chip" data-act="bots">🎁 기부 캐릭터 둘러보기 · AI 호출 없음</button>${d.undo ? '<button class="ft-quiet" data-act="rewind">↩ 방금 넘긴 사람 다시 보기</button>' : ''}</div>`;
+    if (!c) return `<div class="ft-empty">${HEARTS(false)}<h3>오늘은 누구랑 이어질까</h3><p>${d.app?.what ? esc(d.app.v ?? d.app.what) : '이 세계의 사람들을 만나 보세요'}</p>${d.judge ? `<button class="ft-cta wide" data-act="find">새 사람 찾기${findsLeft(d) ? '' : ` · ${ruby(COST.find)}`}</button><small class="ft-left">${findsLeft(d) ? `오늘 무료 ${findsLeft(d)}번 남음` : '오늘 무료 찾기를 다 썼어요'}</small>` : '<button class="ft-cta wide" data-act="need-judge">🧐 프로필 심사 받고 시작하기</button><small class="ft-left">심사를 받아야 새 사람을 찾을 수 있어요</small>'}<button class="ft-chip" data-act="bots">🎁 기부 캐릭터 둘러보기 · AI 호출 없음</button>${d.undo ? '<button class="ft-quiet" data-act="rewind">↩ 방금 넘긴 사람 다시 보기</button>' : ''}</div>`;
     const deal = ui.dealt; ui.dealt = false;
     return `<div class="ft-deck">${d.deck[1] ? `<div class="ft-under">${pic(d.deck[1])}</div>` : ''}<div class="ft-card${ui.more ? ' more' : ''}${deal ? ' deal' : ''}" data-act="more">${pic(c, false, false, phAt(c))}${phBar(c)}<span class="ft-flags">${c.shown ? '<em class="like">💗 나를 좋아해요</em>' : ''}${c.lucky ? '<em>✨ 운명</em>' : ''}${c.again ? '<em>🔁 또 만났어요</em>' : ''}</span><span class="ft-rank on-pic"><em>💞 ${compatOf(c, d)}%</em>${oriTag(c, d)}</span><div class="ft-info"><b>${esc(nm(c))}${c.age ? `, <small>${esc(c.age)}</small>` : ''}</b><span>${esc(where(c))}</span>${crossTag(c)}${wishTag(c, d)}<p>${esc(shc(c, 'bio'))}</p>${tagRow(c, d)}</div></div></div>
 ${ui.zap ? `<form class="ft-send zap" data-act="zap-send"><button type="button" class="ft-plus on" data-act="zap" aria-label="취소">✕</button><input placeholder="⚡ 한마디 붙이기 (안 써도 돼요)" autocomplete="off"><button aria-label="슈퍼 라이크 보내기">⚡</button></form>` : ''}<div class="ft-btns${ui.zap ? ' hide' : ''}">${d.undo ? '<button data-act="rewind" aria-label="되돌리기" title="방금 넘긴 사람 다시 보기">↩</button>' : ''}<button class="no" data-act="pass" aria-label="넘기기">✕</button><button class="zap" data-act="zap" aria-label="슈퍼 라이크" title="슈퍼 라이크 · 루비 ${COST.zap} · 무조건 이어져요">⚡</button><button class="yes" data-act="heart" aria-label="좋아요">♥</button><button data-act="card-keep" data-k="${c.id}" aria-label="카드 저장" title="카드 저장 · 다른 챗에서도 불러올 수 있어요">💾</button></div>${isWide() ? peek(c, d) : ''}`;
@@ -1574,7 +1586,7 @@ ${[['ping', '먼저 연락 옴', '본편 답이 온 뒤 가끔 이어진 사람�
     const t = tasteWords(d), line = (k, label, val, tip = '') => `<button class="ft-line" data-act="edit" data-k="${k}"${tip ? ` data-tip="${esc(tip)}"` : ''}><span>${label}</span><b>${esc(val)}</b><i>›</i></button>`;
     const full = Math.round(fullness(d) * 100), rv = ratedMe(d);
     const quizCard = !d.me.auto && full < 30 ? '<button class="ft-quizcard" data-act="quiz-start"><b>🎲 1분 성향 검사로 자동 작성</b><small>질문 10개에 답하면 프로필이 채워져요</small></button>' : '';
-    return { body: `${quizCard}<div class="ft-full" data-tip="많이 채울수록 좋아요를 더 받아요"><b>프로필 완성도 ${full}%${d.me.auto ? ' <em class="ft-auto">🎲 자동 작성</em>' : ''}${d.me.hide?.all ? ' <em class="ft-auto">🙈 비공개</em>' : ''}</b><span><i style="width:${full}%"></i></span></div>
+    return { body: `${d.judge ? line('judge', '🧐 프로필 심사', `${gradeText(d.judge)} · ${rankOf(d.judge.score)}`, '회원들이 점수를 매겨요. 등급이 높을수록 루비를 크게 받아요') : '<button class="ft-quizcard" data-act="edit" data-k="judge"><b>🧐 프로필 심사 받기</b><small>심사를 받아야 새 사람을 찾을 수 있어요. 등급이 높을수록 루비를 크게 받아요</small></button>'}${quizCard}<div class="ft-full" data-tip="많이 채울수록 좋아요를 더 받아요"><b>프로필 완성도 ${full}%${d.me.auto ? ' <em class="ft-auto">🎲 자동 작성</em>' : ''}${d.me.hide?.all ? ' <em class="ft-auto">🙈 비공개</em>' : ''}</b><span><i style="width:${full}%"></i></span></div>
 ${line('saved', '💾 저장한 프로필', (cfg().meSaved ?? []).length ? `${cfg().meSaved.length}개` : '저장 · 불러오기', '지금 프로필을 저장해 두면 다른 챗에서 그대로 불러올 수 있어요')}
 ${line('cards', '💾 저장한 카드', (cfg().cardSaved ?? []).length ? `${cfg().cardSaved.length}명` : '저장 · 불러오기', '마음에 든 사람 카드를 저장해 두면 다른 챗에서도 만날 수 있어요')}
 <label class="ft-field"><span>플링 이름</span><input data-me="name" value="${esc(d.me.name ?? '')}" placeholder="${d.me.alias ? '가명 · 별명을 적어 주세요' : esc(c.name1)}"></label>
@@ -1598,7 +1610,7 @@ ${line('off', '깨는 것', d.want.off.length ? d.want.off.map(ko).join(' · ') 
 <div class="ft-line static"><span>나이</span>${chips('age', AGES, (k) => d.want.ages.includes(Number(k)))}</div>
 ${t.up.length ? `<p class="ft-label">요즘 취향</p><p class="ft-taste">${t.up.map((k) => `<em>${esc(ko(k))}</em>`).join('')}</p>` : ''}
 <p class="ft-label">더 보기</p>
-${line('secret', '🤫 몰래 원하는 것', (d.me.secret ?? []).length ? (d.me.secret ?? []).map((k) => DESIRES.find((x) => x[0] === k)?.[1]).join(' · ') : '골라 보기', '서로 맞물릴 때만 「서로 통해요」로 보여요')}${line('judge', '🧐 프로필 심사', d.judge ? `${gradeText(d.judge)} · ${rankOf(d.judge.score)}` : '받아 보기', '회원들이 점수를 매겨요. 등급이 높을수록 루비를 크게 받아요')}${line('mood', '🎚 분위기', `${(TONES[s.tone] ?? TONES.normal)[0]} · 🔥 ${s.heat}`, '순한맛~미친맛, 말투 · 적극성 · 답장 길이')}${line('bible', '📖 설정집', d.bible ? '있음' : '카드 참고 중', '플링이 아는 세계 정리')}${line('quiz', '🎲 성향 검사', d.me.auto ? '다시 하기' : '자동 작성', '질문 10개로 프로필을 자동으로 채워요')}${line('hide', '🙈 비공개', HIDE.filter(([k]) => d.me.hide?.[k]).map(([, l]) => l).join(' · ') || '없음', '보여 주기 싫은 부분을 숨겨요. 점수는 내려가요')}${line('lib', '🧸 캐릭터 넣기', (lib().pics.length + lib().bots.length + d.mine.length) ? `${lib().pics.length + lib().bots.length + d.mine.length}개` : '그림 · 봇카드 · 설명', '넣어 두면 사람을 찾을 때 AI가 한 번 프로필로 만들어 카드로 띄워요')}${line('set', '⚙️ 설정', '')}` };
+${line('secret', '🤫 몰래 원하는 것', (d.me.secret ?? []).length ? (d.me.secret ?? []).map((k) => DESIRES.find((x) => x[0] === k)?.[1]).join(' · ') : '골라 보기', '서로 맞물릴 때만 「서로 통해요」로 보여요')}${line('mood', '🎚 분위기', `${(TONES[s.tone] ?? TONES.normal)[0]} · 🔥 ${s.heat}`, '순한맛~미친맛, 말투 · 적극성 · 답장 길이')}${line('bible', '📖 설정집', d.bible ? '있음' : '카드 참고 중', '플링이 아는 세계 정리')}${line('quiz', '🎲 성향 검사', d.me.auto ? '다시 하기' : '자동 작성', '질문 10개로 프로필을 자동으로 채워요')}${line('hide', '🙈 비공개', HIDE.filter(([k]) => d.me.hide?.[k]).map(([, l]) => l).join(' · ') || '없음', '보여 주기 싫은 부분을 숨겨요. 점수는 내려가요')}${line('lib', '🧸 캐릭터 넣기', (lib().pics.length + lib().bots.length + d.mine.length) ? `${lib().pics.length + lib().bots.length + d.mine.length}개` : '그림 · 봇카드 · 설명', '넣어 두면 사람을 찾을 때 AI가 한 번 프로필로 만들어 카드로 띄워요')}${line('set', '⚙️ 설정', '')}` };
 }
 function render() {
     const box = $('fate'); if (!box) return;
@@ -1607,7 +1619,7 @@ function render() {
     box.classList.toggle('open', ui.open); box.classList.toggle('side', cfg().place === 'side'); box.classList.toggle('wide', wide); if (!ui.open) return;
     applyFont(box);
     const d = data();
-    if (!d) { box.classList.remove('full'); box.innerHTML = '<header><span class="ft-logo">fling</span><button class="ft-x" data-act="close" aria-label="닫기">✕</button></header><div class="ft-body"><div class="ft-empty"><p>채팅을 먼저 열어 주세요</p></div></div>'; return; }
+    if (!d) { box.classList.remove('full', 'wide'); box.innerHTML = '<header><span class="ft-logo">fling</span><button class="ft-x" data-act="close" aria-label="닫기">✕</button></header><div class="ft-body"><div class="ft-empty"><p>채팅을 먼저 열어 주세요</p></div></div>'; return; }
     const TITLE = { talk: '대화', board: '게시판', me: '나', ruby: '루비', surf: '서핑' };
     // big screen: the talk tab opens on the latest conversation instead of an empty half
     if (wide && ui.view === 'talk' && !ui.who) ui.who = Object.values(d.people).filter((p) => p.status !== 'gone').sort((x, y) => (y.at ?? 0) - (x.at ?? 0))[0]?.id ?? '';
@@ -1650,9 +1662,11 @@ function render() {
     badge();
 }
 // a chosen font is loaded once from the web; a typed name uses whatever the computer has
+const fontName = () => { const s = cfg(); return s.fontName.trim() || (s.font === 'theme' ? '' : s.font || 'FateParkDahyeon'); };
+const fontOf = () => { const name = fontName(); return name ? `"${name.replace(/"/g, '')}", sans-serif` : ''; };
 function applyFont(box) {
-    const s = cfg(), web = !s.fontName.trim() && s.font && s.font !== 'theme', name = s.fontName.trim() || (s.font === 'theme' ? '' : s.font || 'FateParkDahyeon');
-    box.style.fontFamily = name ? `"${name.replace(/"/g, '')}", sans-serif` : '';
+    const s = cfg(), web = !s.fontName.trim() && s.font && s.font !== 'theme', name = fontName();
+    box.style.fontFamily = fontOf();
     box.classList.toggle('hand', name === 'FateParkDahyeon');
     if (web && !$(`fate-font-${s.font.replace(/\W/g, '')}`)) {
         const l = document.createElement('link'); l.id = `fate-font-${s.font.replace(/\W/g, '')}`; l.rel = 'stylesheet';
@@ -1782,6 +1796,7 @@ function onClick(e) {
     else if (act === 'wealth') { d.me.wealth = d.me.wealth === k ? '' : k; save(); }
     else if (act === 'secret') { d.me.secret ??= []; toggleIn(d.me.secret, k, 6); save(); }
     else if (act === 'judge') return judge();
+    else if (act === 'need-judge') { ui.view = 'me'; ui.edit = 'judge'; }
     else if (act === 'cat-add') { const v = (n) => document.querySelector(`#fate [data-catnew="${n}"]`)?.value ?? ''; if (!v('name').trim()) return toast('항목 이름을 적어 주세요'); catAdd(v('name'), v('mine')); }
     else if (act === 'cat-del') { if (globalThis.confirm && !globalThis.confirm('이 항목을 지울까요?')) return; d.cats = cats(d).filter((x) => x.id !== k); save(); setStory(); }
     else if (act === 'me-save') { const s = cfg(), label = (d.me.name?.trim() || myName()) + (d.me.bio ? ` · ${cut(d.me.bio, 14)}` : ''); s.meSaved = [{ label, me: JSON.parse(JSON.stringify(d.me)), want: JSON.parse(JSON.stringify(d.want)), at: Date.now() }, ...(s.meSaved ?? [])].slice(0, 12); saveCfg(); toast('💾 프로필을 저장했어요'); }
