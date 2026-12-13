@@ -800,3 +800,4 @@
     #fate.wide header { padding-left: 20px; padding-right: 20px; }
     #fate.wide .ft-body { padding-left: 20px; padding-right: 20px; }
 }
+#fate em.ft-ori.no { opacity: .55; text-decoration: line-through; }
