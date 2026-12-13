@@ -1880,7 +1880,7 @@ function render() {
     const main = `<header>${head}<button class="ft-x" data-act="close" aria-label="닫기">✕</button></header>${inote}<div class="ft-body ft-v-${first ? 'first' : ce ? 'cedit' : ui.view}">${v.body}</div>${v.foot ?? ''}`;
     const keepY = ui.del ? box.querySelector('.ft-thread')?.parentElement?.scrollTop ?? null : null;
     // the same page redrawn (a button, a toggle, an answer arriving) stays where it was scrolled to
-    const SCROLLERS = ['.ft-body', '.ft-list', '.ft-pcol', '.ft-rscroll'], page = [where, ui.prof, ui.album, ui.match, first, wide].join('|');
+    const SCROLLERS = ['.ft-body', '.ft-list', '.ft-pcol', '.ft-rscroll'], page = [ui.view, ui.who, ui.note, ui.edit, ui.cedit, ui.prof, ui.album, ui.match, first, wide].join('|');   // opening a post's comments, an attachment or a note box is still the same page
     const ys = box.dataset.page === page ? SCROLLERS.map((q) => box.querySelector(q)?.scrollTop ?? 0) : null;
     box.innerHTML = wide ? `${nav}<div class="ft-main">${main}</div>` : `${main}${nav}`;
     box.dataset.page = page;
