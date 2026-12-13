@@ -373,7 +373,7 @@ async function rawBible() {
 }
 // 📚 my own profile, written once from a lorebook: only what I would put on a public dating profile
 async function meFromBook() {
-    const d = data(), c = ctx(), name = ui.ref?.book; if (!d || busy('mebook')) return; if (!name) return toast('로어북을 골라 주세요');
+    const d = data(), c = ctx(), name = ui.myBook; if (!d || busy('mebook')) return; if (!name) return toast('로어북을 골라 주세요');
     const job = begin('mebook'), cid = here(), u = c.name1; render();
     try {
         const t = bookText(await c.loadWorldInfo(name)); if (!t) throw new Error('읽을 내용이 없어요');
@@ -416,6 +416,10 @@ function worldText() {
     return out.join('\n') || 'No story yet: a present-day city.';
 }
 const list = (a) => (a?.length ? a.join(', ') : 'nothing chosen');
+// the one-line setting Fling remembers was written either for the story's world or for Fling on its own; after switching, the other one no longer applies
+const sameMode = (d) => !!d?.worldSolo === !!cfg().solo;
+const worldOf = (d) => (d?.world && sameMode(d) ? d.world : null);
+const worldOr = (d) => worldOf(d) ?? (cfg().solo ? 'a present-day big city' : 'the world of the current story');
 function tasteWords(d) {
     const e = Object.entries(d.taste).filter(([, v]) => v), up = e.filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k]) => k), down = e.filter(([, v]) => v < 0).sort((a, b) => a[1] - b[1]).slice(0, 3).map(([k]) => k);
     return { up, down };
@@ -733,12 +737,12 @@ JSON: {"world":"one English sentence naming the setting and era","app":{"what":"
     still(cid);
     const o = jsonOf(res), arr = (v) => (Array.isArray(v) ? v : []).filter((x) => x?.name).slice(0, 6).map(norm).map((x) => dress(x, d));
     const cards = await showCards(arr(o?.cards)), knocks = await showCards(arr(o?.knocks).filter((k) => intoMe(k, d)).slice(0, 2));
-    if (o?.world) d.world = String(o.world).slice(0, 300);
+    if (o?.world) { d.world = String(o.world).slice(0, 300); d.worldSolo = !!cfg().solo; }
     if (o?.app?.what) { const what = String(o.app.what).slice(0, 60); d.app = { what, v: await disp(what) || undefined }; }
     if (own) { const mine = cards.find((x) => x.mine) ?? cards.find((x) => x.name === own.name); if (mine) { mine.name = own.name; if (own.avatar) { const i = String(mine.img ?? '').indexOf('/pack/'); if (i >= 0) { let f = ''; try { f = decodeURIComponent(mine.img.slice(i + 6)); } catch (e) { /* odd address */ } d.usedPics = (d.usedPics ?? []).filter((x) => x !== f); } mine.img = own.avatar; delete mine.by; delete mine.faces; } if (own.ref) mine.ref = cut(own.ref, 6000); if (own.botFile) { mine.botFile = own.botFile; (d.libUsed ??= []).push(own.botFile); } else own.used = true; } }
     if (lucky && cards.length) d.lucky = false;
     for (const c of cards) { c.liked = !!(c.mine || c.lucky) || Math.random() < clamp(.3 + .14 * fitOf(c, d) + (d.judge ? (d.judge.score >= PASS ? .06 : -.06) : 0) + .12 * fullness(d) - (aliasOn(d) ? .05 : 0) + (ratedMe(d).length ? (ratedAvg(d) - 3) * .04 : 0), .12, .85); if (!intoMe(c, d)) c.liked = false; c.shown = c.liked && Math.random() < .6; }
-    for (const k of knocks) { d.people[k.id] = { ...k, like: clamp(12 + 3 * fitOf(k, d), 6, 24), msgs: [{ t: k.opener || '…', ...(k.v?.opener ? { v: k.v.opener } : {}) }], status: 'knock', unread: 1, since: now(d), sinceTurn: turnNo() }; if (k.botFile) setTimeout(() => detail(k.id), 0); toast(`💌 ${nm(k)}님이 먼저 연락했어요`); }
+    for (const k of knocks) { d.people[k.id] = { ...k, like: clamp(12 + 3 * fitOf(k, d), 8, 24), msgs: [{ t: k.opener || '…', ...(k.v?.opener ? { v: k.v.opener } : {}) }], status: 'knock', unread: 1, since: now(d), sinceTurn: turnNo() }; if (k.botFile) setTimeout(() => detail(k.id), 0); toast(`💌 ${nm(k)}님이 먼저 연락했어요`); }
     return cards;
 }
 // test view: the donated characters straight from their card files, no AI involved
@@ -816,7 +820,7 @@ async function findPeople() {
 // he joins the chat list; cold = he never liked you and you paid to reach him anyway
 function matchWith(c, d, cold = false, boost = 0) {
     const fit = fitOf(c, d);
-    d.people[c.id] = { ...c, like: cold ? 4 : clamp(8 + 3 * fit + boost - (aliasOn(d) ? 2 : 0), 3, 22), msgs: [], status: 'match', unread: 0, at: Date.now(), since: now(d), sinceTurn: turnNo(), ...(cold ? { cold: true } : {}) };
+    d.people[c.id] = { ...c, like: cold ? 6 : clamp(9 + 3 * fit + boost - (aliasOn(d) ? 2 : 0), 7, 22), msgs: [], status: 'match', unread: 0, at: Date.now(), since: now(d), sinceTurn: turnNo(), ...(cold ? { cold: true } : {}) };
     if (!cold && c.opener && (c.shown || Math.random() < .5)) { d.people[c.id].msgs.push({ t: c.opener, ...(c.v?.opener ? { v: c.v.opener } : {}) }); d.people[c.id].unread = 1; }
     ui.match = c.id;
 }
@@ -963,7 +967,7 @@ const sharedHob = (p, d) => (hid(d, 'hobby') ? [] : (p.hobbies ?? []).filter((k)
 const hobEn = (ks) => (ks ?? []).map((k) => HOBBY.find((x) => x[0] === k)?.[2]).filter(Boolean);
 function manText(p, d) {
     const u = myName();
-    return `Setting: ${d.world ?? 'the world of the current story'}. Fling there: ${d.app?.what ?? 'a dating app'}.
+    return `Setting: ${worldOr(d)}. Fling there: ${(sameMode(d) && d.app?.what) || 'a dating app'}.
 You: ${p.name}${p.age ? `, ${p.age}` : ''}${p.job ? `, ${p.job}` : ''}${p.wealth ? `, means: ${p.wealth}` : ''}. ${p.core}${p.wants || p.wish ? ` On Fling for: ${[wishOf(p.wish)?.[2], p.wants].filter(Boolean).join('; ')}.` : ''}${sheetText(p)}${orientText(p, d)}${catLine(p, d) ? `\nAlso on your profile: ${catLine(p, d)}.` : ''}${crossOn() && p.crossed ? `\nYou and ${u} have crossed paths before without talking: ${p.crossed}.` : ''}${shared(p, d).length ? `\nFling told you both that your secret desires fit: ${shared(p, d).map((k) => (FITS[k] ? `you want ${desEn(k)}, ${u} wants ${desEn(FITS[k])}` : `both of you want ${desEn(k)}`)).join('; ')}. Neither of you sees the other's other secret choices.` : ''}${p.night ? '\nThis chat is set to Tonight Only: Fling deletes it by morning, and you both know it. No tomorrow and no strings, so there is no point holding back.' : ''}${p.cold ? `\nYou never liked ${u} back on Fling; ${u} paid to reach you anyway. You owe them nothing and start out a little reserved.` : ''}${p.memo ? `\nWhat you remember of the two of you from before this stretch of the thread: ${p.memo}` : ''}
 Your profile line: ${p.bio}${(p.private ?? []).length ? `\nYou keep these off your public profile on purpose: ${p.private.map((k) => ({ vitals: 'your personal details', prompts: 'your profile answers', likes: 'what you like and dislike', ideal: 'what you want in a partner' })[k]).join(', ')}. You may tell ${myName()} in your own time, once you trust them.` : ''}
 Your traits: ${list(p.tags)}${p.type ? `; type: ${p.type}` : ''}.${hobEn(p.hobbies).length ? ` Interests on your profile: ${hobEn(p.hobbies).join(', ')}${hobEn(sharedHob(p, d)).length ? `; Fling shows that ${u} lists ${hobEn(sharedHob(p, d)).join(', ')} too` : ''}.` : ''} You are drawn to: ${list(p.on)}. You are put off by: ${list(p.off)}.
@@ -1190,7 +1194,7 @@ async function surfStart() {
     const d = data(); if (!d || busy('surf') || d.royal) return;
     const job = begin('surf'), cid = here(); d.surf = null; render();
     try {
-        const res = await ask('You play an anonymous stranger on Surf, the random chat inside the dating app Fling. Answer with JSON only, no other text.', `Setting: ${d.world ?? cut(worldText(), 600)}
+        const res = await ask('You play an anonymous stranger on Surf, the random chat inside the dating app Fling. Answer with JSON only, no other text.', `Setting: ${worldOf(d) ?? cut(worldText(), 600)}
 Surf is the lawless corner of an adults-only app: two people paired at random, no names, no profiles, no moderation, nothing to lose. Hardly anyone there is decent. Most are foul-mouthed, horny, drunk, bored, trolling, creepy, unhinged, preachy, running a scam or spoiling for a fight, and they open with whatever is on their mind, however outrageous; one in ten is disarmingly sincere. Invent one such adult man who lives in this world. He usually speaks first, with whatever is on his mind and not with an advert for himself. Write his texts in ${outLang()}.
 ${NET_VOICE}
 JSON: {"core":"two English sentences: who he is, his mood, and what he wants from Surf right now","say":[zero to two opening texts]}`, noteFor('surf'));
@@ -1219,7 +1223,7 @@ async function blindReply(key) {
 You know nothing about the other person except what they type. No names unless given.
 You owe them nothing and hold nothing back: swear, proposition, insult, mock, overshare, ramble, flirt badly, go cold, or warm up if they somehow earn it. You do not turn polite because they are. When you are bored, offended or done, leave mid-conversation, often with a parting shot; most chats here end that way.\n${NET_VOICE}` : `${b.mine && b.pub ? `${myName()} wrote this post openly on Fling's board, under their own profile: "${b.post}". You read it, looked at their profile (${meLine(d)}) and sent them a note. You know their name and everything on that profile, so you never ask what it already says; you react to it. You yourself stay anonymous to them for now.` : b.mine ? `The other person wrote this anonymous post on Fling's board: "${b.post}". You read it and sent them a blind note.` : `You wrote this anonymous post on Fling's board as "${b.who}": "${b.post}". The other person read it and sent you a blind note.`}${b.core ? `\nWho you really are: ${b.core}` : ''}
 ${b.mine && b.pub ? `Your own name, profile and photo stay hidden from ${myName()}; they know only what you type, and you may be making some of it up. Be who you are: curious, flirty, guarded, teasing, honest or not.` : 'Blind notes hide everything: neither of you sees the other\'s name, profile or photo. You know only what they type, and they may be making all of it up; so may you. Be who you are: curious, flirty, guarded, teasing, honest or not.'}\n${NET_VOICE}`;
-        const res = await ask(surf ? 'You play an anonymous stranger on Surf, the random chat inside the dating app Fling. Stay him. Answer with JSON only, no other text.' : 'You are an anonymous man trading blind notes with a stranger on the anonymous board of the dating app Fling. Stay him. Answer with JSON only, no other text.', `Setting: ${d.world ?? cut(worldText(), 600)}
+        const res = await ask(surf ? 'You play an anonymous stranger on Surf, the random chat inside the dating app Fling. Stay him. Answer with JSON only, no other text.' : 'You are an anonymous man trading blind notes with a stranger on the anonymous board of the dating app Fling. Stay him. Answer with JSON only, no other text.', `Setting: ${worldOf(d) ?? cut(worldText(), 600)}
 ${who}
 
 Thread (oldest first):
@@ -1313,7 +1317,7 @@ async function boardMore() {
         const got = new Set(), all = [...Object.values(d.people).filter((p) => p.status !== 'gone'), ...d.deck, ...(d.passed ?? [])].filter((x) => x.name && !got.has(x.name) && got.add(x.name));
         const hot = all.sort((a, b) => (Number(b.rating) || 3) - (Number(a.rating) || 3) + Math.random() - .5).slice(0, 8).map((p) => `${p.name}${p.age ? `, ${p.age}` : ''}${p.job ? `, ${p.job}` : ''}${p.bio ? ` — "${cut(p.bio, 60)}"` : ''}`);
         const u = myName();
-        const res = await ask('You write the anonymous board of the dating app Fling inside a story world. Answer with JSON only, no other text.', `Setting: ${d.world ?? cut(worldText(), 600)}
+        const res = await ask('You write the anonymous board of the dating app Fling inside a story world. Answer with JSON only, no other text.', `Setting: ${worldOf(d) ?? cut(worldText(), 600)}
 The board is where Fling's users post without names: confessions, rants about bad dates and ghosting, bragging, thirst, warnings about particular men, questions nobody should ask, drunk posts, petty fights in the comments. Nobody is polite because nobody is named. Every post sounds like a different person.
 ${NET_VOICE} ${BOARD_RAW} Comments under posts are mostly one-liners.
 Men on Fling lately, whose cards everyone has been swiping on: ${list(hot)}. Only one or two posts are about one of them by name — gushing over a hot one, a date that went well or badly, a warning, a sighting around town, a fight in the comments over who saw him first — written by other users who matched or met him. All the other posts are about people who are not on that list at all (unnamed dates, exes, strangers, the writers themselves) and about life on the app in general. No post ever mentions ${u}.
@@ -1349,7 +1353,7 @@ async function post(text, pub = false) {
     try {
         const m = t ? await mine(t) : { t: '', v: '' }, capEn = hasPh && look ? (trOn() ? await tr(look, 'en') : '') || await toEn(look) || look : '', lookEn = img ? photoEn(seenB, capEn) : capEn;
         const said = `"${m.t}"${hasPh ? ` with a photo attached (${lookEn})` : ''}`;
-        const res = await ask('You write the reactions to a post on the anonymous board of the dating app Fling. Answer with JSON only, no other text.', `Setting: ${d.world ?? 'the world of the current story'}
+        const res = await ask('You write the reactions to a post on the anonymous board of the dating app Fling. Answer with JSON only, no other text.', `Setting: ${worldOr(d)}
 ${pub ? `${myName()} posted this openly under their own Fling profile (${meLine(d)}): ${said}
 Other users, men and women both, react under invented handles; they all see who wrote it and may react to ${myName()} as a person, flirting with or judging them.` : `Someone posted this without a name: ${said}
 Other users, men and women both, react under invented handles; they do not know who wrote it.`} Mark each comment with the writer's sex. Reactions are honest: a dull post gets little, a good one more; a photo gets reactions to what it shows; comments tease, joke, agree, ask something nosy, pile on or are rude, and only now and then one flirts. ${NET_VOICE} ${BOARD_RAW} Write comments in ${outLang()}.
@@ -1379,7 +1383,7 @@ async function boardTalk(pid, ci) {
     try {
         const mineLast = (c.re ?? []).filter((r) => r.me).at(-1) ?? c;
         const thread = p.comments.map((x, i) => `${i === ci ? '>> ' : ''}${x.me ? 'the user' : x.who}: ${cut(x.t, 400)}${(x.re ?? []).map((r) => `\n    reply — ${r.me ? 'the user' : r.who}: ${cut(r.t, 300)}`).join('')}`).join('\n');
-        const res = await ask('You write replies in the comment thread of a post on the anonymous board of the dating app Fling. Answer with JSON only, no other text.', `Setting: ${d.world ?? cut(worldText(), 600)}
+        const res = await ask('You write replies in the comment thread of a post on the anonymous board of the dating app Fling. Answer with JSON only, no other text.', `Setting: ${worldOf(d) ?? cut(worldText(), 600)}
 The post${p.mine ? (p.pub ? ', written openly by the user under their own Fling profile' : ', written anonymously by the user') : ` by ${p.who}`}: "${cut(p.t, 1500)}"${p.img ? ` [with a photo: ${cut(p.lookEn || p.look, 200)}]` : ''}
 Comments (the thread marked >> is the one being answered):
 ${thread}
@@ -1411,7 +1415,7 @@ async function judge() {
     const d = data(); if (!d || busy('judge')) return;
     const job = begin('judge'), cid = here(), u = myName(); ui.live = null; judgePay(d); render();
     try {
-        const res = await ask('You write the live reactions to a new profile on the dating app Fling inside a story world. Answer with JSON only, no other text.', `Setting: ${d.world ?? cut(worldText(), 600)}
+        const res = await ask('You write the live reactions to a new profile on the dating app Fling inside a story world. Answer with JSON only, no other text.', `Setting: ${worldOf(d) ?? cut(worldText(), 600)}
 New profile — ${u}: ${meLine({ ...d, judge: null })}
 Fling puts every new profile to a live vote: over a thousand members, men and women, rate it from 1.0 to 5.0 while comments scroll past. Write 24 of those comments in ${outLang()}, about half from men and half from women, each under an invented handle with that member's own score.
 Each comment is one very short line, a few words, the way people type into a live chat: a gut reaction to one thing they noticed — a photo, the line, the job, a detail, what is missing. Blunt, jokey, thirsty, jealous, nitpicky, bored, kind: no two alike, no full reviews, no advice paragraphs. Men and women notice different things.
@@ -1767,7 +1771,7 @@ ${cats(d).map((k) => `<div class="ft-line static"><span>${esc(nm(k))}</span><inp
 ${list.map((x, i) => `<div class="ft-line static"><span class="ft-av">${x.me?.pics?.[0]?.img ? `<img src="${esc(x.me.pics[0].img)}" alt="">` : '🙂'}</span><b>${esc(x.label)}</b><button class="ft-chip" data-act="me-load" data-k="${i}">불러오기</button><button class="ft-mini" data-act="me-del" data-k="${i}" aria-label="지우기">✕</button></div>`).join('') || '<p class="ft-sys">아직 저장한 프로필이 없어요</p>'}` }; }
     if (ui.edit === 'cards') { const list = cfg().cardSaved ?? []; return { body: `${top('💾 저장한 카드', '', '모든 챗에서 같이 써요. 불러오면 만나기 맨 앞에 떠요')}
 ${list.map((x, i) => `<div class="ft-line static"><span class="ft-av">${pic(x, true)}</span><b>${esc(nm(x))}${x.age ? `, ${esc(x.age)}` : ''}</b><button class="ft-chip" data-act="card-load" data-k="${i}">불러오기</button><button class="ft-mini" data-act="card-del" data-k="${i}" aria-label="지우기">✕</button></div>`).join('') || '<p class="ft-sys">아직 저장한 카드가 없어요. 만나기의 💾 나 대화방 ⋯ 메뉴에서 저장해요</p>'}` }; }
-    if (ui.edit === 'mybook') { if (!ui.lore) setTimeout(loreBooks, 0); return { body: `${top('📚 로어북으로 내 프로필', '', '로어북에서 나에 대한 내용을 읽고 소개 · 특성 · 취미 · 신상을 한 번에 채워요 (AI 호출 1번). 비밀이나 남에게 안 할 얘기는 빼고, 페르소나 설명도 같이 봐요')}<label class="ft-field col"><span>로어북</span><select data-ref="book"><option value="">${ui.lore?.books ? '고르기' : '불러오는 중…'}</option>${(ui.lore?.books ?? []).map((x) => `<option value="${esc(x)}"${ui.ref?.book === x ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></label><button class="ft-cta" data-act="me-book">${busy('mebook') ? '만드는 중…' : '프로필 만들기'}</button>` }; }
+    if (ui.edit === 'mybook') { if (!ui.lore) setTimeout(loreBooks, 0); return { body: `${top('📚 로어북으로 내 프로필', '', '로어북에서 나에 대한 내용을 읽고 소개 · 특성 · 취미 · 신상을 한 번에 채워요 (AI 호출 1번). 비밀이나 남에게 안 할 얘기는 빼고, 페르소나 설명도 같이 봐요')}<label class="ft-field col"><span>로어북</span><select data-mybook><option value="">${ui.lore?.books ? '고르기' : '불러오는 중…'}</option>${(ui.lore?.books ?? []).map((x) => `<option value="${esc(x)}"${ui.myBook === x ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></label><button class="ft-cta" data-act="me-book">${busy('mebook') ? '만드는 중…' : '프로필 만들기'}</button>` }; }
     if (ui.edit === 'hobby') return { body: `${top('🎨 취미 · 관심사', `${(d.me.hobbies ?? []).length}/8`, '세 개 이상 고르면 완성도가 올라가요. 상대가 보고 얘기를 꺼내요')}${chips('hobby', HOBBY, (k) => (d.me.hobbies ?? []).includes(k))}` };
     if (ui.edit === 'rated') return { body: `${top('⭐ 받은 후기', `${ratedAvg(d)}점`, '직접 만난 사람이 남긴 후기예요. 평균이 좋으면 좋아요를 더 받아요')}${ratedMe(d).map((r) => `<div class="ft-post"><small>${esc(r.who)} · ${'★'.repeat(r.n)}${'☆'.repeat(5 - r.n)}</small><p>${esc(sh(r))}</p></div>`).join('')}` };
     if (ui.edit === 'lib' || ui.edit === 'mine') {
@@ -2096,6 +2100,7 @@ function onChange(e) {
     else if (t.dataset?.me && d) { const k = t.dataset.me; d.me[k] = String(t.value).slice(0, k === 'more' ? 1000 : 200); if (k !== 'name' && k !== 'area') delete d.me.auto; save(); if (k === 'name') setStory(); if (k === 'more' || k === 'area' || k === 'job' || k === 'bio') { const v = d.me[k]; d.me[`${k}En`] = ''; toEn(v).then((en) => { if (d.me[k] === v) { d.me[`${k}En`] = en || ''; save(); } }); } }
     else if (t.dataset?.cat && d) { const x = cats(d).find((y) => y.id === t.dataset.cat); if (x) { x.mine = String(t.value).trim().slice(0, 60); x.mineEn = ''; save(); toEn(x.mine).then((en) => { x.mineEn = en || x.mine; save(); setStory(); }); } }
     else if (t.dataset?.want && d) { const v = d.want.cond = String(t.value).slice(0, 300); d.want.condEn = ''; save(); toEn(v).then((en) => { if (d.want.cond === v) { d.want.condEn = en || ''; save(); } }); }
+    else if (t.dataset?.mybook !== undefined) { ui.myBook = t.value; return; }
     else if (t.dataset?.ref) { ui.ref = { ...(ui.ref ?? {}), [t.dataset.ref]: t.value }; return; }
     else if (t.dataset?.pick === 'char' && d && t.value !== '') {
         const c = ctx(), ch = c.characters?.[Number(t.value)]; if (!ch) return;
