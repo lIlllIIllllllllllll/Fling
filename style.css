@@ -822,3 +822,14 @@
     #fate.wide nav .ft-navlbl, #fate.wide nav button.ft-navp b, #fate.wide nav button.ft-navp small, #fate.wide nav button.ft-navme > span:last-child { display: none; }
     #fate.wide nav button.ft-navp, #fate.wide nav button.ft-navme { justify-content: center; padding: 6px 0; background: none; box-shadow: none; }
 }
+
+/* big screen, third pass: like a desktop messenger — one roomy app window in the middle, the story dimmed behind it */
+#fate.wide { inset: auto; left: 50%; top: 50%; right: auto; bottom: auto; translate: -50% -50%; width: min(1180px, calc(100vw - 48px)); height: min(820px, calc(100dvh - 40px)); border-radius: 34px; box-shadow: 0 0 0 100vmax rgb(40 12 30 / .38), 0 30px 80px -20px rgb(60 10 40 / .55), inset 0 0 0 1px rgb(255 255 255 / .7); }
+#fate.wide nav { width: 220px; margin: 14px 0 14px 14px; padding: 14px 10px; }
+#fate.wide nav .ft-logo { font-size: 30px; padding: 4px 12px 14px; }
+#fate.wide nav button { padding: 11px 14px; }
+#fate.wide header { padding: 16px 22px 6px; }
+#fate.wide .ft-body { padding: 6px 22px 20px; }
+#fate.wide .ft-v-meet > .ft-deck { height: min(600px, calc(min(820px, 100dvh - 40px) - 200px)); }
+#fate.wide .ft-v-talk > .ft-split { grid-template-columns: minmax(240px, 300px) minmax(0, 1fr); gap: 14px; }
+@media (max-width: 1150px) { #fate.wide nav { width: 74px; } }
