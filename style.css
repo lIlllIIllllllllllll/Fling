@@ -430,3 +430,9 @@
 #fate .ft-album img, #fate .ft-album .ft-att { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; border-radius: 14px; border: var(--edge); background: #2b1d36 center top / cover; position: relative; display: block; }
 #fate .ft-album .ft-att { padding: 0; min-width: 0; }
 #fate .ft-album figcaption { font-size: .8em; line-height: 1.35; }
+
+#fate .ft-full { display: flex; flex-direction: column; gap: 5px; padding: 12px 14px; border-radius: 16px; background: var(--milk); border: var(--edge); }
+#fate .ft-full > span { height: 10px; border-radius: 99px; background: rgb(0 0 0 / .08); overflow: hidden; }
+#fate .ft-full i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #ff8fb5, var(--rose)); }
+#fate .ft-full small { font-size: .8em; opacity: .75; }
+#fate .ft-mypic.empty { flex-basis: 96px; }
