@@ -567,6 +567,20 @@ function comeBack(d) {
     const c = pool[Math.floor(Math.random() * pool.length)]; d.passed = d.passed.filter((x) => x !== c);
     d.deck.splice(1 + Math.floor(Math.random() * d.deck.length), 0, { ...c, again: true });
 }
+// 📚 a lorebook entry as a character: pick the book, then the entry
+async function loreBooks() {
+    ui.lore = { books: null };
+    let names = [];
+    try { const wi = await import('/scripts/world-info.js'); names = [...(wi.world_names ?? [])]; } catch (e) { /* older build */ }
+    if (!names.length) try { const r = await fetch('/api/settings/get', { method: 'POST', headers: ctx().getRequestHeaders(), body: '{}' }); names = (await r.json())?.world_names ?? []; } catch (e) { /* no list */ }
+    ui.lore = { books: names }; if (!names.length) toast('로어북을 못 찾았어요'); render();
+}
+async function loreEntries(name) {
+    ui.lore = { ...ui.lore, book: name, entries: null }; render(); if (!name) return;
+    try { const book = await ctx().loadWorldInfo(name); ui.lore.entries = Object.values(book?.entries ?? {}).filter((e) => e.content).map((e) => ({ title: (e.comment || (e.key ?? []).join(', ') || '이름 없는 항목').slice(0, 40), name: (e.comment || e.key?.[0] || '').trim().slice(0, 24), content: e.content })); }
+    catch (e) { ui.lore.entries = []; toast('로어북을 못 읽었어요'); }
+    render();
+}
 // 🧸 a character I put in: one AI call writes his card now, and he is first in the deck
 async function makeOwn(key) {
     const d = data(); if (!d || busy('find')) return;
@@ -1386,10 +1400,11 @@ ${list.map((x, i) => `<div class="ft-line static"><span class="ft-av">${x.me?.pi
     if (ui.edit === 'lib' || ui.edit === 'mine') {
         const l = lib(), k = ui.addKind ?? 'file', n = l.bots.length + l.pics.length + d.mine.length;
         const form = k === 'file' ? `<label class="ft-pic"><span>${busy('lib') ? '올리는 중…' : '＋ 그림 · 봇카드 파일 고르기 (여러 개)'}</span><input type="file" accept="image/*" multiple data-lib-add hidden></label>`
+            : k === 'lore' ? `<label class="ft-field col"><span>로어북 (월드 인포)</span><select data-pick="lore-book"><option value="">${ui.lore?.books ? '로어북 고르기' : '불러오는 중…'}</option>${(ui.lore?.books ?? []).map((x) => `<option value="${esc(x)}"${ui.lore?.book === x ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></label>${ui.lore?.book ? `<label class="ft-field col"><span>항목</span><select data-pick="lore-entry"><option value="">${ui.lore.entries ? '캐릭터 항목 고르기' : '불러오는 중…'}</option>${(ui.lore.entries ?? []).map((x, i) => `<option value="${i}">${esc(x.title)}</option>`).join('')}</select></label>` : ''}`
             : k === 'link' ? `<label class="ft-field col"><span>내 캐릭터 카드에서</span><select data-pick="char"><option value="">고르기</option>${(c.characters ?? []).map((x, i) => `<option value="${i}">${esc(x.name)}</option>`).join('')}</select></label>`
             : `<form class="ft-form" data-act="mine-add"><input name="name" placeholder="이름" autocomplete="off"><textarea name="desc" rows="4" placeholder="어떤 사람인지 아무렇게나 (외모 · 성격 · 하는 일 · 말투)"></textarea><label class="ft-pic"><span>📷 사진 넣기 (선택)</span><input name="pic" type="file" accept="image/*" hidden></label><button class="ft-cta">${busy('mine') ? '올리는 중…' : '넣기'}</button></form>`;
-        return { body: `${top('🧸 캐릭터 넣기', `${n}개`, '넣으면 AI가 바로 한 번 프로필을 만들어 만나기 맨 앞 카드로 띄워요. 여러 개를 한꺼번에 넣었으면 「지금 만들기」를 누르세요. 그림은 사람을 찾을 때 어울리는 사람에게 붙어요. 그림 · 봇카드는 모든 챗, 설명 · 카드 연결은 이 챗에서 써요')}
-${chips('add-kind', [['file', '그림 · 봇카드'], ['desc', '설명 쓰기'], ['link', '카드 연결']], (x) => x === k)}
+        return { body: `${top('🧸 캐릭터 넣기', `${n}개`, '넣으면 AI가 바로 한 번 프로필을 만들어 만나기 맨 앞 카드로 띄워요. 여러 개를 한꺼번에 넣었으면 「지금 만들기」를 누르세요. 그림은 사람을 찾을 때 어울리는 사람에게 붙어요. 그림 · 봇카드는 모든 챗, 설명 · 카드 연결 · 로어북은 이 챗에서 써요')}
+${chips('add-kind', [['file', '그림 · 봇카드'], ['desc', '설명 쓰기'], ['link', '카드 연결'], ['lore', '로어북']], (x) => x === k)}
 ${form}
 ${l.bots.map((x) => `<div class="ft-line static"><img class="ft-thumb" src="${esc(x.img)}" alt=""><b>${esc(x.name)}<small> ${(d.libUsed ?? []).includes(x.img) ? '카드로 나왔어요' : '기다리는 중'}</small></b>${(d.libUsed ?? []).includes(x.img) ? '' : `<button class="ft-chip on" data-act="own-now" data-k="l:${x.id}">${busy('find') ? '만드는 중…' : '지금 만들기'}</button>`}<button class="ft-mini" data-act="lib-del" data-k="${x.id}" aria-label="빼기">✕</button></div>`).join('')}
 ${l.pics.map((x) => `<div class="ft-line static"><img class="ft-thumb" src="${esc(x.img)}" alt=""><input data-lib="${x.id}" value="${esc(x.look)}" placeholder="어떤 그림인지 (머리색 · 분위기)"><button class="ft-mini" data-act="lib-del" data-k="${x.id}" aria-label="빼기">✕</button></div>`).join('')}
@@ -1596,7 +1611,7 @@ function onClick(e) {
         toast(t ? '✎ 추가 지시를 저장했어요' : '✎ 추가 지시를 지웠어요');
     }
     else if (act === 'bpic-x') { ui.bPic = ''; ui.bLook = ''; }
-    else if (act === 'add-kind') ui.addKind = k;
+    else if (act === 'add-kind') { ui.addKind = k; if (k === 'lore' && !ui.lore?.books) loreBooks(); }
     else if (act === 'b-man') {
         const b = d.board.find((x) => x.id === k), man = b?.man; if (!man) return;
         const live = Object.values(d.people).find((p) => p.name === man && p.status !== 'gone');
@@ -1645,6 +1660,8 @@ function onChange(e) {
     else if (t.dataset?.me && d) { const k = t.dataset.me; d.me[k] = String(t.value).slice(0, k === 'more' ? 1000 : 200); if (k !== 'name' && k !== 'area') delete d.me.auto; save(); if (k === 'name') setStory(); if (k === 'more' || k === 'area' || k === 'job') tr(d.me[k], 'en').then((en) => { d.me[`${k}En`] = en || ''; save(); }); }
     else if (t.dataset?.cat && d) { const x = cats(d).find((y) => y.id === t.dataset.cat); if (x) { x.mine = String(t.value).trim().slice(0, 60); x.mineEn = ''; save(); toEn(x.mine).then((en) => { x.mineEn = en || x.mine; save(); setStory(); }); } }
     else if (t.dataset?.want && d) { d.want.cond = String(t.value).slice(0, 300); save(); tr(d.want.cond, 'en').then((en) => { d.want.condEn = en || ''; save(); }); }
+    else if (t.dataset?.pick === 'lore-book') loreEntries(t.value);
+    else if (t.dataset?.pick === 'lore-entry' && d && t.value !== '') { const e = ui.lore?.entries?.[Number(t.value)]; if (e) { d.mine.push({ name: e.name || e.title, desc: cut(e.content, 2000) }); save(); makeOwn(`m:${d.mine.length - 1}`); } }
     else if (t.dataset?.pick === 'char' && d && t.value !== '') {
         const c = ctx(), ch = c.characters?.[Number(t.value)]; if (!ch) return;
         d.mine.push({ name: ch.name, desc: cut(`${ch.description ?? ''} ${ch.personality ?? ''}`, 2000), avatar: ch.avatar ? (c.getThumbnailUrl?.('avatar', ch.avatar) ?? '') : '' }); save(); makeOwn(`m:${d.mine.length - 1}`);
