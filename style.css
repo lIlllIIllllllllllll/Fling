@@ -852,3 +852,8 @@
 #fate .ft-peek .ft-sys { margin-top: auto; padding-top: 10px; }
 #fate .ft-peek .ft-tags em { background: rgb(255 255 255 / .85); }
 @media (max-width: 1150px) { #fate.wide .ft-v-meet:has(> .ft-peek) { grid-template-columns: auto minmax(260px, 320px); column-gap: 20px; } }
+#fate .ft-peek .ft-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+#fate .ft-peek .ft-tags em { background: #fff; color: var(--ink); border: 1px solid rgb(255 90 146 / .25); -webkit-backdrop-filter: none; backdrop-filter: none; }
+#fate .ft-peek .ft-tags em.hit { color: #fff; }
+#fate .ft-peek .ft-rank { justify-content: flex-start; margin: 2px 0; padding: 0; }
+#fate .ft-peek .ft-wish { align-self: flex-start; }
