@@ -931,3 +931,6 @@
 #fate.wide .ft-body > .ft-pic, #fate.wide .ft-body > .ft-ref, #fate.wide .ft-body > .ft-form, #fate.wide .ft-body > .ft-field, #fate.wide .ft-body > .ft-label, #fate.wide .ft-body > .ft-sys { align-self: center; width: 100%; max-width: 640px; }
 #fate .ft-thumb.ft-noimg { display: inline-block; overflow: hidden; flex: none; }
 #fate .ft-thumb.ft-noimg svg { width: 100%; height: 100%; display: block; }
+#fate .ft-peekv { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+#fate .ft-peekv span { padding: 6px 9px; border-radius: 12px; background: rgb(255 255 255 / .75); font-size: .86em; line-height: 1.3; }
+#fate .ft-peekv small { display: block; font-size: .78em; opacity: .55; }

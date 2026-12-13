@@ -1234,7 +1234,7 @@ function peek(c, d) {
     return `<aside class="ft-peek"><p class="ft-peek-k">프로필 미리보기</p><h3>${esc(c.name)}${c.age ? `<small>${esc(c.age)}</small>` : ''}</h3>${shc(c, 'job') ? `<p class="ft-peek-job">${esc(shc(c, 'job'))}</p>` : ''}<p class="ft-peek-sub">${[c.km != null ? `📍 ${c.km}km` : '', c.by ? `🎁 ${esc(c.by)}` : ''].filter(Boolean).join(' · ')}</p>
 <span class="ft-rank">${rank(c)}<em>💞 ${compatOf(c, d)}%</em>${oriTag(c, d, true)}${checks(c)}</span>${wishTag(c, d)}${crossTag(c)}
 ${shc(c, 'bio') ? `<blockquote>${esc(shc(c, 'bio'))}</blockquote>` : ''}
-${c.type || c.tags.length ? `<p class="ft-label">특성</p>${tagRow(c, d)}` : ''}
+${c.type || c.tags.length ? `<p class="ft-label">특성</p>${tagRow(c, d)}` : ''}${c.vitals && !(c.private ?? []).includes('vitals') ? `<p class="ft-label">신상</p><div class="ft-peekv">${shc(c, 'vitals').split('\n').slice(0, 8).map((x) => { const i = x.indexOf(':'); return i > 0 ? `<span><small>${esc(x.slice(0, i))}</small>${esc(x.slice(i + 1).trim())}</span>` : ''; }).join('')}</div>` : ''}${c.ideal && !(c.private ?? []).includes('ideal') ? `<p class="ft-label">희망 상대</p><p class="ft-peek-job">${esc(shc(c, 'ideal'))}</p>` : ''}
 ${c.on.length ? `<p class="ft-label">이런 사람에게 끌려요</p><span class="ft-tags">${chip(c.on)}</span>` : ''}${c.off.length ? `<p class="ft-label">이런 건 별로예요</p><span class="ft-tags">${chip(c.off)}</span>` : ''}
 ${c.link ? `<a class="ft-line" href="${esc(c.link)}" target="_blank" rel="noopener noreferrer"><span>원본 봇카드</span><b>보러 가기</b><i>›</i></a>` : ''}<p class="ft-sys">♥를 누르면 ${c.shown ? '바로 이어져요' : '상대도 나를 좋아할 때 이어져요'}</p></aside>`;
 }
