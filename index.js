@@ -287,7 +287,7 @@ const sheetText = (p, he = false) => { const s = p.sheet ?? {}, one = (l, v) => 
 
 // ---------- 🎁 the pack: donated pictures and characters that ship with Fling ----------
 // Adding one takes two steps and no code: drop the file into pack/bots or pack/pics, add one line to the list next to it.
-//   pack/봇 목록.txt    file.png = address | donor | genre, genre      (the character card itself; name and sheet are read from it)
+//   pack/봇 목록.txt    file.png = address | donor | genre, genre | more.webp, more.webp   (the card itself, then extra photos of him)
 //   pack/그림 목록.txt  file.png = what the picture shows | donor | genre, genre | 표정   (표정: file_smile, file_shy, file_angry exist too)
 const BASE = new URL('.', import.meta.url).href;
 const fileUrl = (f) => (/^(\/|https?:|data:)/.test(String(f)) ? String(f) : `${BASE}pack/${String(f).split('/').map((x) => encodeURIComponent(x).replace(/'/g, '%27')).join('/')}`);
@@ -299,7 +299,8 @@ async function loadPack() {
     const get = async (n) => { try { const r = await fetch(`${BASE}pack/${encodeURIComponent(n)}`, { cache: 'no-cache' }); return r.ok ? await r.text() : r.status === 404 ? '' : null; } catch (e) { return null; } };
     const genre = (g) => String(g ?? '').split(',').map((x) => x.trim()).filter(Boolean);
     const [bots, pics] = await Promise.all([get('봇 목록.txt'), get('그림 목록.txt')]);
-    pack = { okBots: bots !== null, okPics: pics !== null, bots: rows(bots).map(([file, link, by, g]) => ({ file: `bots/${file}`, link: /^https?:\/\//.test(link ?? '') ? link : '', by: by || '', genre: genre(g) })),
+    const more = (x) => String(x ?? '').split(',').map((y) => y.trim()).filter(Boolean).map((y) => `bots/${y}`);
+    pack = { okBots: bots !== null, okPics: pics !== null, bots: rows(bots).map(([file, link, by, g, ph]) => ({ file: `bots/${file}`, link: /^https?:\/\//.test(link ?? '') ? link : '', by: by || '', genre: genre(g), pics: more(ph) })),
         pics: rows(pics).filter((r) => r[1]).map(([file, look, by, g, faces]) => ({ file: `pics/${file}`, look, by: by || '', genre: genre(g), faces: !!faces })) };
     mergeLib();
 }
@@ -353,7 +354,7 @@ async function mend() {
     const bots = new Map(pack.bots.map((b) => [b.file, b])), pics = new Set(pack.pics.map((x) => x.file)), was = JSON.stringify([d.deck, d.people, d.cold]);
     const fix = (c) => {
         if (!c) return true;
-        if (c.botFile) { const b = bots.get(c.botFile); if (!b) { if (!pack.okBots) return true; delete c.img; return false; } c.name = b.name; c.img = fileUrl(b.file); return true; }
+        if (c.botFile) { const b = bots.get(c.botFile); if (!b) { if (!pack.okBots) return true; delete c.img; return false; } c.name = b.name; c.img = fileUrl(b.file); if (b.pics?.length) c.pics = b.pics.map(fileUrl); else delete c.pics; return true; }
         const i = String(c.img ?? '').indexOf('/pack/'); if (i < 0) return true;
         let f = ''; try { f = decodeURIComponent(c.img.slice(i + 6)); } catch (e) { /* odd address */ }
         if (pics.has(f)) c.img = fileUrl(f); else if (pack.okPics) delete c.img;
@@ -380,7 +381,7 @@ function dress(c, d) {
     const b = Number.isInteger(c.bot) ? pack.bots[c.bot] : null, free = () => some(pack.pics.filter((x) => !(d.usedPics ?? []).includes(x.file)), 1)[0] ?? null;
     let p = b?.file || b?.pic ? { file: b.file || b.pic, by: b.by, own: true } : Number.isInteger(c.pic) ? pack.pics[c.pic] : null;
     if (!b && (!p?.file || (d.usedPics ?? []).includes(p.file))) p = free();   // no pick, or one already taken: any picture still unused
-    if (b) { c.name = b.name; if (b.file) c.botFile = b.file; if (b.by) c.by = b.by; if (/^https?:\/\//.test(b.link ?? '')) c.link = b.link; }
+    if (b) { c.name = b.name; if (b.file) c.botFile = b.file; if (b.pics?.length) c.pics = b.pics.map(fileUrl); if (b.by) c.by = b.by; if (/^https?:\/\//.test(b.link ?? '')) c.link = b.link; }
     if (p?.file && (p.own || !(d.usedPics ?? []).includes(p.file))) { c.img = fileUrl(p.file); if (p.by) c.by = p.by; if (p.name) c.name = p.name; if (p.faces) c.faces = true; if (!p.own) (d.usedPics ??= []).push(p.file); }
     delete c.pic; delete c.bot; return c;
 }
@@ -464,7 +465,7 @@ JSON: {"world":"one English sentence naming the setting and era","app":{"what":"
 async function showBots(d) {
     await packReady();
     const have = new Set(Object.values(d.people).map((p) => p.botFile));
-    d.deck = pack.bots.filter((b) => !have.has(b.file)).map((b, i) => Object.assign(norm({ name: b.name, age: b.age, job: b.job, km: 1 + Math.floor(Math.random() * 9), bio: b.notes, core: b.brief }, i), { img: fileUrl(b.file), botFile: b.file, mine: true, liked: true, shown: true, ...(b.by ? { by: b.by } : {}), ...(b.link ? { link: b.link } : {}) }));
+    d.deck = pack.bots.filter((b) => !have.has(b.file)).map((b, i) => Object.assign(norm({ name: b.name, age: b.age, job: b.job, km: 1 + Math.floor(Math.random() * 9), bio: b.notes, core: b.brief }, i), { img: fileUrl(b.file), botFile: b.file, ...(b.pics?.length ? { pics: b.pics.map(fileUrl) } : {}), mine: true, liked: true, shown: true, ...(b.by ? { by: b.by } : {}), ...(b.link ? { link: b.link } : {}) }));
     await showCards(d.deck);
     if (!d.deck.length) toast('보여 줄 봇카드가 없어요');
 }
@@ -601,8 +602,8 @@ ${wantMission ? `${u} tapped "give me a mission": put one up now and text a line
 ${nudge ? 'Set like to 0.' : quiet(p) ? `Then judge how their silence moved your interest, an integer from -8 to 5 (usually 0 to -3).` : `Then judge only ${u}'s latest message: how it moved your interest, an integer from -8 to 5. ${moodLine('hard')} Rude, creepy or careless lines lose points; warm, fun or flirty ones earn; what you are drawn to earns more, what puts you off costs. Wanting you, and saying so, is never a fault. A gift alone earns little.`}
 gift = rubies you send ${u} as a present: almost always 0, up to 10 only when you are truly delighted or were asked nicely and want to.
 mission = a dare or favour you put up for ${u} with a ruby reward (3 to 30), ${p.mission && !claim ? 'null while yours is still open' : wantMission ? 'required this time' : 'now and then when the mood is right, otherwise null'}: something ${u} can do in this chat or in their day that you would pay to see or get — flirty, cheeky, bold, shameless if that is who you are, and in your own voice.
-send = something you attach to this reply, or null: a photo or video of yours (say what it shows), a location (the place), a date — a proposal to meet, written as "when @ where" — or an album photo: a private photo from your locked album meant only for ${u}, only when you like them 60 or more and trust them (say what it shows). Only when the moment calls for it.${asked ? `\n${u} has proposed to meet: ${asked.when} @ ${asked.where}. Answer it in your texts and set "date" to "accept" or "decline". You accept only if you like ${u} enough and it suits you.` : ''}${claim ? `\n${u} says your mission "${claim.t}" is done. Read the thread: was it really done, here or as they describe? Set "mission_ok" to true or false. If they are claiming the reward without doing it, you notice, and you think less of them.` : ''}
-${nudge && p.afterDate ? `rate_me = how ${u} was as a date, the way people leave reviews for each other on Fling: {"stars":1-5,"text":"one honest line in ${outLang()}, as other members would read it"}.\n` : ''}JSON: {"say":["..."],"like":0,"gift":0,${nudge && p.afterDate ? '"rate_me":{"stars":0,"text":""},' : ''}"mission":null or {"text":"in ${outLang()}","ruby":0},"send":null or {"kind":"photo|video|location|date|album","text":"in ${outLang()}"}${asked ? ',"date":"accept|decline"' : ''}${claim ? ',"mission_ok":true' : ''}}`);
+send = something you attach to this reply, or null: a photo or video of yours (say what it shows), a location (the place), a date — a proposal to meet, written as "when @ where" — or an album photo: a private photo from your locked album meant only for ${u}, only when you like them 60 or more and trust them (say what it shows). Only when the moment calls for it.${(p.pics ?? []).length ? ` You have ${p.pics.length + 1} real photos of yourself: when you send a photo or album photo of yourself, set "pic" to one of 1-${p.pics.length + 1} so the real picture goes with it (describe it loosely: your face, your look); for any other photo, "pic":null.` : ''}${asked ? `\n${u} has proposed to meet: ${asked.when} @ ${asked.where}. Answer it in your texts and set "date" to "accept" or "decline". You accept only if you like ${u} enough and it suits you.` : ''}${claim ? `\n${u} says your mission "${claim.t}" is done. Read the thread: was it really done, here or as they describe? Set "mission_ok" to true or false. If they are claiming the reward without doing it, you notice, and you think less of them.` : ''}
+${nudge && p.afterDate ? `rate_me = how ${u} was as a date, the way people leave reviews for each other on Fling: {"stars":1-5,"text":"one honest line in ${outLang()}, as other members would read it"}.\n` : ''}JSON: {"say":["..."],"like":0,"gift":0,${nudge && p.afterDate ? '"rate_me":{"stars":0,"text":""},' : ''}"mission":null or {"text":"in ${outLang()}","ruby":0},"send":null or {"kind":"photo|video|location|date|album","text":"in ${outLang()}"${(p.pics ?? []).length ? ',"pic":null' : ''}}${asked ? ',"date":"accept|decline"' : ''}${claim ? ',"mission_ok":true' : ''}}`);
         still(cid); stillHim(d, p);
         const o = jsonOf(res), say = (Array.isArray(o?.say) ? o.say : o?.say ? [o.say] : o ? [] : sayOf(res).length ? sayOf(res) : looksJson(res) ? [] : [String(res ?? '')]).map((x) => String(x ?? '').trim()).filter(Boolean).slice(0, 12);
         if (!say.length) throw new Error(o || !looksJson(res) ? '빈 답장' : '답이 중간에 잘렸어요');
@@ -617,7 +618,7 @@ ${nudge && p.afterDate ? `rate_me = how ${u} was as a date, the way people leave
         p.at = Date.now();
         if (!open) { p.unread = (p.unread ?? 0) + say.length; toast(`💘 ${p.name}: ${cut(sh(p.msgs.at(-1)), 40)}`); }
         const k = String(o?.send?.kind ?? ''), st = String(o?.send?.text ?? '').trim().slice(0, 2000);
-        if (KIND[k] && k !== 'char' && st) { const v = await tr(st), [when, where] = st.split('@').map((x) => x.trim()); p.msgs.push({ kind: k, t: aiText(k, st), v: v || st, ...(k === 'date' ? { st: 'ask', when, where: where || '' } : {}) }); }
+        if (KIND[k] && k !== 'char' && st) { const v = await tr(st), [when, where] = st.split('@').map((x) => x.trim()); const pn = Math.round(Number(o.send.pic)), real = (k === 'photo' || k === 'album') && pn >= 1 ? photos(p)[pn - 1] : ''; p.msgs.push({ kind: k, t: aiText(k, st), v: v || st, ...(real ? { img: real } : {}), ...(k === 'date' ? { st: 'ask', when, where: where || '' } : {}) }); }
         // no clear answer leaves the proposal open for the next turn
         const ans = String(o?.date ?? '').toLowerCase().trim();
         if (asked && (ans === 'accept' || ans === 'decline')) { const yes = ans === 'accept'; asked.st = yes ? 'ok' : 'no'; if (yes) { p.date = { when: asked.when, where: asked.where, plan: '' }; p.msgs.push({ sys: true, t: `📅 약속이 잡혔어요 · ${asked.v}` }); } }
@@ -1017,7 +1018,11 @@ async function onStoryReply(mid, type) {
 // ---------- screen ----------
 // a picture with an expression set changes with how the last message landed
 const mood = (p) => (!p.faces ? '' : p.status === 'gone' || p.last < 0 ? '_angry' : p.last > 0 ? '_smile' : p.like >= cfg().eventAt ? '_shy' : '');
-const pic = (p, crop = false, live = false) => (p.img ? `<img src="${esc(live ? p.img.replace(/(\.\w+)$/, `${mood(p)}$1`) : p.img)}" alt="" draggable="false">` : face(p.look, p.name, crop));
+const pic = (p, crop = false, live = false, i = 0) => (i && photos(p)[i] ? `<img src="${esc(photos(p)[i])}" alt="" draggable="false">` : p.img ? `<img src="${esc(live ? p.img.replace(/(\.\w+)$/, `${mood(p)}$1`) : p.img)}" alt="" draggable="false">` : face(p.look, p.name, crop));
+// 📸 a man with more than one photo: tap the bars on top to flip through them, the way dating apps do
+const photos = (p) => [p.img, ...(p.pics ?? [])].filter(Boolean);
+const phAt = (p) => { const n = photos(p).length; return n > 1 ? (ui.ph?.[p.id] ?? 0) % n : 0; };
+const phBar = (p) => { const n = photos(p).length; return n > 1 ? `<span class="ft-phbar">${photos(p).map((_, i) => `<button class="${i === phAt(p) ? 'on' : ''}" data-act="ph" data-k="${p.id}" data-i="${i}" aria-label="사진 ${i + 1}"></button>`).join('')}</span>` : ''; };
 const anon = '<svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" fill="#8a8f9c"/><circle cx="20" cy="16" r="7" fill="#d5d8df"/><path d="M6 40c0-10 6-15 14-15s14 5 14 15z" fill="#d5d8df"/></svg>';
 const ruby = (n) => `<i class="ft-rb">◆</i> ${n}`;
 const chips = (act, pool, on) => `<div class="ft-chips">${pool.map(([k, l]) => `<button class="ft-chip${on(k) ? ' on' : ''}" data-act="${act}" data-k="${k}">${esc(l)}</button>`).join('')}</div>`;
@@ -1089,7 +1094,7 @@ function meetView(d) {
     if (busy('find')) return `<div class="ft-empty">${HEARTS(true)}<h3>둘러보는 중</h3><p>근처에 누가 있나 보고 있어요</p></div>`;
     const c = d.deck[0];
     if (!c) return `<div class="ft-empty">${HEARTS(false)}<h3>오늘은 누구랑 이어질까</h3><p>${d.app?.what ? esc(d.app.v ?? d.app.what) : '이 세계의 사람들을 만나 보세요'}</p><button class="ft-cta wide" data-act="find">새 사람 찾기${findsLeft(d) ? '' : ` · ${ruby(COST.find)}`}</button><small class="ft-left">${findsLeft(d) ? `오늘 무료 ${findsLeft(d)}번 남음` : '오늘 무료 찾기를 다 썼어요'}</small><button class="ft-chip" data-act="bots">🎁 기부 캐릭터 둘러보기 · AI 호출 없음</button>${d.undo ? '<button class="ft-quiet" data-act="rewind">↩ 방금 넘긴 사람 다시 보기</button>' : ''}</div>`;
-    return `<div class="ft-deck">${d.deck[1] ? '<div class="ft-under"></div>' : ''}<div class="ft-card${ui.more ? ' more' : ''}" data-act="more">${pic(c)}<span class="ft-flags">${c.shown ? '<em class="like">💗 나를 좋아해요</em>' : ''}${c.lucky ? '<em>✨ 운명</em>' : ''}${c.again ? '<em>🔁 또 만났어요</em>' : ''}</span><span class="ft-rank on-pic">${rank(c)}<em>💞 ${compatOf(c, d)}%</em>${c.badges ? `<em class="ok">✓ ${c.badges.split('\n').length}</em>` : ''}</span><div class="ft-info"><b>${esc(c.name)}${c.age ? `, <small>${esc(c.age)}</small>` : ''}</b><span>${esc(where(c))}</span>${crossTag(c)}${wishTag(c, d)}<p>${esc(shc(c, 'bio'))}</p>${tagRow(c, d)}</div></div></div>
+    return `<div class="ft-deck">${d.deck[1] ? '<div class="ft-under"></div>' : ''}<div class="ft-card${ui.more ? ' more' : ''}" data-act="more">${pic(c, false, false, phAt(c))}${phBar(c)}<span class="ft-flags">${c.shown ? '<em class="like">💗 나를 좋아해요</em>' : ''}${c.lucky ? '<em>✨ 운명</em>' : ''}${c.again ? '<em>🔁 또 만났어요</em>' : ''}</span><span class="ft-rank on-pic">${rank(c)}<em>💞 ${compatOf(c, d)}%</em>${c.badges ? `<em class="ok">✓ ${c.badges.split('\n').length}</em>` : ''}</span><div class="ft-info"><b>${esc(c.name)}${c.age ? `, <small>${esc(c.age)}</small>` : ''}</b><span>${esc(where(c))}</span>${crossTag(c)}${wishTag(c, d)}<p>${esc(shc(c, 'bio'))}</p>${tagRow(c, d)}</div></div></div>
 ${ui.zap ? `<form class="ft-send zap" data-act="zap-send"><button type="button" class="ft-plus on" data-act="zap" aria-label="취소">✕</button><input placeholder="⚡ 한마디 붙이기 (안 써도 돼요)" autocomplete="off"><button aria-label="슈퍼 라이크 보내기">⚡</button></form>` : ''}<div class="ft-btns${ui.zap ? ' hide' : ''}">${d.undo ? '<button data-act="rewind" aria-label="되돌리기" title="방금 넘긴 사람 다시 보기">↩</button>' : ''}<button class="no" data-act="pass" aria-label="넘기기">✕</button><button class="zap" data-act="zap" aria-label="슈퍼 라이크" title="슈퍼 라이크 · 루비 ${COST.zap} · 무조건 이어져요">⚡</button><button class="yes" data-act="heart" aria-label="좋아요">♥</button></div>`;
 }
 const rank = (p) => [p.grade ? `<em class="ft-grade">${esc(p.grade)}</em>` : '', p.rating ? `<em>★ ${p.rating}</em>` : ''].join('');
@@ -1101,7 +1106,7 @@ function profView(p, d) {
     const vit = shc(p, 'vitals').split('\n').map((x) => { const k = x.indexOf(':'); return k > 0 ? [x.slice(0, k).trim(), x.slice(k + 1).trim()] : ['', '']; });
     const priv = (k) => (p.private ?? []).includes(k), lockNote = (l) => `<p class="ft-label">${l}</p><p class="ft-private">🙈 비공개예요. 친해지면 직접 말해 줄지도</p>`;
     const pr = priv('prompts') ? [] : shc(p, 'prompts').split('\n'), qa = []; for (let k = 0; k + 1 < pr.length; k += 2) qa.push(`<button class="ft-qa" data-act="quote" data-k="${esc(`${pr[k]} — ${pr[k + 1]}`)}"><small>${esc(pr[k])}</small><p>${esc(pr[k + 1])}</p><em>💬 이 답에 말 걸기</em></button>`);
-    return `<div class="ft-hero">${pic(p, false, true)}<div class="ft-band"><b>${esc(p.name)}${p.age ? `, ${esc(p.age)}` : ''}<small>${esc(shc(p, 'job'))}</small></b>${p.km != null ? `<span>${p.km}km</span>` : ''}</div></div>
+    return `<div class="ft-hero">${pic(p, false, true, phAt(p))}${phBar(p)}<div class="ft-band"><b>${esc(p.name)}${p.age ? `, ${esc(p.age)}` : ''}<small>${esc(shc(p, 'job'))}</small></b>${p.km != null ? `<span>${p.km}km</span>` : ''}</div></div>
 <div class="ft-prof"><span class="ft-rank">${rank(p)}<em>💞 ${compatOf(p, d)}%</em>${checks(p)}</span>${wishTag(p, d)}${sharedTag(p, d)}${crossTag(p)}<p>${esc(shc(p, 'bio'))}</p>${tagRow(p, d)}</div>
 ${isFull(p) ? '' : `<p class="ft-sys">${busy(`f:${p.id}`) ? '자세한 프로필을 불러오는 중이에요' : '몇 마디 더 나누면 자세한 프로필이 열려요'}</p>`}${qa.join('')}
 ${priv('prompts') ? lockNote('질문 답') : ''}${priv('vitals') ? lockNote('신상') : `<p class="ft-label">신상</p><div class="ft-vit">${grid([['하는 일', shc(p, 'job')], ['거리', p.km != null ? `${p.km}km` : ''], ...(vit.some(([, v]) => v) ? vit : [['키', p.height ? `${p.height}cm` : ''], ['재산', p.wealth ? ko(p.wealth) : '']])])}</div>`}
@@ -1296,6 +1301,7 @@ function onClick(e) {
     else if (act === 'more') { if (Date.now() - swiped < 300) return; ui.more = !ui.more; }
     else if (act === 'heart' || act === 'pass') return swipe(act === 'heart');
     else if (act === 'zap') ui.zap = !ui.zap;
+    else if (act === 'ph') { ui.ph ??= {}; ui.ph[k] = Number(b.dataset.i) || 0; }
     else if (act === 'rewind') return rewind();
     else if (act === 'cold-go' || act === 'cold-skip') return coldGo(act === 'cold-go');
     else if (act === 'quick') { const id = ui.match; ui.match = ''; ui.view = 'talk'; ui.who = id; render(); return send(k); }
