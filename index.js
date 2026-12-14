@@ -1044,7 +1044,8 @@ async function setupRun(board = true) {
     // the start of each card (name, age, job, the first lines about him) and his personality line; likes and dislikes show from the card anyway
     const src = (b) => [cut(String(b.brief ?? '').replace(/\s+/g, ' '), 700), b.pers && `Personality: ${b.pers}`].filter(Boolean).join('\n');
     const evs = Object.keys(EVENTS), ev = evs[Math.floor(Math.random() * evs.length)];
-    const bp = board && boardPrompt(d, { first: true, many: Math.max(12, clamp(Number(cfg().boardN) || 8, 3, 15)), all: [], hot: [], ev, sc: null, mem: [], askable: false, rank: false });
+    // with the donated men's cards in the same answer, the page keeps to the usual size so the whole answer fits the preset's length
+    const bp = board && boardPrompt(d, { first: true, many: bots.length ? clamp(Number(cfg().boardN) || 8, 3, 15) : Math.max(12, clamp(Number(cfg().boardN) || 8, 3, 15)), all: [], hot: [], ev, sc: null, mem: [], askable: false, rank: false });
     const cardsAsk = bots.length ? `
 
 PART 2 — the donated men. Each man below comes with notes from his own character sheet. His card is a faithful condensation of who he is there: keep his nature, voice and situation; nothing about {{user}} in the notes applies here.
