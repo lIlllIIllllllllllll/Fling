@@ -1357,3 +1357,6 @@
 #fate .ft-relbar i { position: absolute; left: 0; bottom: 0; height: 2px; width: var(--w); background: var(--pink); }
 #fate .ft-relbar small { margin-left: auto; opacity: .6; }
 #fate .ft-relbar.hot { background: rgb(255 225 233 / .9); color: #b0002a; font-weight: 700; }
+
+/* 🆕 an unread post's little N */
+#fate .ft-bN { flex: none; margin-left: 4px; padding: 0 5px; border-radius: 6px; background: var(--pink, #ff4f8b); color: #fff; font-size: .68em; font-weight: 900; font-style: normal; line-height: 1.5; }
