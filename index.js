@@ -2,7 +2,9 @@
 // and let one into the story once he likes you enough. Everything the AI reads is English; Korean is display only.
 
 const KEY = 'fate', P_STORY = 'fate_story', P_PEEK = 'fate_peek', P_ALONE = 'fate_alone', P_REL = 'fate_rel';
-const COST = { gift: 5, info: 10, draw: 10, zap: 5, boost: 8, likes: 10, find: 5 };
+const COST0 = { gift: 5, info: 10, draw: 10, zap: 5, boost: 8, likes: 10, find: 5 };
+// 🎉 while the team's half-price event runs, paid features cost half (a gift to someone stays what it is)
+const COST = new Proxy(COST0, { get: (o, k) => (k !== 'gift' && typeof o[k] === 'number' && evOn('half') ? Math.ceil(o[k] / 2) : o[k]) });
 const FREE_FINDS = 5;
 const ctx = () => SillyTavern.getContext();
 const $ = (id) => document.getElementById(id);
@@ -756,7 +758,7 @@ ${pf || bf ? `<p class="ft-label">🚫 다시 안 뜨게</p><span class="ft-tags
 }
 // a day's worth of free searches; more cost a few rubies
 const dayOf = (d) => [now(d), Date.now()].map((t) => { const x = new Date(t); return `${x.getFullYear()}-${x.getMonth()}-${x.getDate()}`; }).join('|');
-function findsLeft(d) { if (d.finds?.day !== dayOf(d)) d.finds = { day: dayOf(d), n: 0 }; return Math.max(0, FREE_FINDS - d.finds.n); }
+function findsLeft(d) { if (d.finds?.day !== dayOf(d)) d.finds = { day: dayOf(d), n: 0 }; return Math.max(0, FREE_FINDS + (evOn('find', d) ? 3 : 0) - d.finds.n); }
 
 // ---------- ➕ extra profile fields, made up per story world (shoe size, mana type, anything) ----------
 const cats = (d) => d?.cats ?? [];
@@ -915,7 +917,7 @@ async function findPeople() {
     if (!d.judge) { ui.view = 'me'; ui.edit = 'judge'; toast('🧐 프로필 심사를 먼저 받아 주세요'); return render(); }
     const free = findsLeft(d) > 0; if (!free && d.rubies < COST.find) return toast('오늘 무료 찾기를 다 썼어요. 루비가 모자라요');
     const job = begin('find'), cid = here(); render();
-    try { const cards = await gen(5, d.royal ? '' : d.boost ? 'two or three more men' : cfg().welcome ? 'zero to two more men' : ''); d.boost = false; if (cards.length) { d.deck = cards; comeBack(d); if (free) d.finds.n++; else d.rubies -= COST.find; } else toast('사람을 못 찾았어요. 한 번 더 눌러 주세요.'); }
+    try { const cards = await gen(5, d.royal ? '' : d.boost || evOn('more', d) ? 'two or three more men' : cfg().welcome ? 'zero to two more men' : ''); d.boost = false; if (cards.length) { d.deck = cards; comeBack(d); if (free) d.finds.n++; else d.rubies -= COST.find; } else toast('사람을 못 찾았어요. 한 번 더 눌러 주세요.'); }
     catch (e) { toast(`못 찾았어요: ${e?.message ?? e}`); }
     done('find', job); ui.more = false; if (here() === cid) save(); render(); badge();
 }
@@ -1086,7 +1088,7 @@ function manText(p, d) {
 You: ${p.name}${p.age ? `, ${p.age}` : ''}${p.job ? `, ${p.job}` : ''}${p.wealth ? `, means: ${p.wealth}` : ''}; your ${tierEn(Number(p.rating) || handleScore(p.name))}. ${p.core}${p.wants || p.wish ? ` On Fling for: ${[wishOf(p.wish)?.[2], p.wants].filter(Boolean).join('; ')}.` : ''}${sheetText(p)}${orientText(p, d)}${catLine(p, d) ? `\nAlso on your profile: ${catLine(p, d)}.` : ''}${crossOn() && p.crossed ? `\nYou and ${u} have crossed paths before without talking: ${p.crossed}.` : ''}${p.viewed ? `\nYou had looked at ${u}'s profile before you two matched, and Fling showed ${u} that you did.` : ''}${shared(p, d).length ? `\nFling told you both that your secret desires fit: ${shared(p, d).map((k) => (FITS[k] ? `you want ${desEn(k)}, ${u} wants ${desEn(FITS[k])}` : `both of you want ${desEn(k)}`)).join('; ')}. Neither of you sees the other's other secret choices.` : ''}${p.night ? '\nThis chat is set to Tonight Only: Fling deletes it by morning, and you both know it. No tomorrow and no strings, so there is no point holding back.' : ''}${p.cold ? `\nYou never liked ${u} back on Fling; ${u} paid to reach you anyway. You owe them nothing and start out a little reserved.` : ''}${p.memo ? `\nWhat you remember of the two of you from before this stretch of the thread: ${p.memo}` : ''}
 Your profile line: ${p.bio}${p.km != null ? `\nFling shows ${u} that you are ${p.km} km away.` : ''}${(() => { const l = String(p.prompts ?? '').split('\n'), qa = []; for (let k = 0; k + 1 < l.length; k += 2) qa.push(`${l[k]} — ${l[k + 1]}`); return qa.length && !(p.private ?? []).includes('prompts') ? `\nYour answers on your profile, which ${u} can read: ${qa.join(' / ')}` : ''; })()}${p.poll ? (() => { const l = String(p.poll).split('\n').filter(Boolean); return l.length > 1 ? `\nThe poll on your profile: ${l[0]} (${l.slice(1).join(' / ')})` : ''; })() : ''}${p.friend ? `\nWhat a friend wrote about you on your profile: ${cut(String(p.friend), 300)}` : ''}${(p.private ?? []).length ? `\nYou keep these off your public profile on purpose: ${p.private.map((k) => ({ vitals: 'your personal details', prompts: 'your profile answers', likes: 'what you like and dislike', ideal: 'what you want in a partner' })[k]).join(', ')}. You may tell ${myName()} in your own time, once you trust them.` : ''}
 Your traits: ${list(p.tags)}${p.type ? `; type: ${p.type}` : ''}.${hobEn(p.hobbies).length ? ` Interests on your profile: ${hobEn(p.hobbies).join(', ')}${hobEn(sharedHob(p, d)).length ? `; Fling shows that ${u} lists ${hobEn(sharedHob(p, d)).join(', ')} too` : ''}.` : ''} You are drawn to: ${list(p.on)}. You are put off by: ${list(p.off)}.
-${p.mid ? `On Fling's anonymous board you post as "${p.mid}"; you wrote there: "${p.midT}". ${u} found your real profile through Fling's Midnight Card, so they may know that was you.\n` : ''}${p.blind ? `You first talked to ${u} anonymously (${p.blind === 'surf' ? 'on Surf' : 'in blind notes on the board'})${p.msgs.filter((m) => !m.sys).length - (p.blindN ?? 0) < 6 ? '; you both just agreed to reveal profiles, so you see their name and profile for the first time' : ' and later agreed to reveal profiles'}.\n` : ''}${u}'s profile: ${meLine(d)}.${relMan(p, d)} Tiers, exactly: yours is ${tierWord(Number(p.rating) || handleScore(p.name))}, ${u}'s is ${d.judge ? tierWord(d.judge.score) : 'none yet'}; never swap them. That and this thread are all you know about ${u}${p.status === 'story' ? '' : '; you have never met'}.${p.status === 'story' ? storySeen(p) : ''}
+${p.mid ? `On Fling's anonymous board you post as "${p.mid}"; you wrote there: "${p.midT}". ${u} found your real profile ${p.midVia === 'note' ? 'when you showed it in blind notes' : "through Fling's Midnight Card"}, so they ${p.midVia === 'note' ? 'know' : 'may know'} that was you.\n` : p.alt ? `On Fling's anonymous board you sometimes post as "${p.alt.h}", and nobody knows it is you; you wrote there: "${p.alt.t}". You may let it slip or own up to it when it fits.\n` : ''}${p.blind ? `You first talked to ${u} anonymously (${p.blind === 'surf' ? 'on Surf' : 'in blind notes on the board'})${p.msgs.filter((m) => !m.sys).length - (p.blindN ?? 0) < 6 ? '; you both just agreed to reveal profiles, so you see their name and profile for the first time' : ' and later agreed to reveal profiles'}.\n` : ''}${u}'s profile: ${meLine(d)}.${relMan(p, d)} Tiers, exactly: yours is ${tierWord(Number(p.rating) || handleScore(p.name))}, ${u}'s is ${d.judge ? tierWord(d.judge.score) : 'none yet'}; never swap them. That and this thread are all you know about ${u}${p.status === 'story' ? '' : '; you have never met'}.${p.status === 'story' ? storySeen(p) : ''}
 ${d.royal === p.id ? `You and ${u} are in a Royal Match: exclusive, neither of you texts anyone else on Fling.` : others(p, d) ? `You are texting ${others(p, d)} other${others(p, d) === 1 ? '' : 's'} on Fling as well${others(p, d) < (p.talking ?? 0) ? ` (fewer than before: ${u} has been taking up more of your attention)` : ''}; ${u} may be too.` : `You have stopped texting anyone else on Fling: ${u} has all your attention now, though nothing exclusive has been said; ${u} may still be texting others.`}
 ${p.my != null ? `How into you ${u} is right now: ${p.my}/100${p.myD ? ` — ${p.myD > 0 ? `up ${p.myD}` : `down ${-p.myD}`} since your last text: something just ${p.myD > 0 ? 'warmed' : 'cooled'} on their side, and it shows in how they text now` : ''}. You never see this number; you only pick it up from how they text, the way people do.\n` : ''}How much you like ${u} so far: ${p.like}/100 (0 = ${cfg().leave ? 'about to leave' : 'cold and barely bothering, though you stay'}, ${cfg().eventAt} = you want to meet in person, 100 = smitten).`;
 }
@@ -1415,6 +1417,7 @@ function revealAnswer(key, yes) {
 // both agreed: his real profile is written to fit everything he showed, and the chat moves to a normal room
 // his real profile, written from the notes: when both reveal, or when he shows his first
 async function himCard(d, b, key, first) {
+    const alt = key !== 'surf' && altOf(d, b.who); if (alt) return altOut(d, alt, 'note');
     await packReady(); recycle(d);
     const u = myName(), taken = [...Object.values(d.people).map((x) => x.name), ...d.deck.map((x) => x.name)];
     const res = await ask('You write one dating-app profile for a story world. Answer with JSON only, no other text.', `[Story world]
@@ -1422,7 +1425,7 @@ ${worldText()}
 [/Story world]
 
 An anonymous man and ${u} have been ${key === 'surf' ? 'chatting at random on Surf' : 'trading blind notes on the anonymous board'} of Fling, the dating app of this world, and ${first ? `he just chose to show his real profile first, while ${u} stays anonymous` : 'both just agreed to show their real profiles'}. Write his real profile. It fits what he has shown of himself, though he may have lied about some details; the profile is the truth.
-Who he is: ${b.core || 'unknown'}${b.post ? `\nThe board post the notes began with: "${b.post}"` : ''}${b.cmt ? `\nHis comment under it, which the notes began with: "${b.cmt}"` : ''}
+Who he is: ${b.core || 'unknown'}${b.hisName ? `\nHe posted openly as ${b.hisName}${b.hisLine ? ` (${b.hisLine})` : ''}: keep that name and those facts.` : ''}${b.post ? `\nThe board post the notes began with: "${b.post}"` : ''}${b.cmt ? `\nHis comment under it, which the notes began with: "${b.cmt}"` : ''}
 Their chat (oldest first):
 ${blindThread(b, `${u} (anonymous then)`, 'He')}
 ${!first || b.meOpen || b.pub ? `\n${u}'s Fling profile, which he can see: ${meLine(d)}\n` : ''}
@@ -1433,12 +1436,25 @@ JSON: {"cards":[${cardJson(u)}]}`, noteFor(key === 'surf' ? 'surf' : 'board'));
     const o = jsonOf(res), x = (Array.isArray(o?.cards) ? o.cards : [o]).find((v) => v?.name); if (!x) throw new Error('프로필을 못 받았어요');
     const [c] = await showCards([dress(norm(x, 0), d)]); return c;
 }
+// 🕶 the card man behind a handle, while I have not started talking to him
+const altOf = (d, who) => (plainHandle(who) ? null : [...d.deck, ...(d.passed ?? [])].find((c) => c.alt?.h === who && !d.people[c.id]) ?? null);
+const altCore = (c) => `You are really ${c.name}${c.age ? `, ${c.age}` : ''}${c.job ? `, ${c.job}` : ''} — a man on Fling whose card the user may have swiped past ("${cut(c.bio, 100)}"). On the board you write under this handle, and you keep who you are to yourself for now.`;
+// he is found out: his own card comes forward (out of the deck or the passed pile) with the handle on it
+function altOut(d, c, how) {
+    d.deck = d.deck.filter((x) => x.id !== c.id); d.passed = (d.passed ?? []).filter((x) => x.id !== c.id);
+    c.mid = c.alt.h; c.midT = c.alt.t; c.midVia = how; delete c.gone; return c;
+}
 // 🌙 Midnight Card: once a Fling day, one man I have seen on the board turns up as a real card
 async function midCard() {
     const d = data(); if (!d || !d.judge || d.royal || d.midDay === dayOf(d) || busy('mid')) return;
-    const seenOn = []; for (const p of d.board) { if (!p.mine && !p.notice && !p.man && p.sex === 'm' && !plainHandle(p.who)) seenOn.push({ who: p.who, t: p.t, where: 'post' }); for (const c of [...(p.comments ?? []), ...(p.comments ?? []).flatMap((x) => x.re ?? [])]) if (!c.me && !c.man && c.sex === 'm' && !plainHandle(c.who)) seenOn.push({ who: c.who, t: c.t, where: `comment under "${cut(p.t, 120)}"` }); }
+    const seenOn = []; for (const p of d.board) { if (!p.mine && !p.notice && !p.man && !p.pub && p.sex === 'm' && !plainHandle(p.who)) seenOn.push({ who: p.who, t: p.t, where: 'post' }); for (const c of [...(p.comments ?? []), ...(p.comments ?? []).flatMap((x) => x.re ?? [])]) if (!c.me && !c.man && !c.pub && c.sex === 'm' && !plainHandle(c.who)) seenOn.push({ who: c.who, t: c.t, where: `comment under "${cut(p.t, 120)}"` }); }
     const taken = [...Object.values(d.people).map((x) => x.name), ...d.deck.map((x) => x.name), ...(d.passed ?? []).map((x) => x.name)], done0 = new Set(d.midWho ?? []);
     const pool = seenOn.filter((x) => !done0.has(x.who)); if (!pool.length) return;
+    // 🕶 a card man who wrote under a handle is the likeliest to be found out
+    const alt = pool.find((x) => altOf(d, x.who)); if (alt && Math.random() < .6) {
+        const c = altOut(d, altOf(d, alt.who), 'mid'); d.deck = [c, ...d.deck]; d.midDay = dayOf(d); (d.midWho ??= []).push(alt.who); d.midWho = d.midWho.slice(-30);
+        toast(`🌙 자정 카드: 게시판의 ${alt.who}… 카드에서 본 ${nm(c)}였어요`); save(); render(); return;
+    }
     const pick = pool[Math.floor(Math.random() * pool.length)], u = myName(), job = begin('mid'), cid = here(); d.midDay = dayOf(d);
     try {
         await packReady();
@@ -1489,7 +1505,7 @@ async function unveil(key) {
 function noteOpen(d, postId) {
     const p = d.board.find((x) => x.id === postId); if (!p || p.mine) return;
     const id = sameNote(d, p.who)?.id ?? `n${p.id}`; d.notes ??= {};
-    d.notes[id] ??= { id, who: p.who, post: cut(p.t, 600), msgs: [], ask: '', ...(p.pub ? { hisPub: true } : {}), at: Date.now() };
+    d.notes[id] ??= { id, who: p.who, post: cut(p.t, 600), msgs: [], ask: '', ...(p.pub ? { hisPub: true, ...(p.man ? {} : { hisName: p.who, ...(p.pl?.t ? { hisLine: p.pl.t } : {}) }) } : {}), ...(altOf(d, p.who) ? { core: altCore(altOf(d, p.who)) } : {}), at: Date.now() };
     ui.view = 'note'; ui.note = id; ui.plus = false; ui.attach = ''; ui.attPic = ''; d.notes[id].unread = 0; save();
 }
 // a comment or reply: open a blind note thread with whoever wrote it; he remembers the post and what was said under it
@@ -1497,23 +1513,35 @@ function noteOpenC(d, k) {
     const [pid, ci, ri] = k.split(':'), p = d.board.find((x) => x.id === pid), c = p?.comments?.[Number(ci)], x = ri != null ? c?.re?.[Number(ri)] : c; if (!x || x.me || x.man) return;
     const h = [...`${pid}|${x.who}`].reduce((n, ch) => (n * 31 + ch.codePointAt(0)) % 1e9, 7).toString(36), id = sameNote(d, x.who)?.id ?? `nc${h}`; d.notes ??= {};
     const said = [c, ...(c.re ?? [])].map((y) => `${y.me ? 'the user' : y === x ? `"${x.who}" (him)` : `"${y.who}"`}: ${cut(y.t, 300)}`).join('\n');
-    d.notes[id] ??= { id, who: x.who, post: cut(p.t, 600), cmt: cut(x.t, 600), said: cut(said, 1500), msgs: [], ask: '', at: Date.now() };
+    d.notes[id] ??= { id, who: x.who, post: cut(p.t, 600), cmt: cut(x.t, 600), said: cut(said, 1500), msgs: [], ask: '', ...(x.pub ? { hisPub: true, hisName: x.who, ...(x.pl?.t ? { hisLine: x.pl.t } : {}) } : {}), ...(altOf(d, x.who) ? { core: altCore(altOf(d, x.who)) } : {}), at: Date.now() };
     ui.view = 'note'; ui.note = id; ui.plus = false; ui.attach = ''; ui.attPic = ''; d.notes[id].unread = 0; save();
 }
 // the board posts I hearted: the only ones kept when new posts come in, and the ones Fling's people remember
 const keptPosts = (d) => [...(d?.board ?? []), ...(d?.boardLog ?? [])].filter((b) => b.saved);
 // 🗂 the board remembers what went by: inside the board (new posts, comments, notes) all of it counts, best posts and the team's notices first; the chat rooms know only what I hearted
-const postLine = (p, n = 120) => `${p.notice ? '[Fling team notice] ' : p.best ? '[best post] ' : ''}${p.mine ? (p.pub ? `(by ${myName()}, openly) ` : `(by the user, as "${myHandle(data())}") `) : p.man ? `(by ${p.man}, openly) ` : p.notice ? '' : `(by "${p.who}"${data(false) ? gemEn(p, data(false), p) : ''}) `}"${p.title?.t ? `${cut(p.title.t, 80)} — ` : ''}${cut(p.t, n)}"${p.lookEn || p.look ? ` [photo: ${cut(p.lookEn || p.look, 80)}]` : ''} — ${score(p)} likes, ${cnt(p)} comments${(p.comments ?? []).length ? `, e.g. ${p.comments.slice(0, 2).map((c) => `${c.me ? 'the user' : `"${c.who}"`}: "${cut(c.t, 60)}"`).join('; ')}` : ''}`;
+const postLine = (p, n = 120) => `${p.notice ? `[Fling team notice${p.ev && EVENTS[p.ev] ? ` — event: ${EVENTS[p.ev][1]}${evOn(p.ev) && data(false)?.ev?.pid === p.id ? ' (running now)' : ' (over)'}` : ''}] ` : p.best ? '[best post] ' : ''}${p.mine ? (p.pub ? `(by ${myName()}, openly) ` : `(by the user, as "${myHandle(data())}") `) : p.man ? `(by ${p.man}, openly) ` : p.notice ? '' : p.pub ? `(by ${p.who}, openly under their own profile${p.pl?.t ? `: ${p.pl.t}` : ''}) ` : `(by "${p.who}"${data(false) ? gemEn(p, data(false), p) : ''}) `}"${p.title?.t ? `${cut(p.title.t, 80)} — ` : ''}${cut(p.t, n)}"${p.lookEn || p.look ? ` [photo: ${cut(p.lookEn || p.look, 80)}]` : ''} — ${score(p)} likes, ${cnt(p)} comments${(p.comments ?? []).length ? `, e.g. ${p.comments.slice(0, 2).map((c) => `${c.me ? 'the user' : `"${c.who}"`}: "${cut(c.t, 60)}"`).join('; ')}` : ''}`;
 const boardMem = (d, n = 14) => { const rk = (p) => (p.notice ? 2 : p.best ? 1 : 0); return [...(d.board ?? []), ...(d.boardLog ?? [])].sort((a, b) => rk(b) - rk(a) || (b.at ?? 0) - (a.at ?? 0)).slice(0, n).map((p) => `- ${postLine(p)}`).join('\n'); };
 // a post that leaves the screen is kept in short form, so the board still remembers it
-const logPost = (p) => ({ id: p.id, at: p.at, who: p.who, sex: p.sex, ...(p.man ? { man: p.man } : {}), ...(p.pub ? { pub: true } : {}), ...(p.mine ? { mine: true } : {}), ...(p.saved ? { saved: true } : {}), ...(p.up ? { up: p.up } : {}), ...(p.best ? { best: true } : {}), ...(p.notice ? { notice: true } : {}), t: cut(p.t, 400), ...(p.title ? { title: { t: cut(p.title.t, 100), ...(p.title.v ? { v: cut(p.title.v, 100) } : {}) } } : {}), ...(p.lookEn || p.look ? { lookEn: cut(p.lookEn || p.look, 120) } : {}), likes: p.likes ?? 0, cn: cnt(p), comments: (p.comments ?? []).slice(0, 3).map((c) => ({ who: c.who, ...(c.me ? { me: true } : {}), t: cut(c.t, 120) })) });
+const logPost = (p) => ({ id: p.id, at: p.at, who: p.who, sex: p.sex, ...(p.man ? { man: p.man } : {}), ...(p.pub ? { pub: true } : {}), ...(p.pl ? { pl: p.pl } : {}), ...(p.ev ? { ev: p.ev } : {}), ...(p.mine ? { mine: true } : {}), ...(p.saved ? { saved: true } : {}), ...(p.up ? { up: p.up } : {}), ...(p.best ? { best: true } : {}), ...(p.notice ? { notice: true } : {}), t: cut(p.t, 400), ...(p.title ? { title: { t: cut(p.title.t, 100), ...(p.title.v ? { v: cut(p.title.v, 100) } : {}) } } : {}), ...(p.lookEn || p.look ? { lookEn: cut(p.lookEn || p.look, 120) } : {}), likes: p.likes ?? 0, cn: cnt(p), comments: (p.comments ?? []).slice(0, 3).map((c) => ({ who: c.who, ...(c.me ? { me: true } : {}), t: cut(c.t, 120) })) });
 // 🔥 best posts: the same bar for everyone, mine included; likes, comments and replies, fresher counts more
 const heat = (p, d) => (score(p) + 3 * cnt(p) + 2 * (p.comments ?? []).reduce((n, c) => n + (c.re ?? []).length, 0)) * (now(d) - (p.at ?? now(d)) < DAY ? 1 : .5);
 function bestUp(d) {
     const top = d.board.filter((p) => !p.notice && heat(p, d) >= 24).sort((a, b) => heat(b, d) - heat(a, d)).slice(0, 3);
     for (const p of d.board) if (p.best && !top.includes(p) && now(d) - (p.bestAt ?? 0) > DAY) delete p.best;
-    for (const p of top) if (!p.best) { p.best = true; p.bestAt = now(d); if (p.mine) { d.rubies += 10; toast('🔥 내 글이 베스트에 올랐어요 · ◆ +10'); bnote(d, '🔥 내 글이 베스트에 올랐어요 · ◆ +10', { pid: p.id }); } }
+    for (const p of top) if (!p.best) { p.best = true; p.bestAt = now(d); if (p.mine) { const r = rb(10); d.rubies += r; toast(`🔥 내 글이 베스트에 올랐어요 · ◆ +${r}`); bnote(d, `🔥 내 글이 베스트에 올랐어요 · ◆ +${r}`, { pid: p.id }); } }
 }
+// 🎉 the team's events: a notice announces one, and for a Fling day it really applies
+const EVENTS = {
+    ruby2: ['◆ 게시판 루비 2배', 'Double rubies on the board: whatever posts and comments earn pays twice.'],
+    half: ['🏷 유료 기능 반값', 'Half price on paid features: boosts, extra finds, likes, peeks and draws cost half.'],
+    find: ['🔍 무료 찾기 +3', 'Three extra free finds today.'],
+    more: ['👥 찾기마다 더 많이', 'Bigger batches: every find shows a few more men.'],
+    clean: ['🧹 19금 단속', 'A crackdown on explicit posts: moderators remove sexual content, so people complain, hint with innuendo instead and keep it mostly clean.'],
+};
+function evOn(k, d = data(false)) { const e = d?.ev; return !!e && !!EVENTS[e.k] && (!k || e.k === k) && now(d) < (e.until ?? 0); }
+const rb = (n) => n * (evOn('ruby2') ? 2 : 1);
+const evLine = () => { const d = data(false); return evOn(null, d) ? `Right now Fling is running the team's event: ${EVENTS[d.ev.k][1]} People bring it up now and then.` : ''; };
+function evBar(d) { if (!evOn(null, d)) return ''; const h = Math.max(1, Math.ceil((d.ev.until - now(d)) / HOUR)); return `<div class="ft-evbar"${d.ev.pid ? ` data-act="b-open" data-k="${d.ev.pid}"` : ''}>🎉 <b>${EVENTS[d.ev.k][0]}</b><small>${h}시간 남음</small></div>`; }
 const noteUnread = (d) => Object.values(d?.notes ?? {}).reduce((n, x) => n + (x.unread ?? 0), 0);
 
 // ---------- 📝 posts: likes and comments pay a few rubies ----------
@@ -1524,23 +1552,49 @@ const hotList = (all) => [...all].sort((a, b) => (Number(b.rating) || 3) - (Numb
 const sexOf = (v) => (/^m/i.test(String(v ?? '')) ? 'm' : /^f/i.test(String(v ?? '')) ? 'f' : '');
 // texts already translated in one batch (a whole board page); boardLine takes them from here instead of asking again
 const preSeen = new Map();
+// 🕶 the card man writing in secret on the page being made, if any
+let secNow = null;
 const seenPre = async (t) => preSeen.get(t) ?? seen(t);
+// 🌐 a free translator turns forum slang into stiff textbook sentences; the AI translates a board page the way people really type
+const KO_NET = 'natural Korean the way people really type on a Korean online community: casual 반말 or 음슴체, slang and shorthand (ㅋㅋ, ㄹㅇ, ㅅㅂ, ㅠㅠ) where the original is casual or crude, never stiff textbook Korean or a word-for-word rendering; dating-app words the way Korean users say them (매칭, 프사, 잠수, 읽씹, 썸, 첫만남, 남미새, 여미새)';
+async function aiTr(list) {
+    const mine = ctx().extensionSettings?.translate?.target_language, lang = mine && mine !== 'en' ? mine : 'ko', ko = /^ko/i.test(lang), out = [];
+    for (let i = 0; i < list.length;) {
+        let j = i, len = 0; while (j < list.length && (j === i || len + list[j].length < 3000)) len += list[j++].length + 6;
+        const part = list.slice(i, j); i = j;
+        const res = await ask('You translate posts from an online forum. Answer with JSON only, no other text.', `Translate each of these ${part.length} texts from the anonymous board of a dating app into ${ko ? KO_NET : `natural, casual ${lang} the way people type online, never stiff or word-for-word`}. Keep each one's meaning, tone, rudeness, jokes and length; keep names, handles, places, numbers, emojis and line breaks as they are.
+JSON: {"out":[exactly ${part.length} strings, in the same order]}
+Texts:
+${JSON.stringify(part)}`);
+        const o = jsonOf(res), arr = Array.isArray(o?.out) ? o.out : [];
+        if (arr.length === part.length) part.forEach((t, k) => { const v = String(arr[k] ?? '').trim(); if (v) out.push({ t, v }); });
+    }
+    return out;
+}
 async function preTranslate(o) {
-    const all = []; const walk = (v, k) => { if (typeof v === 'string') { if ((k === 'text' || k === 'photo' || k === 'title') && v.trim() && v.toLowerCase() !== 'null') all.push(k === 'photo' ? v.slice(0, 400) : v); } else if (v && typeof v === 'object') for (const [kk, vv] of Object.entries(v)) walk(vv, Array.isArray(v) ? k : kk); };
+    const all = []; const walk = (v, k) => { if (typeof v === 'string') { if ((k === 'text' || k === 'photo' || k === 'title' || k === 'line') && v.trim() && v.toLowerCase() !== 'null') all.push(k === 'photo' ? v.slice(0, 400) : v); } else if (v && typeof v === 'object') for (const [kk, vv] of Object.entries(v)) walk(vv, Array.isArray(v) ? k : kk); };
     walk(o); if (!trOn() || !all.length) return;
-    const got = await seenMany([...new Set(all)]); for (const g of got) preSeen.set(g.t, g);
+    const uniq = [...new Set(all)];
+    if (cfg().btr !== 'google') { try { for (const g of await aiTr(uniq)) preSeen.set(g.t, g); } catch (e) { if (String(e?.message ?? e).includes(STOP)) throw e; } }
+    const rest = uniq.filter((t) => !preSeen.has(t)); if (!rest.length) return;
+    const got = await seenMany(rest); for (const g of got) preSeen.set(g.t, g);
 }
 // each invented handle keeps the gem the AI gave it the first time, so "Diamond here" never sits beside a bronze gem
-const TIER_SC = { dia: 4.9, diamond: 4.9, gold: 4.5, silver: 4.1, bronze: 3.7, none: 3.0, stone: 3.0, grey: 3.0, gray: 3.0 };
+const TIER_SC = { hidden: -1, hide: -1, lock: -1, locked: -1, dia: 4.9, diamond: 4.9, gold: 4.5, silver: 4.1, bronze: 3.7, none: 3.0, stone: 3.0, grey: 3.0, gray: 3.0 };
 function keepGem(who, tier) {
     const g = TIER_SC[String(tier ?? '').toLowerCase().trim()], d = data(false); if (!g || !d || !who || plainHandle(who)) return;
     d.hg ??= {}; if (d.hg[who] == null) { d.hg[who] = g; const ks = Object.keys(d.hg); if (ks.length > 400) for (const k of ks.slice(0, ks.length - 400)) delete d.hg[k]; }
 }
 async function boardLine(x, all, n = 3000) {
-    if (!x.by) keepGem(String(x.who ?? '').slice(0, 24), x.tier);
     const man = x.by && all.find((m) => m.name === String(x.by).trim()) ? String(x.by).trim() : '';
+    const op = !man && x.open && typeof x.open === 'object' && String(x.open.name ?? '').trim() && String(x.open.name).toLowerCase() !== 'null' ? x.open : null;
+    const who = man || (op ? String(op.name).trim().slice(0, 24) : String(x.who ?? '익명').slice(0, 24));
+    if (!man) keepGem(who, x.tier);
+    const ln = op && String(op.line ?? '').trim() && String(op.line).toLowerCase() !== 'null' ? await seenPre(String(op.line).trim().slice(0, 120)) : null;
     const ph = String(x.photo ?? '').trim(), photo = ph && ph.toLowerCase() !== 'null' ? { lookEn: ph.slice(0, 400), look: (await seenPre(ph.slice(0, 400))).v || ph.slice(0, 400) } : {};
-    return { who: man || String(x.who ?? '익명').slice(0, 24), sex: man ? 'm' : sexOf(x.sex), ...(man ? { pub: true, man } : {}), ...(await seenPre(String(x.text ?? '').slice(0, n))), ...photo, ...(x.at && String(x.at).trim() && String(x.at).toLowerCase() !== 'null' ? { to: String(x.at).slice(0, 24) } : {}) };
+    // 🕶 the one line a card man wrote in secret this time: only the first one counts
+    const sec = !man && !op && x.secret === true && secNow && !secNow.used ? (secNow.used = true, { sec: secNow.c.id }) : {};
+    return { who, sex: man ? 'm' : sexOf(x.sex), ...(man ? { pub: true, man } : op ? { pub: true, ...(ln ? { pl: ln } : {}) } : {}), ...sec, ...(await seenPre(String(x.text ?? '').slice(0, n))), ...photo, ...(x.at && String(x.at).trim() && String(x.at).toLowerCase() !== 'null' ? { to: String(x.at).slice(0, 24) } : {}) };
 }
 // 🎪 what the board is like this time; any number can be on at once
 const BFUN = [
@@ -1555,12 +1609,14 @@ const BFUN = [
     ['rate', '💯 얼평', 'Some users post a photo of themselves (described) asking to be rated, and the comments rate them bluntly out of 10.'],
     ['tier', '💎 티어 자랑', 'People brag about, show off or mock Fling tiers: Diamonds flex, Bronzes vent, everyone argues about whether tiers mean anything.'],
 ];
-const bfunLine = () => { const on = BFUN.filter(([k]) => (cfg().bfun ?? []).includes(k)); return on.length ? `What the board is like right now: ${on.map((x) => x[2]).join(' ')}` : ''; };
+const bfunLine = () => { const on = BFUN.filter(([k]) => (cfg().bfun ?? []).includes(k) && !(k === 'spicy' && evOn('clean'))); return [on.length ? `What the board is like right now: ${on.map((x) => x[2]).join(' ')}` : '', evLine()].filter(Boolean).join(' '); };
 // 💎 how much the board wants the writer: my tier decides how many men write privately and how big the reaction is
 const TIER_PULL = { stone: [0, 1], bronze: [0, 2], silver: [0, 3], gold: [1, 5], dia: [2, 8] };
 const myTier = (d) => (d.judge ? gradeOf(d.judge.score)[1] : 'stone');
 const noteCap = (d, open, photo) => { const [lo, hi] = TIER_PULL[myTier(d)], n = lo + Math.floor(Math.random() * (hi - lo + 1)); return open || photo ? n : Math.min(n, 2); };
-const BY_RULE = (names) => `A comment or reply is anonymous by default ("by": null, an invented handle); now and then one is written openly by one of these men under his own name, so others can open his profile: "by": his exact name. Men on Fling: ${names}.`;
+const BY_RULE = (names) => `A comment or reply is anonymous by default ("by": null, an invented handle); now and then one is written openly by one of these men under his own name, so others can open his profile: "by": his exact name. Men on Fling: ${names}. ${OPEN_RULE}`;
+// 🪪 everyone gets the same choices the user has: post openly under their own profile, or hide their tier behind a 🔒
+const OPEN_RULE = `Ordinary users (men and women) can also post or comment openly under their own Fling profile instead of a handle — now and then, about one post in six and a comment here and there, mostly when they want to be found (showing off, looking for a date, a success story, defending themselves): give those "open": {"name": their first name, "line": a few words of their profile — age, job, what they want}; everyone else has "open": null. Most handles show their tier, but a few hide it ("tier": "hidden"): a 🔒 shows instead, and others tease them about it or assume it must be bad.`;
 // blind notes that arrive because of something I wrote on the board
 // a generic handle (익명, ㅇㅇ, anon, 名無し…) can be anyone, so only a distinctive one counts as the same man
 const plainHandle = (w) => /^\s*(익명|ㅇㅇ|ㅇㅇㅇ|anon|anonymous|名無し.*|匿名|unknown|guest)\s*$/i.test(String(w ?? ''));
@@ -1573,7 +1629,7 @@ function mergeNotes(d) {
         const k = b.who, a = by[k]; if (!a) { by[k] = b; continue; }
         a.msgs.push(...b.msgs); a.unread = (a.unread ?? 0) + (b.unread ?? 0); a.at = Math.max(a.at ?? 0, b.at ?? 0);
         if (b.post && !String(a.post ?? '').includes(cut(b.post, 80))) a.post = cut(`${a.post ?? ''} / then: ${cut(b.post, 300)}`, 900);
-        for (const f of ['pub', 'hisPub', 'meOpen', 'him', 'core', 'hisCmt', 'hisPost', 'cmt', 'said', 'mine']) if (a[f] == null && b[f] != null) a[f] = b[f];
+        for (const f of ['pub', 'hisPub', 'meOpen', 'him', 'core', 'hisCmt', 'hisPost', 'cmt', 'said', 'mine', 'hisName', 'hisLine']) if (a[f] == null && b[f] != null) a[f] = b[f];
         for (const p of d.board ?? []) for (const c of [...(p.comments ?? []), ...(p.comments ?? []).flatMap((x) => x.re ?? [])]) if (c.noted === b.id) c.noted = a.id;
         if (ui.note === b.id) ui.note = a.id;
         delete d.notes[b.id]; n++;
@@ -1590,7 +1646,7 @@ function notesIn(d, ns, post, pub, said = [], writer = null) {
         const old = sameNote(d, who);
         if (old) { if (old._t != null) continue; if (his) his.noted = old.id; if (!String(old.post ?? '').includes(cut(post, 80))) old.post = cut(`${old.post ?? ''} / then: ${cut(post, 300)}`, 900); if (his) old.hisCmt = cut(his.t, 400); old._ph = ph && ph.toLowerCase() !== 'null' ? ph : ''; old._art = x.art; old._t = String(x.text); old.at = Date.now(); n++; continue; }
         if (his) his.noted = id;
-        d.notes ??= {}; d.notes[id] = { id, who, post: cut(post, 600), mine: true, ...(pub ? { pub: true } : {}), ...(his ? { hisCmt: cut(his.t, 400) } : {}), ...(wrote ? { hisPost: cut(wrote.t, 600) } : {}), msgs: [], ask: '', unread: 0, at: Date.now(), _ph: ph && ph.toLowerCase() !== 'null' ? ph : '', _art: x.art, _t: String(x.text) };
+        d.notes ??= {}; d.notes[id] = { id, who, post: cut(post, 600), mine: true, ...(altOf(d, who) ? { core: altCore(altOf(d, who)) } : {}), ...(pub ? { pub: true } : {}), ...(his ? { hisCmt: cut(his.t, 400) } : {}), ...(wrote ? { hisPost: cut(wrote.t, 600) } : {}), msgs: [], ask: '', unread: 0, at: Date.now(), _ph: ph && ph.toLowerCase() !== 'null' ? ph : '', _art: x.art, _t: String(x.text) };
         n++;
     }
     return n;
@@ -1612,6 +1668,11 @@ async function boardMore() {
         // the men everyone on Fling has been seeing: anyone who turned up as a card, the best-rated first; a few are the ones I talk to
         const all = menOnFling(d), hot = hotList(all);
         const u = myName();
+        // 🎉 the team posts a notice the first time, and now and then after that when no event is running; it always carries a real event
+        const evs = Object.keys(EVENTS).filter((k) => k !== d.ev?.k), ev = (!d.board.some((b) => !b.mine) && !(d.boardLog ?? []).length) || (!evOn(null, d) && !d.board.some((b) => b.notice && now(d) - (b.at ?? 0) < DAY) && Math.random() < .3) ? evs[Math.floor(Math.random() * evs.length)] : null;
+        // 🕶 now and then a man I have seen as a card writes under a handle; nobody can tell, until a blind note or the Midnight Card gives him away
+        const secs = [...d.deck, ...(d.passed ?? [])].filter((c) => c.name && !d.people[c.id]), sc = secs.length && Math.random() < .4 ? secs[Math.floor(Math.random() * secs.length)] : null;
+        secNow = sc ? { c: sc, used: false } : null;
         // the first time, the board is already an old, busy place: more posts, spread over the last day, with the team's notice up
         const askable = [...d.board, ...(d.boardLog ?? [])].some((b) => b.mine && !b.pub) || d.board.some((b) => (b.comments ?? []).some((c) => c.me && !c.pub)), first = !d.board.some((b) => !b.mine) && !(d.boardLog ?? []).length, many = first ? Math.max(12, clamp(Number(cfg().boardN) || 8, 3, 15)) : clamp(Number(cfg().boardN) || 8, 3, 15);
         const res = await ask('You write the anonymous board of the dating app Fling inside a story world. Answer with JSON only, no other text.', `Setting: ${worldOf(d) ?? cut(worldText(), 600)}
@@ -1622,25 +1683,27 @@ The user is opening the board for the first time, but it is an old, busy board: 
 Men on Fling lately, whose cards everyone has been swiping on: ${list(hot)}. Only one or two posts are about one of them by name — gushing over a hot one, a date that went well or badly, a warning, a sighting around town, a fight in the comments over who saw him first — written by other users who matched or met him. All the other posts are about people who are not on that list at all (unnamed dates, exes, strangers, the writers themselves) and about life on the app in general. No post ever mentions ${u}.
 At most one post, and often none, is written openly by one of those men himself, under his own name (bragging, venting, asking for advice, looking for someone): give it "by": his exact name; every other post has "by": null and an invented handle.
 ${boardMem(d) ? `What has been on the board lately — everyone here has read it, best posts and team notices most of all (never repeat a post; some new posts and comments may follow up on these, quote them, argue about them, mock or defend their writers, post an update, or say what happened next):\n${boardMem(d)}` : 'The board was quiet until now.'}
-${first ? "This time Fling's own team has a notice up (a welcome to new members, this week's event or a rule everyone grumbles about)" : "Now and then (about one time in four, and not if a team notice is already up) Fling's own team posts a notice"}: a weekend event, double rubies, discounted profile reviews, a Diamond-tier showcase, a rule change, a ban wave, a tweak to tiers or reviews — in the app's slightly corporate voice. Users roast it, joke about it or take it seriously in its comments. Otherwise "notice" is null.
+${ev ? `This time Fling's own team has a notice up${first ? ', which also welcomes new members' : ''}. It announces this event, live from now for one day: ${EVENTS[ev][1]} Written in the app's slightly corporate voice. Users roast it, joke about it, plan around it or take it seriously in its comments.` : 'There is no new team notice this time: "notice" is null.'}${sc ? `
+One post or comment this time is secretly written by ${sc.name}${sc.age ? `, ${sc.age}` : ''}${sc.job ? `, ${sc.job}` : ''} (his Fling card: "${cut(sc.bio, 80)}"), a man people have been swiping on, under an invented handle${sc.alt?.h ? ` — the same one he used before, "${sc.alt.h}"` : ''} that does not give his name away. He writes as himself, about his own dates and life, but nobody can tell it is him. Mark that one post or comment "secret": true; nothing else has it.` : ''}
 Both men and women post here. Mix the voices: about half the posts are written by men and half by women, and the comments are mixed the same way; the men write about the people they met, their own blunders, what they want and what they cannot stand, just as bluntly as the women do. Mark every post and comment with the writer's sex. ${BY_RULE(all.map((m) => m.name).join(', ') || 'none yet')}
 ${bfunLine()}
-Write ${many} new posts in ${outLang()}, each under an invented handle, with likes (0-99). ${!bC() ? 'Posts get no comments this time.' : cfg().cmtOpen ? `A post may come with a photo ("photo": what it shows; most have null). Give each post "n": how many comments it has gathered in total (0 to ${bC()}, lopsided as above), and in "comments" only its top one or two (none if n is 0); the rest load when someone opens the post. A top comment may have a reply or two under it.` : `A post may come with a photo ("photo": what it shows; most have null). Each post has none to ${bC()} comments from other handles, lopsided as above (a hot post gets the most, a dull one few or none), and a comment may have replies under it where people argue, joke or answer each other; "n" is just the number of comments you wrote.`}
+Write ${many} new posts in ${outLang()}, each under an invented handle, with likes (0-99). ${!bC() ? 'Posts get no comments this time.' : cfg().cmtOpen ? `A post may come with a photo ("photo": what it shows; most have null). Give each post "n": how many comments it has gathered in total (0 to ${bC()}, lopsided as above), and in "comments" only its top one or two (none if n is 0); the rest load when someone opens the post. A top comment may have a reply or two under it.` : `A post may come with a photo ("photo": what it shows; most have null). Each post has none to ${bC()} comments from other handles, lopsided as above (a hot post gets the most, a dull one few or none), and a comment may have replies under it where people argue, joke or answer each other; "n" is just the number of comments you wrote. Do not skimp on comments: across the page write about ${Math.max(many, Math.round(many * bC() / 3))} comments and replies in all, most of them piled under the two or three hottest posts.`}
 Each post has a "title": the headline it shows under in the list, the way this board's users title posts (short, blunt, often lowercase or clickbaity, sometimes the whole post is the title and the text only adds a line); then "text", the body. Each post has a "tag" the way boards label posts: ${BTAGS.map((x) => `"${x[0]}" (${x[2]})`).join(', ')}; most are chat, review, q, help or vent. Now and then a post carries a poll: "poll": {"options":[two to four short answers],"votes":[how many picked each]}; otherwise null.${askable ? `
 Someone may also have sent the user (${meOnBoard(d)}) a question through their anonymous Ask box, prompted by what they posted: nosy, flirty, rude, sweet or unhinged, one line in ${outLang()} — about one time in three; otherwise "ask" is null.` : ''}
-JSON: {"notice":null or {"text":"","comments":[{"who":"","by":null,"sex":"m|f","tier":"","text":""}]},${askable ? '"ask":null,' : ''}"posts":[{"who":"","by":null,"sex":"m|f","tier":"","tag":"chat","title":"","text":"","photo":null,"poll":null,"likes":0,"n":0,"comments":[{"who":"","by":null,"sex":"m|f","tier":"","text":"","replies":[{"who":"","by":null,"sex":"m|f","tier":"","at":null,"text":""}]}]}]}`, noteFor('board'));
-        still(cid); const o = jsonOf(res), fresh = [], sx = sexOf; await preTranslate(o);
+JSON: {"notice":null or {"text":"","comments":[{"who":"","by":null,"open":null,"sex":"m|f","tier":"","text":""}]},${askable ? '"ask":null,' : ''}"posts":[{"who":"","by":null,"open":null,"sex":"m|f","tier":"","tag":"chat","title":"","text":"","photo":null,"poll":null,"likes":0,"n":0,"comments":[{"who":"","by":null,"open":null,"sex":"m|f","tier":"","text":"","replies":[{"who":"","by":null,"open":null,"sex":"m|f","tier":"","at":null,"text":""}]}]}]}`, noteFor('board'));
+        still(cid); const o = jsonOf(res), fresh = []; await preTranslate(o);
         const arr = (v, n) => (Array.isArray(v) ? v : []).filter((y) => y?.text || y?.photo).slice(0, n);
         const made = await Promise.all(arr(o?.posts, 15).map(async (x) => {
             const cs = await Promise.all(arr(x.comments, cfg().cmtOpen ? Math.min(bC(), 3) : bC()).map(async (c) => { const re = await Promise.all(arr(c.replies, cfg().cmtOpen ? 3 : 4).map((r) => boardLine(r, all))); return { ...(await boardLine(c, all)), ...(re.length ? { re } : {}) }; })), cn = cfg().cmtOpen ? clamp(Math.round(Number(x.n)) || 0, 0, bC()) : 0;
-            const man = x.by && all.find((m) => m.name === String(x.by).trim()) ? String(x.by).trim() : ''; if (!man) keepGem(String(x.who ?? '').slice(0, 24), x.tier);
-            return { who: man || String(x.who ?? '익명').slice(0, 24), sex: man ? 'm' : sx(x.sex), ...(man ? { pub: true, man } : {}), ...(await seen(String(x.text ?? '').slice(0, 6000))), ...(await (async () => { const ph = String(x.photo ?? '').trim(); return ph && ph.toLowerCase() !== 'null' ? { lookEn: ph.slice(0, 400), look: (await tr(ph.slice(0, 400))) || ph.slice(0, 400) } : {}; })()), likes: clamp(Math.round(Number(x.likes)) || 0, 0, 99), comments: cs, ...(cn > cs.length ? { cn } : {}), ...(tagOf(x.tag) ? { tag: tagOf(x.tag) } : {}), ...(String(x.title ?? '').trim() && String(x.title).toLowerCase() !== 'null' ? { title: await seenPre(String(x.title).trim().slice(0, 120)) } : {}), ...(await (async () => { const op = (Array.isArray(x.poll?.options) ? x.poll.options : []).map((v) => String(v ?? '').trim()).filter(Boolean).slice(0, 4); if (op.length < 2) return {}; const v = await Promise.all(op.map(async (t) => (await seenPre(t)).v || t)); return { poll: { o: op, v, n: op.map((_, i) => clamp(Math.round(Number(x.poll.votes?.[i])) || 0, 0, 999)), my: null } }; })()) };
+            return { ...(await boardLine(x, all, 6000)), likes: clamp(Math.round(Number(x.likes)) || 0, 0, 99), comments: cs, ...(cn > cs.length ? { cn } : {}), ...(tagOf(x.tag) ? { tag: tagOf(x.tag) } : {}), ...(String(x.title ?? '').trim() && String(x.title).toLowerCase() !== 'null' ? { title: await seenPre(String(x.title).trim().slice(0, 120)) } : {}), ...(await (async () => { const op = (Array.isArray(x.poll?.options) ? x.poll.options : []).map((v) => String(v ?? '').trim()).filter(Boolean).slice(0, 4); if (op.length < 2) return {}; const v = await Promise.all(op.map(async (t) => (await seenPre(t)).v || t)); return { poll: { o: op, v, n: op.map((_, i) => clamp(Math.round(Number(x.poll.votes?.[i])) || 0, 0, 999)), my: null } }; })()) };
         }));
         // the new posts went up over the last while, newest first
         let age = 0; made.forEach((x, i) => { age += first ? rnd(15, 150) : rnd(2, 40); fresh.push({ id: `${Date.now().toString(36)}${i}`, at: now(d) - Math.round(age * MIN), ...x }); });
         if (!fresh.length) throw new Error('새 글이 없어요');
+        // 🕶 the card man's secret handle: he keeps it, and his own chat knows what he wrote under it
+        if (sc) { const all2 = [...fresh, ...fresh.flatMap((p) => [...(p.comments ?? []), ...(p.comments ?? []).flatMap((c) => c.re ?? [])])], x = all2.find((y) => y.sec === sc.id); if (x && !plainHandle(x.who)) sc.alt = { h: x.who, t: cut(x.t, 400) }; }
         // the team's notice, if one came: it replaces the old one and stays pinned on top
-        if (o?.notice?.text && (first || !d.board.some((b) => b.notice && now(d) - (b.at ?? 0) < DAY))) { const nc = await Promise.all(arr(o.notice.comments, 6).map((c) => boardLine(c, all))); fresh.unshift({ id: `${Date.now().toString(36)}n`, at: now(d), who: 'Fling 운영팀', notice: true, ...(await seen(String(o.notice.text).slice(0, 3000))), likes: Math.round(rnd(5, 60)), comments: nc }); d.board = d.board.filter((b) => !b.notice); }
+        if (o?.notice?.text && ev) { const nc = await Promise.all(arr(o.notice.comments, 6).map((c) => boardLine(c, all))); const nid = `${Date.now().toString(36)}n`; fresh.unshift({ id: nid, at: now(d), who: 'Fling 운영팀', notice: true, ...(ev ? { ev } : {}), ...(await seenPre(String(o.notice.text).slice(0, 3000))), likes: Math.round(rnd(5, 60)), comments: nc }); d.board = d.board.filter((b) => !b.notice); if (ev) { d.ev = { k: ev, until: now(d) + DAY, pid: nid }; toast(`🎉 운영팀 이벤트: ${EVENTS[ev][0]} (하루)`); } }
         // new posts come in; what I hearted, my own, the best and the notice stay on screen; the rest goes to the board's memory
         const keep = (b) => b.saved || b.mine || b.best || b.notice, gone = d.board.filter((b) => !keep(b));
         d.boardLog = [...gone.map(logPost), ...(d.boardLog ?? [])].slice(0, 40);
@@ -1650,7 +1713,7 @@ JSON: {"notice":null or {"text":"","comments":[{"who":"","by":null,"sex":"m|f","
         for (const f of fresh) { const hit = mineMen.find((p) => (f.t ?? '').includes(p.name)); if (hit && !f.notice) { bnote(d, `🍵 게시판에 ${nm(hit)} 얘기가 올라왔어요`, { pid: f.id }); toast(`🍵 게시판에 ${nm(hit)} 얘기가 올라왔어요`); } }
         if (askable && typeof o?.ask === 'string' && o.ask.trim() && o.ask.toLowerCase() !== 'null') { const q = await seen(o.ask.slice(0, 400)); bnote(d, '❓ 익명 질문이 왔어요', { ask: q.t, ...(q.v ? { v: q.v } : {}) }); toast('❓ 익명 질문함에 질문이 왔어요'); }
     } catch (e) { toast(`못 불러왔어요: ${e?.message ?? e}`); }
-    preSeen.clear(); done('board', job); if (here() === cid) save(); render();
+    secNow = null; preSeen.clear(); done('board', job); if (here() === cid) save(); render();
 }
 // my own post: anonymous under my board ID, or open under my Fling name; likes and comments pay a few rubies
 // o: { tag, poll: [options], tea: a man's name, ref: { pid, kind }, ask: notification id of a question I am answering }
@@ -1686,7 +1749,7 @@ JSON: {"likes":0-40,"comments":[{"who":"an invented handle","by":null,"sex":"m|f
         still(cid); const o2 = jsonOf(res), likes = clamp(Math.round(Number(o2?.likes)) || 0, 0, 40), cs = [];
         const men = menOnFling(d), raw = (Array.isArray(o2?.comments) ? o2.comments : []).filter((c) => c?.text || c?.photo).slice(0, myC); await preTranslate(raw);
         cs.push(...await Promise.all(raw.map(async (c) => ({ ...(await boardLine(c, men)), ...(teaMan && /^(red|green)$/i.test(String(c.flag ?? '')) ? { flag: String(c.flag).toLowerCase()[0] } : {}) }))));
-        const got = Math.min(15, Math.floor(likes / 5) + cs.length);
+        const got = rb(Math.min(15, Math.floor(likes / 5) + cs.length));
         const bp = { id: `${Date.now().toString(36)}m`, at: now(d), who: pub ? myName() : myHandle(d), sex: mySex(d), ...(pub ? { pub: true } : {}), t: m.t, v: m.v, ...(hasPh ? { look, lookEn, ...(img ? { img } : {}) } : {}), likes, comments: cs, mine: true, ruby: got,
             ...(o.tag ? { tag: o.tag } : {}), ...(o.title ? { title: { t: titleEn || o.title, v: o.title } } : {}), ...(ref ? { ref: { pid: ref.id, kind: o.ref.kind, who: whoOf(ref, d), t: cut(ref.t, 200), v: cut(sh(ref), 200) } } : {}), ...(asked ? { ask: asked.ask, askV: asked.v } : {}),
             ...(teaMan ? { tea: { name: teaMan.name }, flags: { r: cs.filter((c) => c.flag === 'r').length, g: cs.filter((c) => c.flag === 'g').length } } : {}),
@@ -1756,7 +1819,7 @@ JSON: {"comments":[{"to":null,"at":null,"who":"","by":null,"sex":"m|f","tier":""
         if (p.mine && added && !(ui.open && ui.view === 'board' && ui.post === pid)) { toast(`💬 내 글에 새 댓글 ${added}개`); bnote(d, `💬 내 글에 새 댓글 ${added}개`, { pid }); }
         const ns = (Array.isArray(o?.notes) ? o.notes : []).filter((x) => x?.text).slice(0, cap);
         if (ns.length) { notesIn(d, ns, p.t, !!p.pub, [...p.comments, ...p.comments.flatMap((x) => x.re ?? [])]); await notesFill(d); toast(ns.length > 1 ? `✉️ 쪽지가 ${ns.length}통 왔어요` : '✉️ 쪽지가 왔어요'); bnote(d, `✉️ 댓글 단 사람에게서 쪽지 ${ns.length}통`, { pid }); }
-        if (p.mine && added) d.rubies += added;
+        if (p.mine && added) d.rubies += rb(added);
         bestUp(d);
     } catch (e) { /* the thread just stays as it was */ }
     done(`c:${pid}`, job); if (here() === cid) save(); render(); badge();
@@ -2296,7 +2359,7 @@ const karma = (d) => [...(d.board ?? []), ...(d.boardLog ?? [])].reduce((n, p) =
 // >>3 points at comment #3; @handle is who a reply answers
 const rich = (t) => esc(t).replace(/&gt;&gt;(\d{1,3})/g, '<button class="ft-anc" data-act="anc" data-k="$1">&gt;&gt;$1</button>');
 const sxTag = (x) => (x.sex ? `<i class="ft-sx ${x.sex}">${x.sex === 'm' ? '남' : '여'}</i>` : '');
-const bWho = (x, d, post = null, op = false) => `${sxTag(x)}${boardGem(x, d, post)}${x.pub ? '<i class="ft-pubtag">공개</i>' : ''}<b class="ft-h" style="--h:${hue(whoOf(x, d))}">${esc(whoOf(x, d))}</b>${x.me || x.mine ? '<i class="ft-me">나</i>' : ''}${op ? '<i class="ft-op">OP</i>' : ''}`;
+const bWho = (x, d, post = null, op = false) => `${sxTag(x)}${boardGem(x, d, post)}${x.pub ? '<i class="ft-pubtag">공개</i>' : ''}<b class="ft-h" style="--h:${hue(whoOf(x, d))}">${esc(whoOf(x, d))}</b>${x.pl && !x.me && !x.mine ? `<small class="ft-publ">${esc(sh(x.pl))}</small>` : ''}${x.me || x.mine ? '<i class="ft-me">나</i>' : ''}${op ? '<i class="ft-op">OP</i>' : ''}`;
 const photoBox = (p) => (p.img ? `<figure class="ft-postpic"><img src="${esc(p.img)}" alt="" loading="lazy">${p.look ? `<figcaption>📷 ${esc(p.look)}</figcaption>` : ''}</figure>` : p.look ? `<p class="ft-postph"${p.art ? ` data-act="snap" data-k="${esc(p.aid)}"` : ''}>${p.art ? `<b>${apBusy.has(p.aid) ? '⏳ 사진 받는 중…' : '↻ 눌러서 사진 받기'}</b>` : ''}📷 ${esc(p.look)}</p>` : '');
 // 📊 a poll: tap an option once; then everyone's votes show as bars
 function pollBox(p) {
@@ -2386,7 +2449,7 @@ function boardView(d) {
     const pill = tab === 'saved' ? '' : `<button class="ft-bnew" data-act="board-more">${busy('board') ? '새 글 불러오는 중…' : '↑ 새 글 보기'}</button>`;
     const empty = tab === 'saved' ? '<div class="ft-empty"><p>🔖 저장한 글이 없어요<br>저장한 글은 새 글이 와도 남고, 대화방 사람들도 알아요</p></div>' : `<div class="ft-empty"><h3>게시판</h3><p>${busy('board') ? '글을 불러오는 중이에요' : '이름을 걸고도, 숨기고도 글이 올라와요<br>「새 글 보기」를 눌러 보세요'}</p></div>`;
     const status = busy('post') ? '<p class="ft-sys">내 글에 반응을 기다리는 중이에요</p>' : busy('see') ? '<p class="ft-sys">사진을 보는 중이에요</p>' : '';
-    return { body: `${tabs}${idRow}${pill}${status}${shown.length ? `<div class="ft-blist">${shown.map((p) => bRow(p, d)).join('')}</div>` : empty}${list.length > lim ? `<button class="ft-bmore" data-act="b-lim">더 보기 · ${list.length - lim}</button>` : ''}`, foot: '<button class="ft-fab" data-act="bc-open" aria-label="글쓰기">✏️</button>' };
+    return { body: `${tabs}${idRow}${evBar(d)}${pill}${status}${shown.length ? `<div class="ft-blist">${shown.map((p) => bRow(p, d)).join('')}</div>` : empty}${list.length > lim ? `<button class="ft-bmore" data-act="b-lim">더 보기 · ${list.length - lim}</button>` : ''}`, foot: '<button class="ft-fab" data-act="bc-open" aria-label="글쓰기">✏️</button>' };
 }
 function likesView(d) {
     const all = likers(d), hidden = all.filter((c) => !c.shown && !c.peek);
@@ -2499,6 +2562,7 @@ ${(s.bibleSaved ?? []).map((x, i) => `<div class="ft-line static"><b>${esc(x.lab
 <label class="ft-field"><span data-tip="남자들이 문자를 쓰는 언어">대화 언어</span><input data-cfg="lang" value="${esc(s.lang)}"></label>
 <label class="ft-field"><span data-tip="세계관과 상관없이 새로 뜨는 남자들의 이름 · 외모 · 분위기를 이 스타일로 맞춰요. 게시판 말투와 문화도 이 나라 커뮤니티를 따라가요 (세계관대로면 그 세계의 나라를 따라가요)">사람들 스타일</span><select data-cfg="origin">${ORIGIN.map(([k, l]) => `<option value="${k}"${(s.origin ?? '') === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
 <label class="ft-field"><span data-tip="AI는 영어로 쓰고 화면에는 번역해서 보여 줘요">번역</span><select data-cfg="tr">${[['off', '끔 (AI가 바로 그 언어로)'], ['google', '무료 번역 (구글)'], ['st', '실리태번 번역 설정대로']].map(([k, l]) => `<option value="${k}"${s.tr === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
+${s.tr !== 'off' ? `<label class="ft-field"><span data-tip="게시판 글은 말투가 중요해서 AI가 커뮤 말투로 번역해요. 새 글 볼 때 AI 호출이 한 번 더 들어요. 구글은 빠르지만 딱딱하게 직역돼요">게시판 번역</span><select data-cfg="btr">${[['ai', 'AI (커뮤 말투)'], ['google', '구글 (빠름)']].map(([k, l]) => `<option value="${k}"${(s.btr ?? 'ai') === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}
 <label class="ft-field"><span data-tip="가운데 창, 오른쪽에 붙이기, 또는 웹사이트처럼 전체 화면. 전체 화면은 넓은 화면에서만 돼요">띄우는 위치</span><select data-cfg="place">${[['center', '가운데'], ['side', '오른쪽에 붙이기'], ['wide', '전체 화면 (큰 화면)']].map(([k, l]) => `<option value="${k}"${s.place === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
 <label class="ft-field"><span>글꼴</span><select data-cfg="font">${FONTS.map(([k, l]) => `<option value="${esc(k)}"${s.font === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
 <label class="ft-field"><span>글꼴 직접 입력</span><input data-cfg="fontName" value="${esc(s.fontName)}" placeholder="내 컴퓨터에 깔린 글꼴 이름"></label>
@@ -2922,7 +2986,7 @@ function onChange(e) {
     if (t.dataset?.mypic !== undefined && d?.me?.pics?.[Number(t.dataset.mypic)]) { const x = d.me.pics[Number(t.dataset.mypic)]; x.look = String(t.value).trim().slice(0, 200); x.lookEn = ''; save(); toEn(x.look).then((en) => { x.lookEn = en; save(); }); return; }
     if (t.dataset?.lib) { const x = lib().pics.find((y) => y.id === t.dataset.lib); if (x) { x.look = String(t.value).trim().slice(0, 200); x.lookEn = ''; saveCfg(); mergeLib(); toEn(x.look).then((en) => { x.lookEn = en; saveCfg(); mergeLib(); }); } return; }
     if (t.dataset?.cfg === 'clock' && t.value === 'app' && d) d.clock = Math.max(d.clock ?? 0, Date.now());
-    if (t.dataset?.cfg) { const k = t.dataset.cfg; if (k === 'place' || k === 'font' || k === 'fontName') setTimeout(render, 0); s[k] = k === 'alone' || k === 'cmtOpen' || k === 'ping' || k === 'orient' || k === 'leave' || k === 'welcome' || k === 'botsOnly' || k === 'useCard' || k === 'autopic' || k === 'see' || k === 'crossed' || k === 'solo' ? t.value === '1' : k === 'eventAt' ? clamp(Number(t.value) || 50, 20, 100) : k === 'chatN' ? clamp(Math.round(Number(t.value)) || 0, 0, 50) : k === 'boardN' ? clamp(Math.round(Number(t.value)) || 6, 3, 15) : k === 'boardC' ? clamp(Math.round(Number(t.value)), 0, 15) || 0 : k === 'aloneDepth' ? clamp(Math.round(Number(t.value)), 0, 10) || 0 : k === 'heat' ? clamp(Math.round(Number(t.value)) || 0, 0, 10) : k === 'prompt' && t.value.trim() === DEFAULT_PROMPT ? '' : t.value; if (k === 'heat') { const b = $('fate')?.querySelector('[data-heat]'); if (b) b.textContent = s.heat; } saveCfg(); if (k === 'aloneLv' || k === 'aloneDepth' || k === 'alone') setStory(); }
+    if (t.dataset?.cfg) { const k = t.dataset.cfg; if (k === 'place' || k === 'font' || k === 'fontName' || k === 'tr') setTimeout(render, 0); s[k] = k === 'alone' || k === 'cmtOpen' || k === 'ping' || k === 'orient' || k === 'leave' || k === 'welcome' || k === 'botsOnly' || k === 'useCard' || k === 'autopic' || k === 'see' || k === 'crossed' || k === 'solo' ? t.value === '1' : k === 'eventAt' ? clamp(Number(t.value) || 50, 20, 100) : k === 'chatN' ? clamp(Math.round(Number(t.value)) || 0, 0, 50) : k === 'boardN' ? clamp(Math.round(Number(t.value)) || 6, 3, 15) : k === 'boardC' ? clamp(Math.round(Number(t.value)), 0, 15) || 0 : k === 'aloneDepth' ? clamp(Math.round(Number(t.value)), 0, 10) || 0 : k === 'heat' ? clamp(Math.round(Number(t.value)) || 0, 0, 10) : k === 'prompt' && t.value.trim() === DEFAULT_PROMPT ? '' : t.value; if (k === 'heat') { const b = $('fate')?.querySelector('[data-heat]'); if (b) b.textContent = s.heat; } saveCfg(); if (k === 'aloneLv' || k === 'aloneDepth' || k === 'alone') setStory(); }
     else if (t.dataset?.my && d?.people?.[t.dataset.my]) { const p = d.people[t.dataset.my], v = clamp(Math.round(Number(t.value)) || 0, 0, 100); p.myD = (p.myD ?? 0) + v - (p.my ?? 50); if (!p.myD) delete p.myD; p.my = v; save(); setStory(); render(); }
     else if (t.dataset?.bible !== undefined && d) { const v = String(t.value).trim().slice(0, 60000); if (v) d.bible = v; else delete d.bible; save(); }
     else if (t.dataset?.pick === 'send-char' && t.value !== '') return sendChar(t.value);

@@ -1299,3 +1299,10 @@
 #fate .ft-relm b { font-size: .98em; }
 #fate .ft-relm small { opacity: .6; font-size: .8em; }
 #fate .ft-relm.on { border-color: var(--pink); background: #fff; box-shadow: 0 6px 16px -10px rgb(255 60 120 / .7); }
+
+/* 🎉 the team's running event, one slim line on top of the board */
+#fate .ft-evbar { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; padding: 6px 12px; border-radius: 12px; font-size: .86em; background: linear-gradient(135deg, rgb(255 154 60 / .16), rgb(255 61 110 / .16)); border: 1px solid rgb(255 61 110 / .25); cursor: pointer; }
+#fate .ft-evbar b { font-weight: 800; }
+#fate .ft-evbar small { margin-left: auto; opacity: .7; }
+/* 🪪 an open poster's profile line beside the name */
+#fate .ft-publ { margin-left: 5px; font-size: .78em; opacity: .65; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 14em; }
