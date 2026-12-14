@@ -596,7 +596,7 @@ function botBlocks(text) {
 async function loadPack() {
     const get = async (n) => { try { const r = await fetch(`${BASE}pack/${encodeURIComponent(n)}`, { cache: 'no-cache' }); return r.ok ? await r.text() : r.status === 404 ? '' : null; } catch (e) { return null; } };
     const genre = (g) => String(g ?? '').split(',').map((x) => x.trim()).filter(Boolean);
-    const [bots, pics, kor] = await Promise.all([get('봇 목록.txt'), get('그림 목록.txt'), get('봇 소개.txt')]);
+    const [bots, pics] = await Promise.all([get('봇 목록.txt'), get('그림 목록.txt')]), kor = '';   // 직업 · 소개 live in 봇 목록.txt now
     // a Korean job and profile line for each donated bot: shown on screen only, the AI still reads his card
     const ko = new Map(rows(kor).map(([f, job, bio]) => [`bots/${f}`, { ...(job ? { job } : {}), ...(bio ? { bio } : {}) }]));
     // 봇 목록.txt is written one man per block ([파일이름] then 칸 = 값 lines); the old one-line form still reads
@@ -693,7 +693,7 @@ async function packReady() {
         if (memo[b.file] && len && memo[b.file].len && memo[b.file].len !== len) delete memo[b.file];
         if (!memo[b.file]) { const c = await readCard(fileUrl(b.file)); if (!c?.name) continue; memo[b.file] = cardNote(c); }
         if (len) memo[b.file].len = len;
-        // no Korean line in 봇 소개.txt: the job and note the card itself has are shown translated, nothing added
+        // no 직업 · 소개 written in 봇 목록.txt: the job and note the card itself has are shown translated, nothing added
         const listKo = b.ko, m = memo[b.file];
         if (!m.ko) m.ko = await koFacts({ job: m.job, bio: m.notes || m.pers, likes: m.likes, dislikes: m.dislikes, appear: m.appear });
         Object.assign(b, m); b.ko = { ...(m.ko ?? {}), ...(listKo ?? {}) }; if (!Object.keys(b.ko).length) delete b.ko; b.cardName = b.name; b.name = b.file.split('/').pop().replace(/\.\w+$/, ''); if (b.cardName && b.cardName !== b.name) b.brief = `(his sheet calls him ${b.cardName}) ${memo[b.file].brief}`;
