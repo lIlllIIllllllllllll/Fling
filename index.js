@@ -369,6 +369,19 @@ function jsonOf(text) {
     const t = String(text ?? '').replace(/```(?:json)?/gi, ''), i = t.indexOf('{'), j = t.lastIndexOf('}'); if (i < 0 || j <= i) return null;
     const body = t.slice(i, j + 1);
     for (const x of [body, body.replace(/,\s*([}\]])/g, '$1')]) { try { return lowKeys(JSON.parse(x)); } catch (e) { /* next try */ } }
+    return cutJson(t.slice(i));
+}
+// ✂️ a reply cut off by the preset's length limit: keep every post, comment and card that was finished, close the brackets
+// that were still open, and drop the half-written last piece, so a long board page still arrives with what got written
+function cutJson(t) {
+    const ends = []; for (let k = t.length - 1; k > 0 && ends.length < 300; k--) if (t[k] === '}' || t[k] === ']') ends.push(k);
+    for (const e of ends) {
+        const head = t.slice(0, e + 1), stack = []; let str = false, esc0 = false;
+        for (const ch of head) { if (str) { if (esc0) esc0 = false; else if (ch === '\\') esc0 = true; else if (ch === '"') str = false; continue; } if (ch === '"') str = true; else if (ch === '{' || ch === '[') stack.push(ch); else if (ch === '}' || ch === ']') stack.pop(); }
+        if (str || !stack.length) continue;
+        const close = stack.reverse().map((c) => (c === '{' ? '}' : ']')).join('');
+        try { return lowKeys(JSON.parse(head.replace(/,\s*$/, '') + close)); } catch (e) { /* an earlier end */ }
+    }
     return null;
 }
 // models sometimes miscase a key ("repLies"); every key Fling reads is lower case, so add the lower-case spelling too
