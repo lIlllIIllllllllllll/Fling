@@ -245,6 +245,9 @@ const durKo = (ms) => { const m = Math.round(ms / MIN); return m < 1 ? '방금' 
 // 🕒 every AI call knows what time it is on Fling, so a 3 a.m. text reads like one
 const partEn = (h) => (h < 5 ? 'the middle of the night' : h < 9 ? 'early morning' : h < 12 ? 'morning' : h < 14 ? 'around lunch' : h < 18 ? 'afternoon' : h < 22 ? 'evening' : 'late at night');
 const timeLine = () => { const x = new Date(now(data(false))), h = x.getHours(); return `The time right now on Fling: ${h % 12 || 12}:${String(x.getMinutes()).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}, ${partEn(h)}. People text, sleep, work and go out by it, and say so when it matters (a late-night text reads differently from a lunch-break one); never mention the time for no reason.`; };
+// a chat list's one-line preview, the way messengers show what was sent: words as they are, anything else by its kind
+const PREV = { photo: '📷 사진', video: '🎬 동영상', album: '🔐 비밀 사진', location: '📍 위치', date: '📅 만나자는 약속', char: '👤 캐릭터' };
+const preview = (m) => (!m ? '' : m.sys ? m.t : `${m.me ? '나: ' : ''}${PREV[m.kind] ? `${PREV[m.kind]}${sh(m) && m.kind !== 'date' ? ` · ${sh(m)}` : ''}` : sh(m)}`);
 const agoKo = (ms) => { const t = durKo(ms); return t === '방금' ? t : `${t} 전`; };
 const dayKo = (t) => { const x = new Date(t); return `${x.getMonth() + 1}월 ${x.getDate()}일 ${'일월화수목금토'[x.getDay()]}요일`; };
 const sameDay = (a, b) => new Date(a).toDateString() === new Date(b).toDateString();
@@ -1014,6 +1017,9 @@ async function reply(id, nudge = false, wantMission = false) {
     const job = begin(id), cid = here(); render();
     try {
         if (p.botFile && !isFull(p)) detail(id);   // his long sheet is written alongside, so the first answer does not wait for it
+        // ⏱ on Fling's own clock he does not answer the second a text lands: a few minutes, longer when he is lukewarm; deep in the night he may be asleep and answer in the morning
+        const clock0 = d.clock; let slept = false;
+        if (!nudge && !wantMission && cfg().clock !== 'real') { stamp(d); const h = new Date(now(d)).getHours(); if (h >= 2 && h < 7 && Math.random() < (p.like >= 70 ? .25 : .6)) { const x = new Date(now(d)); x.setHours(7, 20 + Math.round(rnd(0, 110)), 0, 0); d.clock = Math.max(now(d), x.getTime()); slept = true; } else tick(d, ...(p.like >= 60 ? [.3, 2] : p.like >= 30 ? [1, 8] : [2, 20])); }
         const res = await ask(`You are ${p.name}, a man texting with ${u} on Fling. Stay him. Answer with JSON only, no other text.`, `${manText(p, d)}
 
 ${promptOf()}
@@ -1024,7 +1030,7 @@ Things sent besides words show in the thread in square brackets, like [sent a ph
 Thread (oldest first):
 ${thread(p.msgs, p.name, 30) || '(nothing yet)'}
 
-${wantMission ? `${u} tapped "give me a mission": put one up now and text a line with it.` : !nudge && quiet(p) ? `${u} has gone quiet on you (see the last line). You want them, so you do not let it slide: a double text, asking if you said something wrong, getting anxious, sulky, jealous or annoyed, a ruby or a photo to pull them back — whatever fits who you are.` : nudge && p.afterDate ? `You and ${u} met in person${p.date ? ` (${p.date.when} @ ${p.date.where})` : ''}. Text ${u} first about it, in your own way, as it went for you.` : nudge ? `Some time has passed and ${u} has not written. Text ${u} first: something from your own day, or pick up a loose thread.` : `Reply to ${u}'s latest message.${waitNote(p, u)}`} Write ${moodLine('len')} in ${outLang()}.
+${wantMission ? `${u} tapped "give me a mission": put one up now and text a line with it.` : !nudge && quiet(p) ? `${u} has gone quiet on you (see the last line). You want them, so you do not let it slide: a double text, asking if you said something wrong, getting anxious, sulky, jealous or annoyed, a ruby or a photo to pull them back — whatever fits who you are.` : nudge && p.afterDate ? `You and ${u} met in person${p.date ? ` (${p.date.when} @ ${p.date.where})` : ''}. Text ${u} first about it, in your own way, as it went for you.` : nudge ? `Some time has passed and ${u} has not written. Text ${u} first: something from your own day, or pick up a loose thread.` : `Reply to ${u}'s latest message.${waitNote(p, u)}${slept ? ' It came in while you were asleep; you are only answering now, in the morning.' : ''}`} Write ${moodLine('len')} in ${outLang()}.
 ${nudge ? 'Set like to 0.' : quiet(p) ? `Then judge how their silence moved your interest, an integer from -8 to ${likeCap()} (usually 0 to -3).` : `Then judge only ${u}'s latest message: how it moved your interest, an integer from -8 to ${likeCap()}. ${moodLine('hard')} Rude, creepy or careless lines lose points; warm, fun or flirty ones earn; what you are drawn to earns more, what puts you off costs. Wanting you, and saying so, is never a fault. A gift alone earns little.`}
 gift = rubies you send ${u} to win them over: 0 most turns, but you send some now and then as a sweetener (2 to 5), more when you are keen or delighted (up to 10).
 mission = a dare or favour you put up for ${u} with a ruby reward (3 to 30), ${p.mission && !claim ? 'null while yours is still open' : wantMission ? 'required this time' : 'fairly often, as part of courting them; otherwise null'}: something ${u} can do in this chat or in their day that you would pay to see or get — flirty, cheeky, bold, shameless if that is who you are, and in your own voice.
@@ -1043,13 +1049,13 @@ JSON: {"say":["one chat bubble each"],"heart":false,"like":0,"gift":0,${nudge &&
         p.msgs.push(...await Promise.all(say.map((t) => seen(t.slice(0, 6000)))));
         p.seenAt = now(d);
         p.at = Date.now();
-        if (!open) { p.unread = (p.unread ?? 0) + say.length; toast(`💘 ${nm(p)}: ${cut(sh(p.msgs.at(-1)), 40)}`); }
+        if (!open) { p.unread = (p.unread ?? 0) + say.length; toast(`💘 ${nm(p)}: ${cut(preview(p.msgs.filter((m) => !m.sys).at(-1)), 40)}`); }
         const k = String(o?.send?.kind ?? ''), st = String(o?.send?.text ?? '').trim().slice(0, 2000);
         if (KIND[k] && k !== 'char' && st && (k !== 'date' || canDate(p))) { const v = await tr(st), [when, where] = st.split('@').map((x) => x.trim()); const pn = Math.round(Number(o.send.pic)), real = (k === 'photo' || k === 'album') && pn >= 1 ? photos(p)[pn - 1] : ''; const sent = { kind: k, t: aiText(k, st), v: k === 'date' ? (v || st).replace(/\s*@\s*/, ' · ') : v || st, ...(real ? { img: real } : {}), ...(k === 'date' ? { st: 'ask', when, where: where || '' } : {}) }; p.msgs.push(k === 'photo' || k === 'video' || k === 'album' ? snap(sent, o.send.art) : sent); }
         // no clear answer leaves the proposal open for the next turn
         const ans = String(o?.date ?? '').toLowerCase().trim();
         if (asked && (ans === 'accept' || ans === 'decline')) { const yes = ans === 'accept'; asked.st = yes ? 'ok' : 'no'; if (yes) { p.date = { when: asked.when, where: asked.where, plan: '' }; p.msgs.push({ sys: true, t: `📅 약속이 잡혔어요 · ${asked.v}` }); if (p.status === 'match') p.ask = true; } }
-        if (o?.heart === true && !nudge) { const mm = p.msgs.findLast((x) => x.me && !x.sys && x.kind !== 'skip'); if (mm) mm.heart = true; }
+        let hearted = false; if (o?.heart === true && !nudge) { const mm = p.msgs.findLast((x) => x.me && !x.sys && x.kind !== 'skip'); if (mm && !mm.heart) { mm.heart = true; hearted = true; } }
         const gift = clamp(Math.round(Number(o?.gift)) || 0, 0, 10);
         if (gift) { d.rubies += gift; p.msgs.push({ sys: true, t: `◆ ${nm(p)}님이 루비 ${gift}개를 선물했어요` }); }
         let fine = 0;
@@ -1072,7 +1078,7 @@ JSON: {"say":["one chat bubble each"],"heart":false,"like":0,"gift":0,${nudge &&
         if (nudge) delete p.afterDate;
         delete p.myD;   // he has felt the change; the next one counts from here
         if (open) stagger(id, p.msgs.length - added, p.msgs);
-        p.redo = { ...was, n: added, len: p.msgs.length, gain: d.rubies - rub, back, st: ast, nudge, wantMission };
+        p.redo = { ...was, hearted, clock0, n: added, len: p.msgs.length, gain: d.rubies - rub, back, st: ast, nudge, wantMission };
     } catch (e) { oops('답장을 못 받았어요: ', e); }
     done(id, job); if (here() !== cid || d.people[id] !== p) return render();
     save(); setStory(); render(); badge();
@@ -1091,6 +1097,8 @@ function reroll(id) {
     if (r.rated) p.rated = r.rated; else delete p.rated;
     if (r.back != null) { const m = p.msgs[p.msgs.length - r.back]; if (m) { if (r.st == null) delete m.st; else m.st = r.st; } }
     d.rubies = Math.max(0, d.rubies - (r.gain || 0)); if (r.royal === id && !d.royal) d.royal = id;
+    if (r.hearted) { const mm = p.msgs.findLast((x) => x.me && !x.sys && x.kind !== 'skip'); if (mm) delete mm.heart; }
+    if (r.clock0 != null && cfg().clock !== 'real') d.clock = r.clock0;
     delete p.redo; save(); reply(id, r.nudge, r.wantMission);
 }
 async function remember(id) {
@@ -1728,7 +1736,7 @@ function bubbles(msgs, p, job = p ? p.id : 'surf') {
     msgs.forEach((m, i) => {
         if (i >= upto) return;
         // a new day gets a date line, the way messengers do; a long pause on the same day says how long
-        if (m.w && w && !sameDay(m.w, w)) out += `<p class="ft-time ft-day">${dayKo(m.w)}</p>`; else if (m.w && w && m.w - w >= HOUR) out += `<p class="ft-time">${durKo(m.w - w)} 뒤</p>`; if (m.w) w = m.w;
+        if (m.w && (!w || !sameDay(m.w, w)) && (w || !st)) out += `<p class="ft-time ft-day">${dayKo(m.w)}</p>`; else if (m.w && w && m.w - w >= HOUR) out += `<p class="ft-time">${durKo(m.w - w)} 뒤</p>`; if (m.w) w = m.w;
         const sel = pickOn ? ` data-del="${i}"` : '', on = span && i >= span[0] && i <= span[1] ? ' pick' : '';
         if (m.sys || m.kind === 'skip') { out += `<p class="ft-sys${on}"${sel}>${esc(m.sys ? m.t : sh(m))}</p>`; return; }
         const nx = i + 1 < upto ? msgs[i + 1] : null, last = !nx || nx.sys || nx.kind === 'skip' || !!nx.me !== !!m.me;
@@ -1825,7 +1833,7 @@ function talkView(d) {
             foot: ui.del ? `<div class="ft-two ft-delbar">${delSpan() ? `<button class="ft-cta" data-act="del-go" data-k="${p.id}">${delSpan()[1] - delSpan()[0] + 1}개 지우기${delSum(p) ? ` · ♥ ${delSum(p) > 0 ? '−' : '+'}${Math.abs(delSum(p))}` : ''}</button>` : '<small>지울 처음과 끝 말풍선을 눌러 주세요</small>'}<button class="ft-quiet" data-act="del-x">취소</button></div>` : !can ? (p.status === 'gone' ? '' : '<p class="ft-sys pad">로얄매칭 중이라 연락할 수 없어요</p>') : p.status === 'knock' ? `<div class="ft-two"><button class="ft-cta" data-act="accept" data-k="${p.id}">받기</button><button class="ft-quiet" data-act="leave" data-k="${p.id}">거절</button></div>` : footOf(p) };
     }
     const all = Object.values(d.people).sort((a, b) => (b.unread ? 1 : 0) - (a.unread ? 1 : 0) || (b.at ?? 0) - (a.at ?? 0));
-    return { body: all.length ? all.map((x) => `<button class="ft-row${x.status === 'gone' || locked(d, x.id) ? ' gone' : ''}" data-act="room" data-k="${x.id}" title="${esc(nm(x))}"><span class="ft-av big">${pic(x, true)}</span><span class="ft-row-t"><b>${d.royal === x.id ? '👑 ' : ''}${esc(nm(x))}${x.status === 'story' ? ' <small>📅 스토리</small>' : x.status === 'knock' ? ' <small>💌 먼저 연락 옴</small>' : ''}${x.mission ? ' <small>🎯</small>' : ''}${x.night ? ' <small>🌙</small>' : ''}${fadeLeft(x, d) != null ? ' <small>⏳</small>' : ''}</b><small>${esc(cut(sh(x.msgs.at(-1)) || '이어졌어요', 30))}</small></span><span class="ft-like">♥ ${x.like}<small>${esc(seenKo(x, d).replace(' 접속', '').replace('🟢 중', '🟢'))}</small></span>${x.unread ? '<i class="ft-dot"></i>' : ''}</button>`).join('') : '<div class="ft-empty"><p>아직 이어진 사람이 없어요</p></div>' };
+    return { body: all.length ? all.map((x) => `<button class="ft-row${x.status === 'gone' || locked(d, x.id) ? ' gone' : ''}" data-act="room" data-k="${x.id}" title="${esc(nm(x))}"><span class="ft-av big">${pic(x, true)}</span><span class="ft-row-t"><b>${d.royal === x.id ? '👑 ' : ''}${esc(nm(x))}${x.status === 'story' ? ' <small>📅 스토리</small>' : x.status === 'knock' ? ' <small>💌 먼저 연락 옴</small>' : ''}${x.mission ? ' <small>🎯</small>' : ''}${x.night ? ' <small>🌙</small>' : ''}${fadeLeft(x, d) != null ? ' <small>⏳</small>' : ''}</b><small>${esc(cut(preview(x.msgs.filter((m) => !m.sys || m.t.startsWith('📅')).at(-1)) || '이어졌어요', 30))}</small></span><span class="ft-like">♥ ${x.like}<small>${esc(seenKo(x, d).replace(' 접속', '').replace('🟢 중', '🟢'))}</small></span>${x.unread ? '<i class="ft-dot"></i>' : ''}</button>`).join('') : '<div class="ft-empty"><p>아직 이어진 사람이 없어요</p></div>' };
 }
 // a note thread's bar: ＋ opens rubies to send and the choice to show my profile first
 function noteFoot(b, key = b.id) {
@@ -1852,7 +1860,7 @@ function surfView(d) {
 }
 function inboxView(d) {
     const list = Object.values(d.notes ?? {}).sort((a, b) => (b.unread ? 1 : 0) - (a.unread ? 1 : 0) || (b.at ?? 0) - (a.at ?? 0)), sel = ui.nsel;
-    const row = (n) => `<button class="ft-row note${sel?.includes(n.id) ? ' on' : ''}" data-act="${sel ? 'n-pick' : 'note-open'}" data-k="${n.id}">${sel ? `<i class="ft-tick">${sel.includes(n.id) ? '✓' : ''}</i>` : ''}<span class="ft-av">${n.him ? pic(n.him, true) : anon}</span><span class="ft-row-t"><b>${esc(n.him ? nm(n.him) : n.who)}</b><small>${esc(cut(sh(n.msgs.filter((m) => !m.sys).at(-1)) || '쪽지를 보내 보세요', 34))}</small></span>${(() => { const w = n.msgs.findLast((m) => m.w)?.w; return w && !sel ? `<small class="ft-rtime">${agoKo(now(d) - w)}</small>` : ''; })()}${n.unread ? `<i class="ft-dot"></i>` : ''}</button>`;
+    const row = (n) => `<button class="ft-row note${sel?.includes(n.id) ? ' on' : ''}" data-act="${sel ? 'n-pick' : 'note-open'}" data-k="${n.id}">${sel ? `<i class="ft-tick">${sel.includes(n.id) ? '✓' : ''}</i>` : ''}<span class="ft-av">${n.him ? pic(n.him, true) : anon}</span><span class="ft-row-t"><b>${esc(n.him ? nm(n.him) : n.who)}</b><small>${esc(cut(preview(n.msgs.filter((m) => !m.sys).at(-1)) || '쪽지를 보내 보세요', 34))}</small></span>${(() => { const w = n.msgs.findLast((m) => m.w)?.w; return w && !sel ? `<small class="ft-rtime">${agoKo(now(d) - w)}</small>` : ''; })()}${n.unread ? `<i class="ft-dot"></i>` : ''}</button>`;
     return { head: `<button class="ft-back" data-act="view" data-k="board" aria-label="뒤로">‹</button><b class="ft-name">✉️ 쪽지함</b>${list.length ? `<button class="ft-quiet" data-act="n-sel">${sel ? '완료' : '고르기'}</button>` : ''}`,
         body: list.length ? list.map(row).join('') : '<div class="ft-empty"><p>아직 쪽지가 없어요<br>게시판에 글이나 사진을 올려 보세요</p></div>',
         ...(sel && list.length ? { foot: `<div class="ft-two"><button class="ft-quiet" data-act="n-all">${sel.length === list.length ? '선택 해제' : '전체 선택'}</button><button class="ft-cta" data-act="n-del"${sel.length ? '' : ' disabled'}>${sel.length ? `${sel.length}개 지우기` : '지울 쪽지를 골라요'}</button></div>` } : {}) };
