@@ -825,6 +825,14 @@ async function showCards(cards) { if (trOn() || foreign()) await Promise.all(car
 // how well the two fit, as the number the card shows: his turn-ons and turn-offs against my traits, steady per card
 const compatOf = (c, d) => clamp(62 + (c.wish && c.wish === d.me.wish ? 8 : 0) + 10 * (c.on.filter((k) => d.me.tags.includes(k)).length - c.off.filter((k) => d.me.tags.includes(k)).length) + [...String(c.id)].reduce((n, ch) => n + ch.charCodeAt(0), 0) % 13, 31, 99);
 const fitOf = (c, d) => c.on.filter((k) => d.me.tags.includes(k)).length - c.off.filter((k) => d.me.tags.includes(k)).length;
+// (never reviewed counts as the grey fail gem, 3.0, not as no gem at all)
+// 🎲 does he like me back: decided once when his card is dealt, with no AI call — a weighted die from how well we fit, our tiers, my profile and what men who met me said
+const likeOdds = (c, d) => clamp(.3 + .14 * fitOf(c, d) + (() => { const sc = d.judge?.score ?? 3.0; return (sc >= PASS ? .03 : -.06) + clamp((sc - (Number(c.rating) || handleScore(c.name))) * .22, -.3, .2); })() + .12 * fullness(d) - (aliasOn(d) ? .05 : 0) + (ratedMe(d).length ? (ratedAvg(d) - 3) * .04 : 0), .12, .85);
+function likeRoll(c, d) {
+    c.liked = intoMe(c, d) && Math.random() < likeOdds(c, d); c.shown = c.liked && Math.random() < .6;
+    if (!c.shown && Math.random() < (c.liked ? .45 : .08 + VIEW_PULL[myTier(d)])) c.viewed = now(d);
+    return c;
+}
 // n cards to swipe; knock = men who liked you first and write without waiting (the welcome option)
 async function gen(n, knock, force = null) {
     const d = data(), u = myName(), t = tasteWords(d), taken = [...Object.values(d.people).map((p) => p.name), ...d.deck.map((x) => x.name), ...(d.passed ?? []).map((x) => x.name)];
@@ -852,12 +860,12 @@ JSON: {"world":"one English sentence naming the setting and era","app":{"what":"
     if (o?.app?.what) { const what = String(o.app.what).slice(0, 60); d.app = { what, v: await disp(what) || undefined }; }
     if (own) { const mine = cards.find((x) => x.mine) ?? cards.find((x) => x.name === own.name); if (mine) { mine.name = own.name; if (own.avatar) { const i = String(mine.img ?? '').indexOf('/pack/'); if (i >= 0) { let f = ''; try { f = decodeURIComponent(mine.img.slice(i + 6)); } catch (e) { /* odd address */ } d.usedPics = (d.usedPics ?? []).filter((x) => x !== f); } mine.img = own.avatar; delete mine.by; delete mine.faces; } if (own.ref) mine.ref = cut(own.ref, 6000); if (own.botFile) { mine.botFile = own.botFile; (d.libUsed ??= []).push(own.botFile); } else own.used = true; } }
     if (lucky && cards.length) d.lucky = false;
-    for (const c of cards) { c.liked = !!(c.mine || c.lucky) || Math.random() < clamp(.3 + .14 * fitOf(c, d) + (d.judge ? (d.judge.score >= PASS ? .03 : -.06) + clamp((d.judge.score - (Number(c.rating) || handleScore(c.name))) * .22, -.3, .2) : 0) + .12 * fullness(d) - (aliasOn(d) ? .05 : 0) + (ratedMe(d).length ? (ratedAvg(d) - 3) * .04 : 0), .12, .85); if (!intoMe(c, d)) c.liked = false; c.shown = c.liked && Math.random() < .6; if (!c.mine && !c.shown && Math.random() < (c.liked ? .45 : .08 + VIEW_PULL[myTier(d)])) c.viewed = now(d); }
+    for (const c of cards) { if (c.mine || c.lucky) { c.liked = intoMe(c, d); c.shown = c.liked && Math.random() < .6; } else likeRoll(c, d); }
     for (const k of knocks) { d.people[k.id] = { ...k, like: clamp(12 + 3 * fitOf(k, d), 8, 24), msgs: [{ t: k.opener || '…', ...(k.v?.opener ? { v: k.v.opener } : {}) }], status: 'knock', unread: 1, since: now(d), sinceTurn: turnNo() }; if (k.botFile) setTimeout(() => detail(k.id), 0); toast(`💌 ${nm(k)}님이 먼저 연락했어요`); }
     return cards;
 }
 // test view: the donated characters straight from their card files, no AI involved
-const botCard = (b, i) => Object.assign(norm({ name: b.name, age: b.age, job: b.job, km: 1 + Math.floor(Math.random() * 9), bio: b.notes, core: b.brief }, i), { img: fileUrl(b.face || b.file), botFile: b.file, ...(b.orient ? { orient: b.orient } : {}), ...(b.ko ? { v: { ...b.ko } } : {}), ...(b.pics?.length ? { pics: b.pics.map(fileUrl) } : {}), mine: true, liked: true, shown: true, ...(b.by ? { by: b.by } : {}), ...(b.link ? { link: b.link } : {}) });
+const botCard = (b, i) => Object.assign(norm({ name: b.name, age: b.age, job: b.job, km: 1 + Math.floor(Math.random() * 9), bio: b.notes, core: b.brief }, i), { img: fileUrl(b.face || b.file), botFile: b.file, ...(b.orient ? { orient: b.orient } : {}), ...(b.ko ? { v: { ...b.ko } } : {}), ...(b.pics?.length ? { pics: b.pics.map(fileUrl) } : {}), mine: true, ...(b.by ? { by: b.by } : {}), ...(b.link ? { link: b.link } : {}) });
 // 🏆 Fling's weekly popularity ranking: no AI call, just a fresh random draw each Fling week from the donated men and the best-rated men on Fling.
 // Ranked men turn up now and then among new cards; they are hard to get (the lower my tier, the harder), and they know they are ranked.
 const weekOf = (d) => Math.floor(now(d) / (7 * DAY));
@@ -889,7 +897,7 @@ function rankDrop(d) {
 async function freshBots(d) {
     if (!d.deck.some((c) => c.mine && /^bots\//.test(c.botFile ?? ''))) return false;
     const met = new Set(Object.values(d.people).map((p) => p.botFile)), seen = new Set(d.botsSeen ?? [...d.deck, ...Object.values(d.people)].map((c) => c.botFile).filter(Boolean));
-    const fresh = pack.bots.filter((b) => !b.lib && okBot(b) && !seen.has(b.file) && !met.has(b.file)).map(botCard);
+    const fresh = pack.bots.filter((b) => !b.lib && okBot(b) && !seen.has(b.file) && !met.has(b.file)).map((b, i) => likeRoll(botCard(b, i), d));
     d.botsSeen = [...seen, ...fresh.map((c) => c.botFile)];
     if (!fresh.length) return false;
     await showCards(fresh); d.deck.unshift(...fresh); toast(`🎁 새 기부 캐릭터 ${fresh.length}명이 들어왔어요`);
@@ -899,7 +907,7 @@ async function showBots(d) {
     await packReady();
     const have = new Set(Object.values(d.people).map((p) => p.botFile));
     // the newest donations first; this week's ranked men among them stay hard to get even here
-    d.deck = pack.bots.filter((b) => !b.lib && okBot(b) && !have.has(b.file)).reverse().map((b, i) => { const x = ranking(d).find((y) => y.bot === b.file); return (x && rankCard(d, x)) || botCard(b, i); });
+    d.deck = pack.bots.filter((b) => !b.lib && okBot(b) && !have.has(b.file)).reverse().map((b, i) => { const x = ranking(d).find((y) => y.bot === b.file); return (x && rankCard(d, x)) || likeRoll(botCard(b, i), d); });
     d.botsSeen = pack.bots.filter((b) => !b.lib).map((b) => b.file);
     await showCards(d.deck);
     if (!d.deck.length) toast('보여 줄 봇카드가 없어요');
