@@ -1012,7 +1012,21 @@ const SEE_ASK = 'This photo is being shared on a dating app. In two or three pla
 const seeOn = () => cfg().see !== false;
 const seeing = new Map();
 // SillyTavern's captioning needs a multimodal API picked in its Image Captioning settings; without one Fling does not even try
-const seeReady = () => { const c = ctx().extensionSettings?.caption; return !!(c && (c.multimodal_api || c.source === 'multimodal')); };
+const seeReady = () => { const c = ctx().extensionSettings?.caption; return !!(c && (c.multimodal_api || c.source === 'multimodal')) || !!mainVision(); };
+// 👀 the chat's own connection as a captioner: when Image Captioning is left on a key nobody set (OpenAI by default), Fling asks the API the chat already uses
+const VISION_API = { custom: 'custom', openrouter: 'openrouter', makersuite: 'google', vertexai: 'vertexai', claude: 'anthropic', openai: 'openai', mistralai: 'mistral', groq: 'groq', xai: 'xai', cohere: 'cohere' };
+const mainVision = () => { const c = ctx(), cc = c.chatCompletionSettings ?? {}, src = cc.chat_completion_source, api = VISION_API[src]; if (c.mainApi !== 'openai' || !api) return null; const model = cc[`${src === 'makersuite' ? 'google' : src}_model`] || cc.custom_model || ''; return model ? { api, model } : null; };
+// one caption, first as Image Captioning is set, then (if that fails) through the chat's own connection; the settings are put back as they were and never saved
+async function caption(getCap, b64) {
+    const cap = ctx().extensionSettings?.caption ?? {};
+    const set = cap.source === 'multimodal' || cap.multimodal_api;
+    let err = null;
+    if (set) { try { const t = String(await getCap(b64, SEE_ASK) ?? '').trim(); if (t) return t; } catch (e) { err = e; } }
+    const mv = mainVision(); if (!mv || (cap.multimodal_api === mv.api && cap.multimodal_model === mv.model && cap.source === 'multimodal')) { if (err) throw err; return ''; }
+    const keep = { source: cap.source, multimodal_api: cap.multimodal_api, multimodal_model: cap.multimodal_model };
+    try { Object.assign(cap, { source: 'multimodal', multimodal_api: mv.api, multimodal_model: mv.model }); return String(await getCap(b64, SEE_ASK) ?? '').trim(); }
+    finally { for (const [k, v] of Object.entries(keep)) { if (v === undefined) delete cap[k]; else cap[k] = v; } }
+}
 // a failure is explained once per session, not on every photo; after that the photo simply goes with its words
 let seeWarned = false;
 function seeFail(why) { if (seeWarned) return; seeWarned = true; toast(`👀 사진 인식이 안 돼서 사진은 적은 글로만 전해져요${why ? ` (${why})` : ''}. 실리태번 확장 설정 「이미지 캡션」에서 멀티모달 연결을 확인해 주세요`); }
@@ -1024,7 +1038,7 @@ function see(url) {
         try {
             const [{ getMultimodalCaption }, blob] = await Promise.all([import('/scripts/extensions/shared.js'), fetch(url).then((r) => { if (!r.ok) throw new Error(`사진을 못 불러옴 ${r.status}`); return r.blob(); })]);
             const b64 = await smallPic(blob, 1024, 0.85, 'image/jpeg').catch(() => new Promise((ok, no) => { const f = new FileReader(); f.onload = () => ok(String(f.result)); f.onerror = no; f.readAsDataURL(blob); }));
-            const got = String(await getMultimodalCaption(b64, SEE_ASK) ?? '').trim();
+            const got = await caption(getMultimodalCaption, b64);
             // a refusal ("I'm sorry, I can't…") is not a look at the photo
             if (!got || refused(got)) { seeing.delete(url); seeFail(got ? '모델이 이 사진 설명을 거절함' : '빈 답'); return ''; }
             return cut(got, 700);
