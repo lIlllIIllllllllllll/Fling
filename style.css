@@ -1143,3 +1143,104 @@
 #fate .ft-post.notice { border-color: rgb(242 52 107 / .45); }
 #fate .ft-pubtag.ft-nt { background: #3a2f45; }
 #fate .ft-pubtag.ft-bt { background: linear-gradient(135deg, #ff9a3c, #ff3d6e); }
+
+/* ⚡ glass blur only where it shows (bars, the send row, sheets, pop-ups); rows, posts, chips and fields get a solid frosted colour
+   that looks the same on the pink background and scrolls far smoother, on phones above all */
+#fate .ft-line, #fate .ft-row, #fate .ft-post, #fate .ft-qa, #fate .ft-full, #fate .ft-event, #fate .ft-mis, #fate .ft-qopt, #fate .ft-note, #fate .ft-private, #fate .ft-pic,
+#fate .ft-chip, #fate .ft-vit, #fate .ft-tags em, #fate .ft-taste em, #fate .ft-wish, #fate .ft-rank em, #fate .ft-send.zap, #fate input, #fate select, #fate textarea,
+#fate .ft-x, #fate .ft-mini, #fate .ft-back, #fate .ft-ruby, #fate .ft-myh, #fate .ft-likes, #fate .ft-cmt, #fate .ft-quote { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+#fate { --glass-bg: linear-gradient(180deg, rgb(255 255 255 / .9), rgb(255 255 255 / .76)); }
+
+/* ---------- 📋 board: tabs, cards, a post's own page, ✏️ compose ---------- */
+#fate .ft-btabs { display: flex; gap: 4px; padding: 4px; margin-bottom: 8px; border-radius: 99px; background: rgb(255 255 255 / .7); box-shadow: var(--glass-sh); position: sticky; top: 0; z-index: 3; }
+#fate .ft-btabs button { flex: 1; position: relative; padding: 7px 4px; border: 0; border-radius: 99px; background: none; color: var(--ink); font-weight: 800; font-size: .88em; white-space: nowrap; cursor: pointer; }
+#fate .ft-btabs button.on { background: var(--ft-grad); color: #fff; }
+#fate .ft-btabs .ft-dot { position: absolute; top: 4px; right: 8px; }
+#fate .ft-bidrow { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+#fate .ft-bid { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border: 1px solid rgb(255 255 255 / .9); border-radius: 99px; background: rgb(255 255 255 / .75); color: var(--ink); font-size: .86em; cursor: pointer; }
+#fate .ft-bid small { opacity: .6; font-weight: 700; }
+#fate .ft-bidset { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 18px; background: rgb(255 255 255 / .85); }
+#fate .ft-bidset .ft-chip { align-self: flex-start; }
+#fate .ft-bidset small { opacity: .6; font-size: .8em; }
+#fate .ft-bnew { display: block; margin: 0 auto 10px; padding: 7px 16px; border: 0; border-radius: 99px; background: var(--ft-grad); color: #fff; font-weight: 800; font-size: .88em; box-shadow: 0 8px 18px -10px rgb(255 60 120 / .8); cursor: pointer; }
+#fate .ft-bmore { display: block; width: 100%; margin: 4px 0 70px; padding: 10px; border: 0; border-radius: 16px; background: rgb(255 255 255 / .6); color: var(--ink); font-weight: 700; cursor: pointer; }
+#fate .ft-bp { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px 8px; margin-bottom: 10px; border-radius: 20px; background: var(--glass-bg); border: 1px solid rgb(255 255 255 / .85); box-shadow: var(--glass-sh); }
+#fate .ft-bp.pub { border-color: rgb(255 120 165 / .6); }
+#fate .ft-bp.notice { background: linear-gradient(180deg, rgb(255 246 214 / .95), rgb(255 238 200 / .85)); }
+#fate .ft-bp.mine { box-shadow: var(--glass-sh), inset 3px 0 0 var(--pink); }
+#fate .ft-bph { display: flex; align-items: center; gap: 4px; font-size: .88em; min-width: 0; }
+#fate .ft-bmeta { margin-left: auto; display: flex; align-items: center; gap: 5px; flex: none; }
+#fate .ft-bmeta small { opacity: .55; font-size: .9em; }
+#fate .ft-btag { font-style: normal; font-size: .78em; font-weight: 800; padding: 1px 7px; border-radius: 99px; background: rgb(255 92 147 / .12); color: var(--pink); }
+#fate .ft-btag.bt { background: rgb(255 120 40 / .15); color: #e8590c; }
+#fate .ft-btag.t-19 { background: #2a1524; color: #fff; }
+#fate .ft-h { font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+#fate .ft-h::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 4px; border-radius: 50%; vertical-align: 1px; background: hsl(var(--h, 330) 75% 60%); }
+#fate .ft-h.nt::before { display: none; }
+#fate .ft-me, #fate .ft-op { font-style: normal; font-size: .72em; font-weight: 800; padding: 0 6px; margin-left: 3px; border-radius: 99px; background: var(--ink); color: #fff; }
+#fate .ft-op { background: #3b82f6; }
+#fate .ft-bgem.lock { font-style: normal; font-size: .9em; }
+#fate .ft-bpb { display: flex; flex-direction: column; gap: 6px; cursor: pointer; }
+#fate .ft-bp.full .ft-bpb { cursor: auto; }
+#fate .ft-bt { margin: 0; white-space: pre-wrap; line-height: 1.5; word-break: break-word; }
+#fate .ft-bp:not(.full) .ft-bpb > .ft-bt { display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
+#fate .ft-b19 { margin: 0; padding: 14px; border-radius: 14px; background: rgb(42 21 36 / .08); text-align: center; font-weight: 700; opacity: .75; }
+#fate .ft-bask { margin: 0; padding: 8px 12px; border-radius: 14px; background: rgb(59 130 246 / .1); font-weight: 700; }
+#fate .ft-bask small { display: block; font-size: .75em; opacity: .6; }
+#fate .ft-btea { margin: 0; font-weight: 700; }
+#fate .ft-bref { display: block; width: 100%; text-align: left; padding: 7px 10px; border: 0; border-left: 3px solid rgb(255 92 147 / .5); border-radius: 10px; background: rgb(255 255 255 / .6); color: var(--ink); font-size: .86em; cursor: pointer; }
+#fate .ft-bpf { display: flex; align-items: center; gap: 6px; padding-top: 6px; border-top: 1px solid rgb(42 21 36 / .07); }
+#fate .ft-sp { flex: 1; }
+#fate .ft-vote { display: inline-flex; align-items: center; gap: 2px; padding: 2px; border-radius: 99px; background: rgb(255 255 255 / .7); }
+#fate .ft-vote button { width: 28px; height: 26px; border: 0; border-radius: 99px; background: none; color: var(--ink); opacity: .45; font-size: .8em; cursor: pointer; }
+#fate .ft-vote button.on { opacity: 1; color: var(--pink); }
+#fate .ft-vote button.on.dn { color: #3b82f6; }
+#fate .ft-vote b { min-width: 1.6em; text-align: center; font-size: .88em; }
+#fate .ft-bi { padding: 4px 10px; border: 0; border-radius: 99px; background: rgb(255 255 255 / .7); color: var(--ink); font-size: .86em; font-weight: 700; cursor: pointer; }
+#fate .ft-bi.on { background: var(--ft-grad); color: #fff; }
+#fate .ft-flags { font-size: .82em; font-weight: 700; }
+#fate .ft-bpf em { font-style: normal; font-weight: 800; font-size: .84em; }
+#fate .ft-bmenu { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 0 4px; }
+#fate .ft-bmenu button { padding: 6px 12px; border: 0; border-radius: 99px; background: rgb(255 255 255 / .85); color: var(--ink); font-size: .85em; font-weight: 700; cursor: pointer; }
+#fate .ft-bback { align-self: flex-start; margin-bottom: 8px; padding: 6px 12px; border: 0; border-radius: 99px; background: rgb(255 255 255 / .7); color: var(--ink); font-weight: 800; cursor: pointer; }
+#fate .ft-bcs { display: flex; flex-direction: column; gap: 4px; padding-bottom: 12px; }
+#fate .ft-bc { padding: 8px 12px; border-radius: 16px; background: rgb(255 255 255 / .62); }
+#fate .ft-bcl, #fate .ft-bre { display: flex; flex-direction: column; gap: 3px; padding: 4px 0; transition: background .4s; border-radius: 10px; }
+#fate .ft-bre { margin-left: 16px; padding-left: 10px; border-left: 2px solid rgb(255 90 146 / .25); font-size: .95em; }
+#fate .ft-bcl.me .ft-bt, #fate .ft-bre.me .ft-bt { color: var(--red); }
+#fate .ft-bcl.flash { background: rgb(255 214 102 / .45); }
+#fate .ft-bch { display: flex; align-items: center; gap: 4px; font-size: .86em; min-width: 0; }
+#fate .ft-no { opacity: .45; font-weight: 800; margin-right: 2px; }
+#fate .ft-bca { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+#fate .ft-bca .ft-reb, #fate .ft-bca .ft-cdel { padding: 2px 8px; font-size: .78em; opacity: .7; }
+#fate .ft-bca .ft-reb.on { opacity: 1; color: var(--pink); }
+#fate .ft-at { color: #3b82f6; font-weight: 800; }
+#fate .ft-anc { padding: 0 4px; border: 0; border-radius: 6px; background: rgb(59 130 246 / .12); color: #3b82f6; font: inherit; font-weight: 800; cursor: pointer; }
+#fate [data-cnote] { cursor: default; }
+#fate .ft-fab { position: absolute; right: 18px; bottom: 96px; z-index: 5; width: 54px; height: 54px; border: 0; border-radius: 50%; background: var(--ft-grad); color: #fff; font-size: 1.35em; box-shadow: 0 12px 26px -10px rgb(255 50 110 / .9); cursor: pointer; }
+#fate.wide .ft-fab { bottom: 30px; right: 30px; }
+#fate .ft-bcw { display: flex; flex-direction: column; gap: 10px; }
+#fate .ft-bcwh { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+#fate .ft-bcwh .ft-bback { margin: 0; }
+#fate .ft-bcw textarea { width: 100%; box-sizing: border-box; min-height: 140px; padding: 12px 14px; font: inherit; line-height: 1.5; resize: vertical; }
+#fate .ft-bctags, #fate .ft-bctools { display: flex; flex-wrap: wrap; gap: 6px; }
+#fate .ft-bcref { position: relative; padding: 8px 32px 8px 12px; border-radius: 14px; background: rgb(255 255 255 / .7); font-size: .88em; }
+#fate .ft-bcref.ask { background: rgb(59 130 246 / .1); }
+#fate .ft-bcref button { position: absolute; right: 6px; top: 6px; border: 0; background: none; cursor: pointer; }
+#fate .ft-bcpoll { display: flex; flex-direction: column; gap: 6px; }
+#fate .ft-bcpoll > div { display: flex; gap: 6px; }
+#fate .ft-bcfoot { padding: 10px 14px 14px; }
+#fate .ft-bcfoot .ft-cta { width: 100%; }
+#fate .ft-poll { display: flex; flex-direction: column; gap: 5px; }
+#fate .ft-pollb { padding: 8px 12px; border: 1.5px solid rgb(255 92 147 / .4); border-radius: 12px; background: rgb(255 255 255 / .8); color: var(--ink); font-weight: 700; text-align: left; cursor: pointer; }
+#fate .ft-pollr { position: relative; display: flex; justify-content: space-between; padding: 7px 12px; border-radius: 12px; overflow: hidden; background: rgb(255 255 255 / .6); font-size: .9em; }
+#fate .ft-pollr::before { content: ''; position: absolute; inset: 0 auto 0 0; width: var(--w); background: rgb(255 92 147 / .18); }
+#fate .ft-pollr.on::before { background: rgb(255 92 147 / .32); }
+#fate .ft-pollr > * { position: relative; }
+#fate .ft-poll small { opacity: .55; font-size: .78em; }
+#fate .ft-bn { display: flex; flex-direction: column; gap: 4px; padding: 10px 14px; margin-bottom: 8px; border-radius: 16px; background: rgb(255 255 255 / .65); cursor: pointer; }
+#fate .ft-bn.new { background: rgb(255 255 255 / .92); box-shadow: inset 3px 0 0 var(--pink); }
+#fate .ft-bn p { margin: 0; font-weight: 700; }
+#fate .ft-bn small { opacity: .55; font-size: .8em; }
+#fate .ft-bn .ft-chip { align-self: flex-start; }
+#fate .ft-cross.ft-mid { background: rgb(40 30 90 / .75); color: #fff; }

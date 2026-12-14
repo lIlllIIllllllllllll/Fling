@@ -263,7 +263,9 @@ function data(create = true) {
     if (!c.chatMetadata[KEY] && !create) return null;
     const d = (c.chatMetadata[KEY] ??= {});
     d.me ??= { bio: '', tags: [], wealth: '' }; d.want ??= { ages: [], on: [], off: [] }; d.taste ??= {}; d.deck ??= []; d.people ??= {}; d.app ??= null;
-    d.rubies ??= 30; d.posts ??= []; d.board ??= []; d.mine ??= []; d.royal ??= ''; d.surf ??= null; d.tickets ??= 0;
+    d.rubies ??= 30; d.posts ??= []; d.board ??= [];
+    // ♡ became 🔖 save (what the chat rooms remember) plus an upvote
+    if (!d.bv2) { for (const b of [...d.board, ...(d.boardLog ?? [])]) if (b.liked) { b.saved = true; b.up = 1; delete b.liked; } d.bv2 = 1; } d.mine ??= []; d.royal ??= ''; d.surf ??= null; d.tickets ??= 0;
     return d;
 }
 const save = () => { try { const d = data(false); if (d) stamp(d); ctx().saveMetadataDebounced?.(); } catch (e) { /* saved with the next message */ } };
@@ -403,6 +405,21 @@ async function tr(text, to) {
 }
 // a text the AI wrote: t is what the AI keeps reading, v is what the screen shows
 const seen = async (t) => { const v = await tr(t); return v ? { t, v } : { t }; };
+// ⚡ many short texts in one translation request (a board page, a comment section) instead of one request each;
+// if the joined answer does not split back cleanly, each text is translated on its own as before
+const SEP = '\n\n|||\n\n';
+async function seenMany(ts) {
+    const list = ts.map((t) => String(t ?? '')); if (!trOn() || !list.length) return list.map((t) => ({ t }));
+    const out = new Array(list.length).fill(null);
+    for (let i = 0; i < list.length;) {
+        let j = i, len = 0; while (j < list.length && (j === i || len + list[j].length < 3500)) len += list[j++].length + 8;
+        const part = list.slice(i, j), v = part.length > 1 ? await tr(part.join(SEP)) : '';
+        const bits = v ? v.split(/\s*\|\s*\|\s*\|\s*/) : [];
+        if (bits.length === part.length) part.forEach((t, k) => { out[i + k] = bits[k].trim() ? { t, v: bits[k].trim() } : { t }; });
+        i = j;
+    }
+    return Promise.all(list.map((t, i) => out[i] ?? seen(t)));
+}
 const sh = (m) => (m?.raw ? m.t : m?.v ?? m?.t) ?? '';
 // 🌐 one small button on a translated text: 원문 shows the original, then 번역 translates it again
 const trList = [];
@@ -977,19 +994,29 @@ JSON: ${p.botFile ? `{"job":"his job in a few words, in ${outLang()}","bio":"the
 const SEE_ASK = 'This photo is being shared on a dating app. In two or three plain English sentences, say what it actually shows: the looks of each person in it (hair, face, build, skin), clothes, expression and pose, the place, the light and the mood. Describe only what is visible: no names, no guesses about who it is, no opinions.';
 const seeOn = () => cfg().see !== false;
 const seeing = new Map();
+// SillyTavern's captioning needs a multimodal API picked in its Image Captioning settings; without one Fling does not even try
+const seeReady = () => { const c = ctx().extensionSettings?.caption; return !!(c && (c.multimodal_api || c.source === 'multimodal')); };
+// a failure is explained once per session, not on every photo; after that the photo simply goes with its words
+let seeWarned = false;
+function seeFail(why) { if (seeWarned) return; seeWarned = true; toast(`👀 사진 인식이 안 돼서 사진은 적은 글로만 전해져요${why ? ` (${why})` : ''}. 실리태번 확장 설정 「이미지 캡션」에서 멀티모달 연결을 확인해 주세요`); }
+const refused = (t) => /^\s*(i('| a)m sorry|i can('|no)t|i'm unable|i am unable|sorry,|unable to|as an ai)/i.test(String(t ?? ''));
 function see(url) {
     if (!seeOn() || !url) return Promise.resolve('');
+    if (!seeReady()) { seeFail('연결된 멀티모달 없음'); return Promise.resolve(''); }
     if (!seeing.has(url)) seeing.set(url, (async () => {
         try {
             const [{ getMultimodalCaption }, blob] = await Promise.all([import('/scripts/extensions/shared.js'), fetch(url).then((r) => r.blob())]);
             const b64 = await new Promise((ok, no) => { const f = new FileReader(); f.onload = () => ok(String(f.result)); f.onerror = no; f.readAsDataURL(blob); });
-            return cut(await getMultimodalCaption(b64, SEE_ASK), 700);
-        } catch (e) { console.warn('[Fling] see', e); seeing.delete(url); return ''; }
+            const got = String(await getMultimodalCaption(b64, SEE_ASK) ?? '').trim();
+            // a refusal ("I'm sorry, I can't…") is not a look at the photo
+            if (!got || refused(got)) { seeing.delete(url); seeFail(got ? '모델이 이 사진 설명을 거절함' : '빈 답'); return ''; }
+            return cut(got, 700);
+        } catch (e) { console.warn('[Fling] see', e); seeing.delete(url); seeFail(cut(e?.message ?? e, 60)); return ''; }
     })());
     return seeing.get(url);
 }
 // waits for the look, saying so when it takes a moment
-async function seeNow(url) { let got = false; const p = see(url).then((x) => { got = true; return x; }); await new Promise((r) => setTimeout(r, 300)); if (!got) toast('사진을 보는 중이에요'); return p; }
+async function seeNow(url) { if (!seeOn() || !seeReady()) return see(url); let got = false; const p = see(url).then((x) => { got = true; return x; }); await new Promise((r) => setTimeout(r, 300)); if (!got) toast('사진을 보는 중이에요'); return p; }
 // what the AI reads for a real photo: what it shows, then the words that came with it
 const photoEn = (seen, cap) => [seen, cap ? `caption: "${cap}"` : ''].filter(Boolean).join(' — ');
 
@@ -1046,7 +1073,7 @@ function manText(p, d) {
 You: ${p.name}${p.age ? `, ${p.age}` : ''}${p.job ? `, ${p.job}` : ''}${p.wealth ? `, means: ${p.wealth}` : ''}; your ${tierEn(Number(p.rating) || handleScore(p.name))}. ${p.core}${p.wants || p.wish ? ` On Fling for: ${[wishOf(p.wish)?.[2], p.wants].filter(Boolean).join('; ')}.` : ''}${sheetText(p)}${orientText(p, d)}${catLine(p, d) ? `\nAlso on your profile: ${catLine(p, d)}.` : ''}${crossOn() && p.crossed ? `\nYou and ${u} have crossed paths before without talking: ${p.crossed}.` : ''}${p.viewed ? `\nYou had looked at ${u}'s profile before you two matched, and Fling showed ${u} that you did.` : ''}${shared(p, d).length ? `\nFling told you both that your secret desires fit: ${shared(p, d).map((k) => (FITS[k] ? `you want ${desEn(k)}, ${u} wants ${desEn(FITS[k])}` : `both of you want ${desEn(k)}`)).join('; ')}. Neither of you sees the other's other secret choices.` : ''}${p.night ? '\nThis chat is set to Tonight Only: Fling deletes it by morning, and you both know it. No tomorrow and no strings, so there is no point holding back.' : ''}${p.cold ? `\nYou never liked ${u} back on Fling; ${u} paid to reach you anyway. You owe them nothing and start out a little reserved.` : ''}${p.memo ? `\nWhat you remember of the two of you from before this stretch of the thread: ${p.memo}` : ''}
 Your profile line: ${p.bio}${p.km != null ? `\nFling shows ${u} that you are ${p.km} km away.` : ''}${(() => { const l = String(p.prompts ?? '').split('\n'), qa = []; for (let k = 0; k + 1 < l.length; k += 2) qa.push(`${l[k]} — ${l[k + 1]}`); return qa.length && !(p.private ?? []).includes('prompts') ? `\nYour answers on your profile, which ${u} can read: ${qa.join(' / ')}` : ''; })()}${p.poll ? (() => { const l = String(p.poll).split('\n').filter(Boolean); return l.length > 1 ? `\nThe poll on your profile: ${l[0]} (${l.slice(1).join(' / ')})` : ''; })() : ''}${p.friend ? `\nWhat a friend wrote about you on your profile: ${cut(String(p.friend), 300)}` : ''}${(p.private ?? []).length ? `\nYou keep these off your public profile on purpose: ${p.private.map((k) => ({ vitals: 'your personal details', prompts: 'your profile answers', likes: 'what you like and dislike', ideal: 'what you want in a partner' })[k]).join(', ')}. You may tell ${myName()} in your own time, once you trust them.` : ''}
 Your traits: ${list(p.tags)}${p.type ? `; type: ${p.type}` : ''}.${hobEn(p.hobbies).length ? ` Interests on your profile: ${hobEn(p.hobbies).join(', ')}${hobEn(sharedHob(p, d)).length ? `; Fling shows that ${u} lists ${hobEn(sharedHob(p, d)).join(', ')} too` : ''}.` : ''} You are drawn to: ${list(p.on)}. You are put off by: ${list(p.off)}.
-${p.blind ? `You first talked to ${u} anonymously (${p.blind === 'surf' ? 'on Surf' : 'in blind notes on the board'})${p.msgs.filter((m) => !m.sys).length - (p.blindN ?? 0) < 6 ? '; you both just agreed to reveal profiles, so you see their name and profile for the first time' : ' and later agreed to reveal profiles'}.\n` : ''}${u}'s profile: ${meLine(d)}. Tiers, exactly: yours is ${tierWord(Number(p.rating) || handleScore(p.name))}, ${u}'s is ${d.judge ? tierWord(d.judge.score) : 'none yet'}; never swap them. That and this thread are all you know about ${u}${p.status === 'story' ? '' : '; you have never met'}.${p.status === 'story' ? storySeen(p) : ''}
+${p.mid ? `On Fling's anonymous board you post as "${p.mid}"; you wrote there: "${p.midT}". ${u} found your real profile through Fling's Midnight Card, so they may know that was you.\n` : ''}${p.blind ? `You first talked to ${u} anonymously (${p.blind === 'surf' ? 'on Surf' : 'in blind notes on the board'})${p.msgs.filter((m) => !m.sys).length - (p.blindN ?? 0) < 6 ? '; you both just agreed to reveal profiles, so you see their name and profile for the first time' : ' and later agreed to reveal profiles'}.\n` : ''}${u}'s profile: ${meLine(d)}. Tiers, exactly: yours is ${tierWord(Number(p.rating) || handleScore(p.name))}, ${u}'s is ${d.judge ? tierWord(d.judge.score) : 'none yet'}; never swap them. That and this thread are all you know about ${u}${p.status === 'story' ? '' : '; you have never met'}.${p.status === 'story' ? storySeen(p) : ''}
 ${d.royal === p.id ? `You and ${u} are in a Royal Match: exclusive, neither of you texts anyone else on Fling.` : others(p, d) ? `You are texting ${others(p, d)} other${others(p, d) === 1 ? '' : 's'} on Fling as well${others(p, d) < (p.talking ?? 0) ? ` (fewer than before: ${u} has been taking up more of your attention)` : ''}; ${u} may be too.` : `You have stopped texting anyone else on Fling: ${u} has all your attention now, though nothing exclusive has been said; ${u} may still be texting others.`}
 ${p.my != null ? `How into you ${u} is right now: ${p.my}/100${p.myD ? ` — ${p.myD > 0 ? `up ${p.myD}` : `down ${-p.myD}`} since your last text: something just ${p.myD > 0 ? 'warmed' : 'cooled'} on their side, and it shows in how they text now` : ''}. You never see this number; you only pick it up from how they text, the way people do.\n` : ''}How much you like ${u} so far: ${p.like}/100 (0 = ${cfg().leave ? 'about to leave' : 'cold and barely bothering, though you stay'}, ${cfg().eventAt} = you want to meet in person, 100 = smitten).`;
 }
@@ -1195,7 +1222,7 @@ async function send(text) {
     if (att && (k === 'photo' || k === 'video' || k === 'location')) {
         if (busy('see')) return;
         let seen = '';
-        if (img) { const sj = begin('see'); seen = await seeNow(img); done('see', sj); if (!seen && !t) return toast(seeOn() ? '사진을 못 알아봤어요. 어떤 사진인지 한 줄 적어 주세요' : '어떤 사진인지 한 줄 적어 주세요. 상대는 그 글로 사진을 봐요'); }
+        if (img) { const sj = begin('see'); seen = await seeNow(img); done('see', sj); if (!seen && !t) seen = 'a photo (what it shows was not described)'; }
         const draw = k === 'photo' && !img && ui.attDraw && apHas(), en = t ? await myEn(t) || (img || draw ? await toEn(t) : '') : '';
         if (ui.attPic === img) ui.attPic = ''; ui.attDraw = false;
         const m = { me: true, kind: k, t: aiText(k, img ? photoEn(seen, en || t) : en || t), v: t.slice(0, 300), ...(img ? { img } : {}) };
@@ -1308,7 +1335,7 @@ const CULTURE = {
     mix: 'an international board: users from many countries with their own slang and manners, now and then misreading each other, arguing about whose dating culture is worse',
 };
 const cultureLine = () => { const c = CULTURE[cfg().origin]; return c ? `The board runs like ${c}. Keep those manners even when writing in ${outLang()}.` : `The board runs like the online communities of the country or region the setting is in (Korea: DC Inside, theqoo and Blind manners; Japan: 2ch/5ch; Taiwan, Hong Kong, China: PTT, Dcard, Douban; America: Reddit, Yik Yak; Europe: Jodel, Reddit; and so on); in an invented or historical world, that world's own equivalent. Handles, slang, in-jokes, what gets praised and what gets mocked all follow that culture, even when written in ${outLang()}. It is still the board of a dating app: dating is what people come here to talk about.`; };
-const boardVoice = () => `${NET_VOICE} ${BOARD_RAW} ${cultureLine()}`;
+const boardVoice = () => `${NET_VOICE} ${BOARD_RAW} ${cultureLine()} ${BOARD_GEM}`;
 // 📐 what a real dating-app board looks like: what gets posted, and how lopsided likes and comments are
 const BOARD_MIX = `What gets posted, roughly: most posts are about life on Fling — openers that worked or flopped, matches, first dates and date recaps, ghosting and breadcrumbing, profile pictures and bios (asking for a roast or a rating), tiers and profile reviews, rubies and paid features, red flags, someone spotted on two apps, success stories, men vs women complaints; a few are the users' everyday lives as people who date (work, roommates, loneliness, the weekend, being drunk at 2am), and even those lean back toward dating. What goes up fits the hour now: late at night drunk, lonely, horny or overthinking posts; at lunch quick rants; after a weekend date recaps.
 Shape it like a real board: about half the posts are short (a line or two), a third run a few sentences, one or two are long stories or rants of several paragraphs. Likes are lopsided: most posts 0-15, a couple 20-50, at most one big hit in the 60-99 range. Most comment sections are small and one or two are crowded. About one post in six has a photo.`;
@@ -1323,7 +1350,7 @@ async function blindReply(key) {
         const who = surf ? `You: ${b.core}
 You know nothing about the other person except what they type. No names unless given.
 You owe them nothing and hold nothing back: swear, proposition, insult, mock, overshare, ramble, flirt badly, go cold, or warm up if they somehow earn it. You do not turn polite because they are. When you are bored, offended or done, leave mid-conversation, often with a parting shot; most chats here end that way.\n${NET_VOICE}` : `${b.mine && b.pub ? `${myName()} wrote this post openly on Fling's board, under their own profile: "${b.post}". You read it, looked at their profile (${meLine(d)}) and sent them a note. You know their name and everything on that profile, so you never ask what it already says; you react to it. You yourself stay anonymous to them for now.` : b.mine ? `The other person wrote this on Fling's board: "${b.post}".${b.hisPost ? ` It was under your own post: "${b.hisPost}".` : ''}${b.hisCmt ? ` You had commented there yourself, as "${b.who}": "${b.hisCmt}" — you remember it, and so may they.` : ''} You read it and sent them a blind note.` : b.cmt ? `On Fling's board, under the post "${b.post}", you wrote this anonymous comment as "${b.who}": "${b.cmt}".${b.said ? `\nThe comments there (the user commented anonymously too):\n${b.said}` : ''}\nThe other person read it and sent you a blind note.` : `You wrote this ${b.hisPub ? 'post openly, under your own name,' : 'anonymous post'} on Fling's board as "${b.who}": "${b.post}". The other person read it and sent you a blind note${b.hisPub ? '; they know your name from the post, but neither of you sees the other\'s profile' : ''}.`}${b.meOpen && !(b.mine && b.pub) ? `\nThey have just chosen to show you their Fling profile, so now you know who they are: ${myName()}: ${meLine(d)}. React to it honestly, and never ask what it already says. Your own profile stays hidden.` : ''}${b.core ? `\nWho you really are: ${b.core}` : ''}
-${b.mine && b.pub ? (b.him ? `You have since shown ${myName()} your real profile too, so you both know who the other is. Be who you are.` : `Your own name, profile and photo stay hidden from ${myName()}; they know only what you type, and you may be making some of it up. Be who you are: curious, flirty, guarded, teasing, honest or not.`) : b.him || b.meOpen ? `Blind notes started with both of you hidden. ${b.him ? 'You have since shown them your real profile' : 'You are still hidden from them'}; ${b.meOpen ? `they have since shown you theirs: ${myName()} — ${meLine(d)}` : 'they are still hidden from you, so you do not know their tier or anything else on their profile; never guess it'}.${b.him ? ` What they see on your profile: ${b.him.name}${b.him.age ? `, ${b.him.age}` : ''}${b.him.job ? `, ${b.him.job}` : ''}; your ${tierEn(Number(b.him.rating) || handleScore(b.him.name))}${b.him.bio ? `; your line: "${cut(b.him.bio, 150)}"` : ''}.` : ''} Be who you are: curious, flirty, guarded, teasing, honest or not.` : 'Blind notes hide everything: neither of you sees the other\'s name, profile or photo. You know only what they type, and they may be making all of it up; so may you. Be who you are: curious, flirty, guarded, teasing, honest or not.'}\n${NET_VOICE}`;
+${b.mine && b.pub ? (b.him ? `You have since shown ${myName()} your real profile too, so you both know who the other is. Be who you are.` : `Your own name, profile and photo stay hidden from ${myName()}; they know only what you type, and you may be making some of it up. Be who you are: curious, flirty, guarded, teasing, honest or not.`) : b.him || b.meOpen ? `Blind notes started with both of you hidden. ${b.him ? 'You have since shown them your real profile' : 'You are still hidden from them'}; ${b.meOpen ? `they have since shown you theirs: ${myName()} — ${meLine(d)}` : (b.mine ? `they are still hidden from you; all you saw was the tier gem beside their handle on the board: ${d.judge ? tierWord(d.judge.score) : 'none (never reviewed)'} — you know that much and never ask it` : 'they are still hidden from you, so you do not know their tier or anything else on their profile; never guess it')}.${b.him ? ` What they see on your profile: ${b.him.name}${b.him.age ? `, ${b.him.age}` : ''}${b.him.job ? `, ${b.him.job}` : ''}; your ${tierEn(Number(b.him.rating) || handleScore(b.him.name))}${b.him.bio ? `; your line: "${cut(b.him.bio, 150)}"` : ''}.` : ''} Be who you are: curious, flirty, guarded, teasing, honest or not.` : 'Blind notes hide everything: neither of you sees the other\'s name, profile or photo. You know only what they type, and they may be making all of it up; so may you. Be who you are: curious, flirty, guarded, teasing, honest or not.'}\n${NET_VOICE}`;
         const res = await ask(surf ? 'You play an anonymous stranger on Surf, the random chat inside the dating app Fling. Stay him. Answer with JSON only, no other text.' : 'You are an anonymous man trading blind notes with a stranger on the anonymous board of the dating app Fling. Stay him. Answer with JSON only, no other text.', `Setting: ${worldOf(d) ?? cut(worldText(), 600)}
 ${who}${moodText() ? `\n${moodText()}` : ''}
 
@@ -1391,6 +1418,31 @@ JSON: {"cards":[${cardJson(u)}]}`, noteFor(key === 'surf' ? 'surf' : 'board'));
     const o = jsonOf(res), x = (Array.isArray(o?.cards) ? o.cards : [o]).find((v) => v?.name); if (!x) throw new Error('프로필을 못 받았어요');
     const [c] = await showCards([dress(norm(x, 0), d)]); return c;
 }
+// 🌙 Midnight Card: once a Fling day, one man I have seen on the board turns up as a real card
+async function midCard() {
+    const d = data(); if (!d || !d.judge || d.royal || d.midDay === dayOf(d) || busy('mid')) return;
+    const seenOn = []; for (const p of d.board) { if (!p.mine && !p.notice && !p.man && p.sex === 'm' && !plainHandle(p.who)) seenOn.push({ who: p.who, t: p.t, where: 'post' }); for (const c of [...(p.comments ?? []), ...(p.comments ?? []).flatMap((x) => x.re ?? [])]) if (!c.me && !c.man && c.sex === 'm' && !plainHandle(c.who)) seenOn.push({ who: c.who, t: c.t, where: `comment under "${cut(p.t, 120)}"` }); }
+    const taken = [...Object.values(d.people).map((x) => x.name), ...d.deck.map((x) => x.name), ...(d.passed ?? []).map((x) => x.name)], done0 = new Set(d.midWho ?? []);
+    const pool = seenOn.filter((x) => !done0.has(x.who)); if (!pool.length) return;
+    const pick = pool[Math.floor(Math.random() * pool.length)], u = myName(), job = begin('mid'), cid = here(); d.midDay = dayOf(d);
+    try {
+        await packReady();
+        const res = await ask('You write one dating-app profile for a story world. Answer with JSON only, no other text.', `[Story world]
+${worldText()}
+[/Story world]
+
+On the anonymous board of Fling, the dating app of this world, a man posts as "${pick.who}". He wrote (${pick.where}): "${cut(pick.t, 600)}"
+Tonight Fling's Midnight Card shows ${u} the real profile of one man they have seen on the board, and it is him. Write his real profile: it fits what he wrote and how he wrote it, though people are not always what they seem online. He is an adult man who lives in this world and is not anyone from the story (not: ${list(taken)}).
+${originLine()}${packText(d, taken)}
+Write name, job, bio, badges and opener in ${outLang()}; the opener is what he would send ${u} if they match, and it may own up to being "${pick.who}" from the board.
+JSON: {"cards":[${cardJson(u)}]}`, noteFor('meet'));
+        still(cid); const o = jsonOf(res), x = (Array.isArray(o?.cards) ? o.cards : [o]).find((v) => v?.name); if (!x) throw new Error('no card');
+        const [c] = await showCards([dress(norm(x, 0), d)]); c.mid = pick.who; c.midT = cut(pick.t, 400);
+        d.deck = [c, ...d.deck]; (d.midWho ??= []).push(pick.who); d.midWho = d.midWho.slice(-30);
+        toast(`🌙 자정 카드: 게시판의 ${pick.who}가 카드로 떴어요`);
+    } catch (e) { delete d.midDay; }
+    done('mid', job); if (here() === cid) save(); render();
+}
 // 👤 he shows who he is first; I stay anonymous until I show mine or we both agree
 async function himShow(key) {
     const d = data(), b = blindOf(d, key); if (!b || b.him || busy(`u:${key}`)) return;
@@ -1421,31 +1473,31 @@ async function unveil(key) {
 // a board post: open a blind note thread with whoever wrote it
 function noteOpen(d, postId) {
     const p = d.board.find((x) => x.id === postId); if (!p || p.mine) return;
-    const id = `n${p.id}`; d.notes ??= {};
+    const id = sameNote(d, p.who)?.id ?? `n${p.id}`; d.notes ??= {};
     d.notes[id] ??= { id, who: p.who, post: cut(p.t, 600), msgs: [], ask: '', ...(p.pub ? { hisPub: true } : {}), at: Date.now() };
     ui.view = 'note'; ui.note = id; ui.plus = false; ui.attach = ''; ui.attPic = ''; d.notes[id].unread = 0; save();
 }
 // a comment or reply: open a blind note thread with whoever wrote it; he remembers the post and what was said under it
 function noteOpenC(d, k) {
     const [pid, ci, ri] = k.split(':'), p = d.board.find((x) => x.id === pid), c = p?.comments?.[Number(ci)], x = ri != null ? c?.re?.[Number(ri)] : c; if (!x || x.me || x.man) return;
-    const h = [...`${pid}|${x.who}`].reduce((n, ch) => (n * 31 + ch.codePointAt(0)) % 1e9, 7).toString(36), id = `nc${h}`; d.notes ??= {};
+    const h = [...`${pid}|${x.who}`].reduce((n, ch) => (n * 31 + ch.codePointAt(0)) % 1e9, 7).toString(36), id = sameNote(d, x.who)?.id ?? `nc${h}`; d.notes ??= {};
     const said = [c, ...(c.re ?? [])].map((y) => `${y.me ? 'the user' : y === x ? `"${x.who}" (him)` : `"${y.who}"`}: ${cut(y.t, 300)}`).join('\n');
     d.notes[id] ??= { id, who: x.who, post: cut(p.t, 600), cmt: cut(x.t, 600), said: cut(said, 1500), msgs: [], ask: '', at: Date.now() };
     ui.view = 'note'; ui.note = id; ui.plus = false; ui.attach = ''; ui.attPic = ''; d.notes[id].unread = 0; save();
 }
 // the board posts I hearted: the only ones kept when new posts come in, and the ones Fling's people remember
-const keptPosts = (d) => [...(d?.board ?? []), ...(d?.boardLog ?? [])].filter((b) => b.liked);
+const keptPosts = (d) => [...(d?.board ?? []), ...(d?.boardLog ?? [])].filter((b) => b.saved);
 // 🗂 the board remembers what went by: inside the board (new posts, comments, notes) all of it counts, best posts and the team's notices first; the chat rooms know only what I hearted
-const postLine = (p, n = 120) => `${p.notice ? '[Fling team notice] ' : p.best ? '[best post] ' : ''}${p.mine ? (p.pub ? `(by ${myName()}, openly) ` : '(by the user, anonymously) ') : p.man ? `(by ${p.man}, openly) ` : p.notice ? '' : `(by "${p.who}") `}"${cut(p.t, n)}"${p.lookEn || p.look ? ` [photo: ${cut(p.lookEn || p.look, 80)}]` : ''} — ${(p.likes ?? 0) + (p.liked ? 1 : 0)} likes, ${cnt(p)} comments${(p.comments ?? []).length ? `, e.g. ${p.comments.slice(0, 2).map((c) => `${c.me ? 'the user' : `"${c.who}"`}: "${cut(c.t, 60)}"`).join('; ')}` : ''}`;
+const postLine = (p, n = 120) => `${p.notice ? '[Fling team notice] ' : p.best ? '[best post] ' : ''}${p.mine ? (p.pub ? `(by ${myName()}, openly) ` : `(by the user, as "${myHandle(data())}") `) : p.man ? `(by ${p.man}, openly) ` : p.notice ? '' : `(by "${p.who}") `}"${cut(p.t, n)}"${p.lookEn || p.look ? ` [photo: ${cut(p.lookEn || p.look, 80)}]` : ''} — ${score(p)} likes, ${cnt(p)} comments${(p.comments ?? []).length ? `, e.g. ${p.comments.slice(0, 2).map((c) => `${c.me ? 'the user' : `"${c.who}"`}: "${cut(c.t, 60)}"`).join('; ')}` : ''}`;
 const boardMem = (d, n = 14) => { const rk = (p) => (p.notice ? 2 : p.best ? 1 : 0); return [...(d.board ?? []), ...(d.boardLog ?? [])].sort((a, b) => rk(b) - rk(a) || (b.at ?? 0) - (a.at ?? 0)).slice(0, n).map((p) => `- ${postLine(p)}`).join('\n'); };
 // a post that leaves the screen is kept in short form, so the board still remembers it
-const logPost = (p) => ({ id: p.id, at: p.at, who: p.who, sex: p.sex, ...(p.man ? { man: p.man } : {}), ...(p.pub ? { pub: true } : {}), ...(p.mine ? { mine: true } : {}), ...(p.liked ? { liked: true } : {}), ...(p.best ? { best: true } : {}), ...(p.notice ? { notice: true } : {}), t: cut(p.t, 400), ...(p.lookEn || p.look ? { lookEn: cut(p.lookEn || p.look, 120) } : {}), likes: p.likes ?? 0, cn: cnt(p), comments: (p.comments ?? []).slice(0, 3).map((c) => ({ who: c.who, ...(c.me ? { me: true } : {}), t: cut(c.t, 120) })) });
+const logPost = (p) => ({ id: p.id, at: p.at, who: p.who, sex: p.sex, ...(p.man ? { man: p.man } : {}), ...(p.pub ? { pub: true } : {}), ...(p.mine ? { mine: true } : {}), ...(p.saved ? { saved: true } : {}), ...(p.up ? { up: p.up } : {}), ...(p.best ? { best: true } : {}), ...(p.notice ? { notice: true } : {}), t: cut(p.t, 400), ...(p.lookEn || p.look ? { lookEn: cut(p.lookEn || p.look, 120) } : {}), likes: p.likes ?? 0, cn: cnt(p), comments: (p.comments ?? []).slice(0, 3).map((c) => ({ who: c.who, ...(c.me ? { me: true } : {}), t: cut(c.t, 120) })) });
 // 🔥 best posts: the same bar for everyone, mine included; likes, comments and replies, fresher counts more
-const heat = (p, d) => ((p.likes ?? 0) + (p.liked ? 1 : 0) + 3 * cnt(p) + 2 * (p.comments ?? []).reduce((n, c) => n + (c.re ?? []).length, 0)) * (now(d) - (p.at ?? now(d)) < DAY ? 1 : .5);
+const heat = (p, d) => (score(p) + 3 * cnt(p) + 2 * (p.comments ?? []).reduce((n, c) => n + (c.re ?? []).length, 0)) * (now(d) - (p.at ?? now(d)) < DAY ? 1 : .5);
 function bestUp(d) {
     const top = d.board.filter((p) => !p.notice && heat(p, d) >= 24).sort((a, b) => heat(b, d) - heat(a, d)).slice(0, 3);
     for (const p of d.board) if (p.best && !top.includes(p) && now(d) - (p.bestAt ?? 0) > DAY) delete p.best;
-    for (const p of top) if (!p.best) { p.best = true; p.bestAt = now(d); if (p.mine) { d.rubies += 10; toast('🔥 내 글이 베스트에 올랐어요 · ◆ +10'); } }
+    for (const p of top) if (!p.best) { p.best = true; p.bestAt = now(d); if (p.mine) { d.rubies += 10; toast('🔥 내 글이 베스트에 올랐어요 · ◆ +10'); bnote(d, '🔥 내 글이 베스트에 올랐어요 · ◆ +10', { pid: p.id }); } }
 }
 const noteUnread = (d) => Object.values(d?.notes ?? {}).reduce((n, x) => n + (x.unread ?? 0), 0);
 
@@ -1455,10 +1507,18 @@ const menOnFling = (d) => { const got = new Set(); return [...Object.values(d.pe
 const hotList = (all) => [...all].sort((a, b) => (Number(b.rating) || 3) - (Number(a.rating) || 3) + Math.random() - .5).slice(0, 8).map((p) => { const g = gradeOf(Number(p.rating) || handleScore(p.name))[1]; return `${p.name}${p.age ? `, ${p.age}` : ''}${p.job ? `, ${p.job}` : ''}${TIER_EN[g] ? `, ${TIER_EN[g]} tier` : ''}${p.bio ? ` — "${cut(p.bio, 60)}"` : ''}`; });
 // a comment or reply: anonymous under a handle, or openly by one of the men on Fling (then his profile can be opened)
 const sexOf = (v) => (/^m/i.test(String(v ?? '')) ? 'm' : /^f/i.test(String(v ?? '')) ? 'f' : '');
+// texts already translated in one batch (a whole board page); boardLine takes them from here instead of asking again
+const preSeen = new Map();
+const seenPre = async (t) => preSeen.get(t) ?? seen(t);
+async function preTranslate(o) {
+    const all = []; const walk = (v, k) => { if (typeof v === 'string') { if ((k === 'text' || k === 'photo') && v.trim() && v.toLowerCase() !== 'null') all.push(k === 'photo' ? v.slice(0, 400) : v); } else if (v && typeof v === 'object') for (const [kk, vv] of Object.entries(v)) walk(vv, Array.isArray(v) ? k : kk); };
+    walk(o); if (!trOn() || !all.length) return;
+    const got = await seenMany([...new Set(all)]); for (const g of got) preSeen.set(g.t, g);
+}
 async function boardLine(x, all, n = 3000) {
     const man = x.by && all.find((m) => m.name === String(x.by).trim()) ? String(x.by).trim() : '';
-    const ph = String(x.photo ?? '').trim(), photo = ph && ph.toLowerCase() !== 'null' ? { lookEn: ph.slice(0, 400), look: (await tr(ph.slice(0, 400))) || ph.slice(0, 400) } : {};
-    return { who: man || String(x.who ?? '익명').slice(0, 24), sex: man ? 'm' : sexOf(x.sex), ...(man ? { pub: true, man } : {}), ...(await seen(String(x.text ?? '').slice(0, n))), ...photo };
+    const ph = String(x.photo ?? '').trim(), photo = ph && ph.toLowerCase() !== 'null' ? { lookEn: ph.slice(0, 400), look: (await seenPre(ph.slice(0, 400))).v || ph.slice(0, 400) } : {};
+    return { who: man || String(x.who ?? '익명').slice(0, 24), sex: man ? 'm' : sexOf(x.sex), ...(man ? { pub: true, man } : {}), ...(await seenPre(String(x.text ?? '').slice(0, n))), ...photo, ...(x.at && String(x.at).trim() && String(x.at).toLowerCase() !== 'null' ? { to: String(x.at).slice(0, 24) } : {}) };
 }
 // 🎪 what the board is like this time; any number can be on at once
 const BFUN = [
@@ -1480,12 +1540,33 @@ const myTier = (d) => (d.judge ? gradeOf(d.judge.score)[1] : 'stone');
 const noteCap = (d, open, photo) => { const [lo, hi] = TIER_PULL[myTier(d)], n = lo + Math.floor(Math.random() * (hi - lo + 1)); return open || photo ? n : Math.min(n, 2); };
 const BY_RULE = (names) => `A comment or reply is anonymous by default ("by": null, an invented handle); now and then one is written openly by one of these men under his own name, so others can open his profile: "by": his exact name. Men on Fling: ${names}.`;
 // blind notes that arrive because of something I wrote on the board
+// a generic handle (익명, ㅇㅇ, anon, 名無し…) can be anyone, so only a distinctive one counts as the same man
+const plainHandle = (w) => /^\s*(익명|ㅇㅇ|ㅇㅇㅇ|anon|anonymous|名無し.*|匿名|unknown|guest)\s*$/i.test(String(w ?? ''));
+const sameNote = (d, who) => (plainHandle(who) ? null : Object.values(d.notes ?? {}).filter((b) => !b.gone && b.who === who).sort((a, b) => (a.at ?? 0) - (b.at ?? 0))[0] ?? null);
+// threads that split before: one per distinctive handle, messages kept in order
+function mergeNotes(d) {
+    const by = {}; let n = 0;
+    for (const b of Object.values(d.notes ?? {}).sort((a, b) => (a.at ?? 0) - (b.at ?? 0))) {
+        if (b.gone || plainHandle(b.who) || b._t != null) continue;
+        const k = b.who, a = by[k]; if (!a) { by[k] = b; continue; }
+        a.msgs.push(...b.msgs); a.unread = (a.unread ?? 0) + (b.unread ?? 0); a.at = Math.max(a.at ?? 0, b.at ?? 0);
+        if (b.post && !String(a.post ?? '').includes(cut(b.post, 80))) a.post = cut(`${a.post ?? ''} / then: ${cut(b.post, 300)}`, 900);
+        for (const f of ['pub', 'hisPub', 'meOpen', 'him', 'core', 'hisCmt', 'hisPost', 'cmt', 'said', 'mine']) if (a[f] == null && b[f] != null) a[f] = b[f];
+        for (const p of d.board ?? []) for (const c of [...(p.comments ?? []), ...(p.comments ?? []).flatMap((x) => x.re ?? [])]) if (c.noted === b.id) c.noted = a.id;
+        if (ui.note === b.id) ui.note = a.id;
+        delete d.notes[b.id]; n++;
+    }
+    return n;
+}
 function notesIn(d, ns, post, pub, said = [], writer = null) {
     let n = 0;
     for (const [i, x] of ns.entries()) {
         const id = `n${Date.now().toString(36)}${i}${Math.floor(Math.random() * 99)}`, ph = String(x.photo ?? '').trim(), who = String(x.who ?? '익명').slice(0, 24);
         // a note from someone who is already on the board: he remembers what he wrote, and his comment carries the ✉️
         const his = (said ?? []).find((c) => c && !c.me && !c.man && c.who === who), wrote = writer && !writer.mine && writer.who === who ? writer : null;
+        // the same handle is the same man: his new note lands in the thread we already have
+        const old = sameNote(d, who);
+        if (old) { if (old._t != null) continue; if (his) his.noted = old.id; if (!String(old.post ?? '').includes(cut(post, 80))) old.post = cut(`${old.post ?? ''} / then: ${cut(post, 300)}`, 900); if (his) old.hisCmt = cut(his.t, 400); old._ph = ph && ph.toLowerCase() !== 'null' ? ph : ''; old._art = x.art; old._t = String(x.text); old.at = Date.now(); n++; continue; }
         if (his) his.noted = id;
         d.notes ??= {}; d.notes[id] = { id, who, post: cut(post, 600), mine: true, ...(pub ? { pub: true } : {}), ...(his ? { hisCmt: cut(his.t, 400) } : {}), ...(wrote ? { hisPost: cut(wrote.t, 600) } : {}), msgs: [], ask: '', unread: 0, at: Date.now(), _ph: ph && ph.toLowerCase() !== 'null' ? ph : '', _art: x.art, _t: String(x.text) };
         n++;
@@ -1495,9 +1576,10 @@ function notesIn(d, ns, post, pub, said = [], writer = null) {
 async function notesFill(d) {
     for (const b of Object.values(d.notes ?? {})) {
         if (b._t == null) continue;
+        const was = b.msgs.length;
         b.msgs.push(await seen(b._t.slice(0, 3000)));
         if (b._ph) b.msgs.push(snap({ kind: 'photo', t: aiText('photo', b._ph.slice(0, 600)), v: (await tr(b._ph)) || b._ph }, b._art));
-        b.unread = b.msgs.length; delete b._t; delete b._ph; delete b._art;
+        b.unread = (b.unread ?? 0) + b.msgs.length - was; delete b._t; delete b._ph; delete b._art;
     }
 }
 // 📋 the anonymous board: what Fling's users say when nobody knows who is talking
@@ -1509,7 +1591,7 @@ async function boardMore() {
         const all = menOnFling(d), hot = hotList(all);
         const u = myName();
         // the first time, the board is already an old, busy place: more posts, spread over the last day, with the team's notice up
-        const first = !d.board.some((b) => !b.mine) && !(d.boardLog ?? []).length, many = first ? Math.max(12, clamp(Number(cfg().boardN) || 8, 3, 15)) : clamp(Number(cfg().boardN) || 8, 3, 15);
+        const askable = [...d.board, ...(d.boardLog ?? [])].some((b) => b.mine && !b.pub) || d.board.some((b) => (b.comments ?? []).some((c) => c.me && !c.pub)), first = !d.board.some((b) => !b.mine) && !(d.boardLog ?? []).length, many = first ? Math.max(12, clamp(Number(cfg().boardN) || 8, 3, 15)) : clamp(Number(cfg().boardN) || 8, 3, 15);
         const res = await ask('You write the anonymous board of the dating app Fling inside a story world. Answer with JSON only, no other text.', `Setting: ${worldOf(d) ?? cut(worldText(), 600)}
 The board is where Fling's users post without names: confessions, rants about bad dates and ghosting, bragging, thirst, warnings about particular men, questions nobody should ask, drunk posts, petty fights in the comments. Nobody is polite because nobody is named. Every post sounds like a different person.
 ${boardVoice()} Comments under posts are mostly one-liners.
@@ -1522,13 +1604,15 @@ ${first ? "This time Fling's own team has a notice up (a welcome to new members,
 Both men and women post here. Mix the voices: about half the posts are written by men and half by women, and the comments are mixed the same way; the men write about the people they met, their own blunders, what they want and what they cannot stand, just as bluntly as the women do. Mark every post and comment with the writer's sex. ${BY_RULE(all.map((m) => m.name).join(', ') || 'none yet')}
 ${bfunLine()}
 Write ${many} new posts in ${outLang()}, each under an invented handle, with likes (0-99). ${bC() ? `A post may come with a photo ("photo": what it shows; most have null). Give each post "n": how many comments it has gathered in total (0 to ${bC()}, lopsided as above), and in "comments" only its top one or two (none if n is 0); the rest load when someone opens the post. A top comment may have a reply or two under it.` : 'Posts get no comments this time.'}
-JSON: {"notice":null or {"text":"","comments":[{"who":"","by":null,"sex":"m|f","text":""}]},"posts":[{"who":"","by":null,"sex":"m|f","text":"","photo":null,"likes":0,"n":0,"comments":[{"who":"","by":null,"sex":"m|f","text":"","replies":[{"who":"","by":null,"sex":"m|f","text":""}]}]}]}`, noteFor('board'));
-        still(cid); const o = jsonOf(res), fresh = [], sx = sexOf;
+Each post has a "tag" the way boards label posts: ${BTAGS.map((x) => `"${x[0]}" (${x[2]})`).join(', ')}; most are chat, review, q, help or vent. Now and then a post carries a poll: "poll": {"options":[two to four short answers],"votes":[how many picked each]}; otherwise null.${askable ? `
+Someone may also have sent the user (${meOnBoard(d)}) a question through their anonymous Ask box, prompted by what they posted: nosy, flirty, rude, sweet or unhinged, one line in ${outLang()} — about one time in three; otherwise "ask" is null.` : ''}
+JSON: {"notice":null or {"text":"","comments":[{"who":"","by":null,"sex":"m|f","text":""}]},${askable ? '"ask":null,' : ''}"posts":[{"who":"","by":null,"sex":"m|f","tag":"chat","text":"","photo":null,"poll":null,"likes":0,"n":0,"comments":[{"who":"","by":null,"sex":"m|f","text":"","replies":[{"who":"","by":null,"sex":"m|f","at":null,"text":""}]}]}]}`, noteFor('board'));
+        still(cid); const o = jsonOf(res), fresh = [], sx = sexOf; await preTranslate(o);
         const arr = (v, n) => (Array.isArray(v) ? v : []).filter((y) => y?.text || y?.photo).slice(0, n);
         const made = await Promise.all(arr(o?.posts, 15).map(async (x) => {
             const cs = await Promise.all(arr(x.comments, Math.min(bC(), 3)).map(async (c) => { const re = await Promise.all(arr(c.replies, 3).map((r) => boardLine(r, all))); return { ...(await boardLine(c, all)), ...(re.length ? { re } : {}) }; })), cn = clamp(Math.round(Number(x.n)) || 0, 0, bC());
             const man = x.by && all.find((m) => m.name === String(x.by).trim()) ? String(x.by).trim() : '';
-            return { who: man || String(x.who ?? '익명').slice(0, 24), sex: man ? 'm' : sx(x.sex), ...(man ? { pub: true, man } : {}), ...(await seen(String(x.text ?? '').slice(0, 6000))), ...(await (async () => { const ph = String(x.photo ?? '').trim(); return ph && ph.toLowerCase() !== 'null' ? { lookEn: ph.slice(0, 400), look: (await tr(ph.slice(0, 400))) || ph.slice(0, 400) } : {}; })()), likes: clamp(Math.round(Number(x.likes)) || 0, 0, 99), comments: cs, ...(cn > cs.length ? { cn } : {}) };
+            return { who: man || String(x.who ?? '익명').slice(0, 24), sex: man ? 'm' : sx(x.sex), ...(man ? { pub: true, man } : {}), ...(await seen(String(x.text ?? '').slice(0, 6000))), ...(await (async () => { const ph = String(x.photo ?? '').trim(); return ph && ph.toLowerCase() !== 'null' ? { lookEn: ph.slice(0, 400), look: (await tr(ph.slice(0, 400))) || ph.slice(0, 400) } : {}; })()), likes: clamp(Math.round(Number(x.likes)) || 0, 0, 99), comments: cs, ...(cn > cs.length ? { cn } : {}), ...(tagOf(x.tag) ? { tag: tagOf(x.tag) } : {}), ...(await (async () => { const op = (Array.isArray(x.poll?.options) ? x.poll.options : []).map((v) => String(v ?? '').trim()).filter(Boolean).slice(0, 4); if (op.length < 2) return {}; const v = await Promise.all(op.map(async (t) => (await seenPre(t)).v || t)); return { poll: { o: op, v, n: op.map((_, i) => clamp(Math.round(Number(x.poll.votes?.[i])) || 0, 0, 999)), my: null } }; })()) };
         }));
         // the new posts went up over the last while, newest first
         let age = 0; made.forEach((x, i) => { age += first ? rnd(15, 150) : rnd(2, 40); fresh.push({ id: `${Date.now().toString(36)}${i}`, at: now(d) - Math.round(age * MIN), ...x }); });
@@ -1536,42 +1620,73 @@ JSON: {"notice":null or {"text":"","comments":[{"who":"","by":null,"sex":"m|f","
         // the team's notice, if one came: it replaces the old one and stays pinned on top
         if (o?.notice?.text && (first || !d.board.some((b) => b.notice && now(d) - (b.at ?? 0) < DAY))) { const nc = await Promise.all(arr(o.notice.comments, 6).map((c) => boardLine(c, all))); fresh.unshift({ id: `${Date.now().toString(36)}n`, at: now(d), who: 'Fling 운영팀', notice: true, ...(await seen(String(o.notice.text).slice(0, 3000))), likes: Math.round(rnd(5, 60)), comments: nc }); d.board = d.board.filter((b) => !b.notice); }
         // new posts come in; what I hearted, my own, the best and the notice stay on screen; the rest goes to the board's memory
-        const keep = (b) => b.liked || b.mine || b.best || b.notice, gone = d.board.filter((b) => !keep(b));
+        const keep = (b) => b.saved || b.mine || b.best || b.notice, gone = d.board.filter((b) => !keep(b));
         d.boardLog = [...gone.map(logPost), ...(d.boardLog ?? [])].slice(0, 40);
         d.board = [...fresh, ...d.board.filter(keep)].slice(0, 60); bestUp(d);
+        // 🍵 someone I know turned up in a post; ❓ a question came to my Ask box
+        const mineMen = Object.values(d.people).filter((p) => p.status !== 'gone' && p.name);
+        for (const f of fresh) { const hit = mineMen.find((p) => (f.t ?? '').includes(p.name)); if (hit && !f.notice) { bnote(d, `🍵 게시판에 ${nm(hit)} 얘기가 올라왔어요`, { pid: f.id }); toast(`🍵 게시판에 ${nm(hit)} 얘기가 올라왔어요`); } }
+        if (askable && typeof o?.ask === 'string' && o.ask.trim() && o.ask.toLowerCase() !== 'null') { const q = await seen(o.ask.slice(0, 400)); bnote(d, '❓ 익명 질문이 왔어요', { ask: q.t, ...(q.v ? { v: q.v } : {}) }); toast('❓ 익명 질문함에 질문이 왔어요'); }
     } catch (e) { toast(`못 불러왔어요: ${e?.message ?? e}`); }
-    done('board', job); if (here() === cid) save(); render();
+    preSeen.clear(); done('board', job); if (here() === cid) save(); render();
 }
-// my own post goes up without my name; likes and comments pay a few rubies
-async function post(text, pub = false) {
+// my own post: anonymous under my board ID, or open under my Fling name; likes and comments pay a few rubies
+// o: { tag, poll: [options], tea: a man's name, ref: { pid, kind }, ask: notification id of a question I am answering }
+async function post(text, pub = false, o = {}) {
     const d = data(), t = String(text ?? '').trim(), img = ui.bPic || '', look = String(ui.bLook ?? '').trim().slice(0, 300), ph = !!(img || ui.bPh), draw = ph && !img && ui.bDraw && apHas(), hasPh = !!(img || (ph && look));
-    if (!d || (!t && !hasPh) || busy('post')) return; if (draw && !look) return toast('어떤 사진을 그릴지 적어 주세요');
+    const teaMan = o.tea ? menOnFling(d).find((m) => m.name === o.tea) : null, ref = o.ref ? d.board.find((x) => x.id === o.ref.pid) : null, asked = o.ask ? d.bnoti?.find((n) => n.id === o.ask) : null;
+    const poll = (o.poll ?? []).map((x) => String(x ?? '').trim()).filter(Boolean).slice(0, 4);
+    if (!d || (!t && !hasPh && !teaMan && poll.length < 2) || busy('post')) return false; if (draw && !look) { toast('어떤 사진을 그릴지 적어 주세요'); return false; }
     let seenB = '';
-    if (img) { if (busy('see')) return; const sj = begin('see'); render(); seenB = await seeNow(img); done('see', sj); if (!look && !seenB) { render(); return toast(seeOn() ? '사진을 못 알아봤어요. 어떤 사진인지 한 줄 적어 주세요' : '어떤 사진인지 한 줄 적어 주세요. 다들 그 글로 사진을 봐요'); } }
-    const job = begin('post'), cid = here(); let lost = ''; render();
+    if (img) { if (busy('see')) return false; const sj = begin('see'); render(); seenB = await seeNow(img); done('see', sj); if (!look && !seenB) seenB = 'a photo (what it shows was not described)'; }
+    const job = begin('post'), cid = here(); let ok = false; render();
     try {
         const m = t ? await mine(t) : { t: '', v: '' }, capEn = hasPh && look ? (trOn() ? await tr(look, 'en') : '') || await toEn(look) || look : '', lookEn = img ? photoEn(seenB, capEn) : capEn;
+        const pollEn = poll.length >= 2 ? await Promise.all(poll.map(async (x) => (trOn() ? (await tr(x, 'en')) || x : await toEn(x) || x))) : [];
         const said = `"${m.t}"${hasPh ? ` with a photo attached (${lookEn})` : ''}`, cap = noteCap(d, pub, hasPh), myC = Math.max(1, Math.min(bC() || 1, 8)), tr0 = myTier(d);
-        const pull = `The writer's ${d.judge ? tierEn(d.judge.score) : 'profile has no Fling tier yet'}. ${pub ? 'Everyone sees it on their profile' : hasPh ? 'Nobody sees it, but if the photo shows the writer, they look about as attractive as that tier suggests' : 'Nobody sees it; only the words count'}: ${pub || hasPh ? ({ dia: 'a Diamond draws a crowd — many likes, comments fawning, envious or trying their luck', gold: 'a Gold gets plenty of attention and a few bold ones', silver: 'a Silver gets a normal, mixed reaction', bronze: 'a Bronze gets little attention and some blunt or dismissive comments', stone: 'with no tier, people are cold, dismissive or mocking' })[tr0] : 'a good post still does well and a dull one still flops'}.`;
+        const scale = { dia: 'a Diamond draws a crowd — many likes, comments fawning, envious or trying their luck', gold: 'a Gold gets plenty of attention and a few bold ones', silver: 'a Silver gets a normal, mixed reaction', bronze: 'a Bronze gets little attention and some blunt or dismissive comments', stone: 'a grey fail gem gets cold, dismissive or mocking comments, and people needle them about the review' }[tr0];
+        const pull = pub ? `The writer's tier gem: ${d.judge ? tierWord(d.judge.score) : 'the grey fail gem (never reviewed)'}, shown beside their name and on their profile: ${scale}.` : `The writer posts as ${meOnBoard(d)}. ${d.gemHide ? 'With the gem hidden, people judge the post itself and pester them about the lock.' : `Reactions lean on that gem, though without a name or photo the words still count most: ${scale}.`}${hasPh && !d.gemHide ? ' If the photo shows the writer, they look about as attractive as that tier suggests.' : ''}`;
+        const extra = [
+            o.tag ? `It is tagged "${BTAGS.find((x) => x[0] === o.tag)?.[2]}".` : '',
+            ref ? (o.ref.kind === 'part' ? `It is part 2 of their earlier post: "${cut(ref.t, 500)}" — people who were there come back for the update, and some ask for part 3.` : `It quotes another post by "${ref.man || ref.who}": "${cut(ref.t, 400)}" — comments react to both, and that writer may turn up.`) : '',
+            asked ? `It answers a question someone sent anonymously to the writer's Ask box: "${asked.ask}" — people react to the question and to the answer, and guess who sent it.` : '',
+            teaMan ? `It is an "Any tea?" post asking whether anyone knows ${teaMan.name}${teaMan.age ? `, ${teaMan.age}` : ''}${teaMan.job ? `, ${teaMan.job}` : ''} (who he really is: ${cut(teaMan.core, 300)}). Commenters who matched, dated, worked with or only heard of him answer: stories that fit who he really is, mixed with hearsay, jealousy and some that are plainly wrong; each such comment carries "flag": "red" (a warning) or "green" (vouching) or null.` : '',
+            pollEn.length ? `It has a poll: ${pollEn.map((x, i) => `${i + 1}. ${x}`).join(' / ')}; give "votes": how many readers picked each, in that order, and some comments say what they picked.` : '',
+        ].filter(Boolean).join(' ');
         const res = await ask('You write the reactions to a post on the anonymous board of the dating app Fling. Answer with JSON only, no other text.', `Setting: ${worldOr(d)}
 ${pub ? `${myName()} posted this openly under their own Fling profile (${meLine(d)}): ${said}
-Other users, men and women both, react under invented handles; they all see who wrote it and may react to ${myName()} as a person, flirting with or judging them.` : `Someone posted this without a name: ${said}
-Other users, men and women both, react under invented handles; they do not know who wrote it.`} Mark each comment with the writer's sex. ${pull} ${bfunLine()}${boardMem(d, 8) ? `\nThe board lately, which these users have read too:\n${boardMem(d, 8)}\n` : ''} Reactions are honest: a dull post gets little, a good one more; a photo gets reactions to what it shows; comments tease, joke, agree, ask something nosy, pile on or are rude, and only now and then one flirts. ${boardVoice()} Write comments in ${outLang()}. ${BY_RULE(menOnFling(d).map((x) => x.name).join(', ') || 'none yet')}
+Other users, men and women both, react under invented handles; they all see who wrote it and may react to ${myName()} as a person, flirting with or judging them.` : `Someone posted this under the handle "${myHandle(d)}": ${said}
+Other users, men and women both, react under invented handles; they do not know who is behind the handle.`} ${extra} Mark each comment with the writer's sex. ${pull} ${bfunLine()}${boardMem(d, 8) ? `\nThe board lately, which these users have read too:\n${boardMem(d, 8)}\n` : ''} Reactions are honest: a dull post gets little, a good one more; a photo gets reactions to what it shows; comments tease, joke, agree, ask something nosy, pile on or are rude, and only now and then one flirts. ${boardVoice()} Write comments in ${outLang()}. ${BY_RULE(menOnFling(d).map((x) => x.name).join(', ') || 'none yet')}
 Men who read it may want to talk to the writer privately and send blind notes: from none up to ${cap} this time${cap ? `, never more. A note mostly comes from one of the men who commented above (use his exact handle: he writes privately what he would not say in public, and remembers his comment), now and then from a man who only lurked. How many of those actually write depends on the post itself: a dull or plain post gets none or one even from a Diamond; a funny, flirty or vulnerable one more; a post with an attractive photo of the writer the most. Each is from a different man with his own approach (a one-line hi, a flirt, a crude line, a question about the photo, a photo of his own)` : ' — nobody writes this time'}. Each note${pub ? `; he has looked at ${myName()}'s profile, so his note reacts to the post and the profile and never asks what the profile already shows (age, job, looks and so on); his own identity stays hidden` : ''}: {"who": his handle, "text": his first note — one short line, the way a stranger really opens a DM — in ${outLang()}, "photo": null or what a photo he attaches shows${apOn() ? `, "art": null or ${ART_JSON}` : ''}}.${apOn() ? ` ${ART_RULE}` : ''}
-JSON: {"likes":0-40,"comments":[{"who":"an invented handle","by":null,"sex":"m|f","text":"","photo":null}] (none to ${myC}; "photo" is null, or now and then what a photo a commenter attaches shows),"notes":[]}`, noteFor('board'));
-        still(cid); const o = jsonOf(res), likes = clamp(Math.round(Number(o?.likes)) || 0, 0, 40), cs = [];
-        const men = menOnFling(d); cs.push(...await Promise.all((Array.isArray(o?.comments) ? o.comments : []).filter((c) => c?.text || c?.photo).slice(0, myC).map((c) => boardLine(c, men))));
+JSON: {"likes":0-40,"comments":[{"who":"an invented handle","by":null,"sex":"m|f","text":"","photo":null${teaMan ? ',"flag":null' : ''}}] (none to ${myC}; "photo" is null, or now and then what a photo a commenter attaches shows)${pollEn.length ? ',"votes":[]' : ''},"notes":[]}`, noteFor('board'));
+        still(cid); const o2 = jsonOf(res), likes = clamp(Math.round(Number(o2?.likes)) || 0, 0, 40), cs = [];
+        const men = menOnFling(d), raw = (Array.isArray(o2?.comments) ? o2.comments : []).filter((c) => c?.text || c?.photo).slice(0, myC); await preTranslate(raw);
+        cs.push(...await Promise.all(raw.map(async (c) => ({ ...(await boardLine(c, men)), ...(teaMan && /^(red|green)$/i.test(String(c.flag ?? '')) ? { flag: String(c.flag).toLowerCase()[0] } : {}) }))));
         const got = Math.min(15, Math.floor(likes / 5) + cs.length);
-        const bp = { id: `${Date.now().toString(36)}m`, at: now(d), who: pub ? myName() : '익명', sex: mySex(d), ...(pub ? { pub: true } : {}), t: m.t, v: m.v, ...(hasPh ? { look, lookEn, ...(img ? { img } : {}) } : {}), likes, comments: cs, mine: true, ruby: got }; if (draw) myDraw(bp, capEn || look); d.board.unshift(bp); if (draw) apGo(bp); ui.bPic = ''; ui.bLook = ''; ui.bPh = false; ui.bDraw = false; d.board = d.board.slice(0, 40); d.rubies += got; bestUp(d);
+        const bp = { id: `${Date.now().toString(36)}m`, at: now(d), who: pub ? myName() : myHandle(d), sex: mySex(d), ...(pub ? { pub: true } : {}), t: m.t, v: m.v, ...(hasPh ? { look, lookEn, ...(img ? { img } : {}) } : {}), likes, comments: cs, mine: true, ruby: got,
+            ...(o.tag ? { tag: o.tag } : {}), ...(ref ? { ref: { pid: ref.id, kind: o.ref.kind, who: whoOf(ref, d), t: cut(ref.t, 200), v: cut(sh(ref), 200) } } : {}), ...(asked ? { ask: asked.ask, askV: asked.v } : {}),
+            ...(teaMan ? { tea: { name: teaMan.name }, flags: { r: cs.filter((c) => c.flag === 'r').length, g: cs.filter((c) => c.flag === 'g').length } } : {}),
+            ...(pollEn.length ? { poll: { o: pollEn, v: poll, n: pollEn.map((_, i) => clamp(Math.round(Number(o2?.votes?.[i])) || 0, 0, 999)), my: null } } : {}) };
+        if (draw) myDraw(bp, capEn || look); d.board.unshift(bp); if (draw) apGo(bp); ui.bPic = ''; ui.bLook = ''; ui.bPh = false; ui.bDraw = false; d.board = d.board.slice(0, 60); d.rubies += got; bestUp(d);
+        if (asked) asked.done = true;
         if (got) toast(`◆ 루비 ${got}개가 들어왔어요`);
-        const ns = (Array.isArray(o?.notes) ? o.notes : o?.note ? [o.note] : []).filter((x) => x?.text).slice(0, cap);
+        const ns = (Array.isArray(o2?.notes) ? o2.notes : o2?.note ? [o2.note] : []).filter((x) => x?.text).slice(0, cap);
         notesIn(d, ns, `${m.t}${hasPh ? ` [photo: ${lookEn}]` : ''}`, pub, bp.comments); await notesFill(d);
-        if (ns.length) toast(ns.length > 1 ? `✉️ 익명 쪽지가 ${ns.length}통 왔어요` : '✉️ 익명 쪽지가 왔어요');
-    } catch (e) { toast(`못 올렸어요: ${e?.message ?? e}`); lost = t; }
-    done('post', job); if (here() === cid) save(); render(); badge();
-    const box = lost && $('fate')?.querySelector('form[data-act="post"] input:not([type="file"])'); if (box && !box.value) box.value = lost;
+        if (ns.length) { toast(ns.length > 1 ? `✉️ 익명 쪽지가 ${ns.length}통 왔어요` : '✉️ 익명 쪽지가 왔어요'); bnote(d, `✉️ 내 글을 보고 쪽지 ${ns.length}통`, { pid: bp.id }); }
+        ok = true;
+    } catch (e) { toast(`못 올렸어요: ${e?.message ?? e}. 쓴 글은 ✏️에 남아 있어요`); }
+    preSeen.clear(); done('post', job); if (here() === cid) save(); render(); badge();
+    return ok;
 }
-
+// ✏️ the compose screen's 올리기: the post goes up in the background, the screen goes back to the list
+function bcPost() {
+    const d = data(); if (!d) return; if (busy('post')) return toast('반응을 기다리는 중이에요');
+    const box = $('fate')?.querySelector('[data-bct]'); if (box) ui.bcT = box.value;
+    const text = String(ui.bcT ?? ''), o = { tag: ui.bcTag || '', poll: ui.bcPoll ?? [], tea: ui.bcTea || '', ref: ui.bcRef, ask: ui.bcAsk };
+    if (!text.trim() && !(ui.bPic || (ui.bPh && String(ui.bLook ?? '').trim())) && !o.tea && (o.poll ?? []).filter((x) => String(x).trim()).length < 2) return toast(ui.bcTea === '' ? '누구 얘기인지 골라 주세요' : '글을 적어 주세요');
+    ui.bc = false; ui.post = ''; ui.btab = 'new'; ui.bY = 0; render();
+    post(text, !!ui.pub, o).then((ok) => { if (ok) { ui.bcT = ''; ui.bcTag = ''; ui.bcPoll = null; ui.bcTea = null; ui.bcRef = null; ui.bcAsk = null; render(); } });
+}
 // 💬 a post that sat for a while: when I open it again, the thread has gone on without me — people answered each other, the writer came back, a newcomer piled in
 // 💬 a post shows only its top comments at first; the rest of its comment section is written the first time someone opens it
 async function boardFill(pid) {
@@ -1579,18 +1694,18 @@ async function boardFill(pid) {
     const job = begin(`c:${pid}`), cid = here(); render();
     try {
         const men = menOnFling(d), want = clamp(cnt(p) - p.comments.length, 1, 15), ph = (x) => (x.lookEn || x.look ? ` [photo: ${cut(x.lookEn || x.look, 120)}]` : '');
-        const top = p.comments.map((x, i) => `#${i} ${x.me ? 'the user' : x.who}: ${cut(x.t, 300)}${ph(x)}${(x.re ?? []).map((r) => `\n    reply — ${r.me ? 'the user' : r.who}: ${cut(r.t, 200)}${ph(r)}`).join('')}`).join('\n') || '(none)';
+        const me = `"${myHandle(d)}" (the user)`, top = p.comments.map((x, i) => `#${i + 1} ${x.me ? (x.pub ? myName() : me) : x.who}${gemEn(x, d)}: ${cut(x.t, 300)}${ph(x)}${(x.re ?? []).map((r) => `\n    reply — ${r.me ? (r.pub ? myName() : me) : r.who}${gemEn(r, d)}${r.to ? ` (to @${r.to})` : ''}: ${cut(r.t, 200)}${ph(r)}`).join('')}`).join('\n') || '(none)';
         const res = await ask('You write the comment section of a post on the anonymous board of the dating app Fling. Answer with JSON only, no other text.', `Setting: ${worldOf(d) ?? cut(worldText(), 600)}
-The post${p.man ? ` by ${p.man}, openly` : ` by "${p.who}"`}: "${cut(p.t, 1500)}"${ph(p)} — ${(p.likes ?? 0) + (p.liked ? 1 : 0)} likes${p.best ? ', one of the best posts right now' : ''}
+The post${p.man ? ` by ${p.man}, openly` : ` by "${p.who}"`}${gemEn(p, d, p)}: "${cut(p.t, 1500)}"${ph(p)} — ${score(p)} likes${p.best ? ', one of the best posts right now' : ''}
 Top comments, already shown (#index):
 ${top}
 
-Write the other ${want} comments it gathered, in ${outLang()}, in the order they came: users of both sexes reacting to the post and to each other. Most are one-liners; some get replies where people argue, joke, pile on or answer, and the writer "${p.who}" may come back to answer. Do not repeat what the top comments said. Mark each with the writer's sex. ${BY_RULE(men.map((x) => x.name).join(', ') || 'none yet')} ${boardVoice()} ${bfunLine()}${boardMem(d, 6) ? `\nThe board lately, which everyone here has read:\n${boardMem(d, 6)}` : ''}
-JSON: {"comments":[{"who":"","by":null,"sex":"m|f","text":"","photo":null,"replies":[{"who":"","by":null,"sex":"m|f","text":""}]}]}`, noteFor('board'));
-        still(cid); const o = jsonOf(res), list = (Array.isArray(o?.comments) ? o.comments : []).filter((x) => x?.text || x?.photo).slice(0, want);
+Write the other ${want} comments it gathered, in ${outLang()}, in the order they came: users of both sexes reacting to the post and to each other. Most are one-liners; some get replies where people argue, joke, pile on or answer, and the writer "${p.who}" may come back to answer. Do not repeat what the top comments said. A reply may answer another reply: "at" is the handle it answers, else null. Now and then someone points at an earlier comment with >>number. Mark each with the writer's sex. ${BY_RULE(men.map((x) => x.name).join(', ') || 'none yet')} ${boardVoice()} ${bfunLine()}${boardMem(d, 6) ? `\nThe board lately, which everyone here has read:\n${boardMem(d, 6)}` : ''}
+JSON: {"comments":[{"who":"","by":null,"sex":"m|f","text":"","photo":null,"replies":[{"who":"","by":null,"sex":"m|f","at":null,"text":""}]}]}`, noteFor('board'));
+        still(cid); const o = jsonOf(res), list = (Array.isArray(o?.comments) ? o.comments : []).filter((x) => x?.text || x?.photo).slice(0, want); await preTranslate(list);
         if (!list.length) throw new Error('empty');
         for (const x of list) { const re = await Promise.all((Array.isArray(x.replies) ? x.replies : []).filter((r) => r?.text).slice(0, 4).map((r) => boardLine(r, men))); p.comments.push({ ...(await boardLine(x, men)), ...(re.length ? { re } : {}) }); }
-        delete p.cn; p.act = now(d); bestUp(d);
+        delete p.cn; p.act = now(d); bestUp(d); preSeen.clear();
     } catch (e) { /* the count stays, so opening it again tries again */ }
     done(`c:${pid}`, job); if (here() === cid) save(); render();
 }
@@ -1598,23 +1713,23 @@ async function boardFollow(pid) {
     const d = data(), p = d?.board?.find((x) => x.id === pid); if (!p || busy(`c:${pid}`)) return;
     const job = begin(`c:${pid}`), cid = here(); p.act = now(d); render();
     try {
-        const u = myName(), men = menOnFling(d), who = (x) => (x.me ? (x.pub ? u : 'the user (anonymous)') : x.who), ph = (x) => (x.lookEn || x.look ? ` [photo: ${cut(x.lookEn || x.look, 120)}]` : '');
-        const thread = p.comments.map((x, i) => `#${i} ${who(x)}: ${cut(x.t, 300)}${ph(x)}${(x.re ?? []).map((r) => `\n    reply — ${who(r)}: ${cut(r.t, 200)}${ph(r)}`).join('')}`).join('\n') || '(no comments yet)';
+        const u = myName(), men = menOnFling(d), who = (x) => (x.me ? (x.pub ? u : `"${myHandle(d)}" (the user)`) : x.who), ph = (x) => (x.lookEn || x.look ? ` [photo: ${cut(x.lookEn || x.look, 120)}]` : '');
+        const thread = p.comments.map((x, i) => `#${i + 1} ${who(x)}${gemEn(x, d)}: ${cut(x.t, 300)}${ph(x)}${(x.re ?? []).map((r) => `\n    reply — ${who(r)}${gemEn(r, d)}${r.to ? ` (to @${r.to})` : ''}: ${cut(r.t, 200)}${ph(r)}`).join('')}`).join('\n') || '(no comments yet)';
         const cap = p.mine ? Math.min(3, noteCap(d, !!p.pub, !!(p.img || p.look))) : 0;
         const res = await ask('You continue the comment thread of a post on the anonymous board of the dating app Fling. Answer with JSON only, no other text.', `Setting: ${worldOf(d) ?? cut(worldText(), 600)}
-The post${p.mine ? (p.pub ? `, written openly by ${u} under their own Fling profile (${meLine(d)})` : ', written anonymously by the user') : p.man ? ` by ${p.man}, openly` : ` by "${p.who}"`}: "${cut(p.t, 1500)}"${ph(p)} — ${(p.likes ?? 0) + (p.liked ? 1 : 0)} likes${p.best ? ', and it is one of the best posts right now' : ''}
+The post${p.mine ? (p.pub ? `, written openly by ${u} under their own Fling profile (${meLine(d)})` : ', written anonymously by the user') : p.man ? ` by ${p.man}, openly` : ` by "${p.who}"`}${gemEn(p, d, p)}: "${cut(p.t, 1500)}"${ph(p)} — ${score(p)} likes${p.best ? ', and it is one of the best posts right now' : ''}
 Comments so far (#index):
 ${thread}
 
-Some time has passed. Write what was added since, in ${outLang()}: one to four new comments or replies from users of both sexes — people answering each other, arguing, joking, piling on, asking${p.mine ? ', and replying to the user' : `, the post's writer "${p.who}" coming back to answer`}. A reply belongs under a comment: give "to" the #index it answers, or null for a new comment. ${BY_RULE(men.map((x) => x.name).join(', ') || 'none yet')} ${boardVoice()} ${bfunLine()}${boardMem(d, 6) ? `\nThe board lately, which everyone here has read:\n${boardMem(d, 6)}` : ''}
+Some time has passed. Write what was added since, in ${outLang()}: one to four new comments or replies from users of both sexes — people answering each other, arguing, joking, piling on, asking${p.mine ? ', and replying to the user' : `, the post's writer "${p.who}" coming back to answer`}. A reply belongs under a comment: give "to" the #number of that comment, or null for a new comment; "at" is the handle a reply answers when it answers a reply, else null. Now and then someone points at a comment with >>number. ${BY_RULE(men.map((x) => x.name).join(', ') || 'none yet')} ${boardVoice()} ${bfunLine()}${boardMem(d, 6) ? `\nThe board lately, which everyone here has read:\n${boardMem(d, 6)}` : ''}
 ${cap ? `A man in this thread may also have written to ${p.pub ? u : 'the writer'} privately: none up to ${cap}, usually none; under his exact handle, remembering what he wrote. Each note: {"who": his handle, "text": one short opening line in ${outLang()}, "photo": null}.` : 'No private notes this time.'}
-JSON: {"comments":[{"to":null,"who":"","by":null,"sex":"m|f","text":"","photo":null}],"notes":[]}`, noteFor('board'));
+JSON: {"comments":[{"to":null,"at":null,"who":"","by":null,"sex":"m|f","text":"","photo":null}],"notes":[]}`, noteFor('board'));
         still(cid); const o = jsonOf(res), list = (Array.isArray(o?.comments) ? o.comments : []).filter((x) => x?.text || x?.photo).slice(0, 4);
         let added = 0;
-        for (const x of list) { const line = await boardLine(x, men), to = Number.isInteger(Number(x.to)) && x.to !== null ? p.comments[Number(x.to)] : null; if (to) (to.re ??= []).push(line); else p.comments.push(line); added++; }
-        if (p.mine && added && !(ui.open && ui.view === 'board' && ui.post === pid)) toast(`💬 내 글에 새 댓글 ${added}개`);
+        for (const x of list) { const line = await boardLine(x, men), to = x.to != null && Number.isInteger(Number(x.to)) ? p.comments[Number(x.to) - 1] : null; if (to) (to.re ??= []).push(line); else p.comments.push(line); added++; }
+        if (p.mine && added && !(ui.open && ui.view === 'board' && ui.post === pid)) { toast(`💬 내 글에 새 댓글 ${added}개`); bnote(d, `💬 내 글에 새 댓글 ${added}개`, { pid }); }
         const ns = (Array.isArray(o?.notes) ? o.notes : []).filter((x) => x?.text).slice(0, cap);
-        if (ns.length) { notesIn(d, ns, p.t, !!p.pub, [...p.comments, ...p.comments.flatMap((x) => x.re ?? [])]); await notesFill(d); toast(ns.length > 1 ? `✉️ 쪽지가 ${ns.length}통 왔어요` : '✉️ 쪽지가 왔어요'); }
+        if (ns.length) { notesIn(d, ns, p.t, !!p.pub, [...p.comments, ...p.comments.flatMap((x) => x.re ?? [])]); await notesFill(d); toast(ns.length > 1 ? `✉️ 쪽지가 ${ns.length}통 왔어요` : '✉️ 쪽지가 왔어요'); bnote(d, `✉️ 댓글 단 사람에게서 쪽지 ${ns.length}통`, { pid }); }
         if (p.mine && added) d.rubies += added;
         bestUp(d);
     } catch (e) { /* the thread just stays as it was */ }
@@ -1626,23 +1741,25 @@ async function boardTalk(pid, ci) {
     const job = begin(`c:${pid}`), cid = here(); render();
     try {
         const mineLast = (c.re ?? []).filter((r) => r.me).at(-1) ?? c;
-        const u = myName(), who = (x) => (x.me ? (x.pub ? u : 'the user') : x.who), open = !!mineLast.pub, men = menOnFling(d);
+        const u = myName(), who = (x) => (x.me ? (x.pub ? u : `"${myHandle(d)}" (the user)`) : x.who), open = !!mineLast.pub, men = menOnFling(d);
         const phOf = (x) => (x.lookEn || x.look ? ` [photo: ${cut(x.lookEn || x.look, 200)}]` : ''), ncap = open ? Math.min(3, noteCap(d, true, !!phOf(mineLast))) : Math.random() < .4 ? 1 : 0;
-        const thread = p.comments.map((x, i) => `${i === ci ? '>> ' : ''}${who(x)}: ${cut(x.t, 400)}${phOf(x)}${(x.re ?? []).map((r) => `\n    reply — ${who(r)}: ${cut(r.t, 300)}${phOf(r)}`).join('')}`).join('\n');
+        const thread = p.comments.map((x, i) => `${i === ci ? '>> ' : ''}#${i + 1} ${who(x)}${gemEn(x, d)}: ${cut(x.t, 400)}${phOf(x)}${(x.re ?? []).map((r) => `\n    reply — ${who(r)}${gemEn(r, d)}${r.to ? ` (to @${r.to})` : ''}: ${cut(r.t, 300)}${phOf(r)}`).join('')}`).join('\n');
         const res = await ask('You write replies in the comment thread of a post on the anonymous board of the dating app Fling. Answer with JSON only, no other text.', `Setting: ${worldOf(d) ?? cut(worldText(), 600)}
-The post${p.mine ? (p.pub ? ', written openly by the user under their own Fling profile' : ', written anonymously by the user') : ` by ${p.who}`}: "${cut(p.t, 1500)}"${p.img ? ` [with a photo: ${cut(p.lookEn || p.look, 200)}]` : ''}
+The post${p.mine ? (p.pub ? ', written openly by the user under their own Fling profile' : ', written anonymously by the user') : ` by ${p.who}`}${gemEn(p, d, p)}: "${cut(p.t, 1500)}"${p.img ? ` [with a photo: ${cut(p.lookEn || p.look, 200)}]` : ''}
 Comments (the thread marked >> is the one being answered):
 ${thread}
 
-${open ? `${u} just wrote this openly, under their own Fling profile (${meLine(d)}), so everyone sees who it is and may react to ${u} as a person` : 'The user, who comments anonymously like everyone else here, just wrote'}: "${cut(mineLast.t, 800)}"${phOf(mineLast)}. ${open && d.judge ? `Their ${tierEn(d.judge.score)}, and people react to that too. ` : ''}${bfunLine()}${boardMem(d, 6) ? `\nThe board lately, which everyone here has read:\n${boardMem(d, 6)}\n` : ''} Write one to three replies to it in ${outLang()}${p.mine ? '' : `; the post's writer "${p.who}" may be one of them`}, from other users of both sexes. They react honestly: agree, argue, tease, ask back, mock, now and then flirt. ${BY_RULE(men.map((x) => x.name).join(', ') || 'none yet')} ${boardVoice()}
+${open ? `${u} just wrote this openly, under their own Fling profile (${meLine(d)}), so everyone sees who it is and may react to ${u} as a person` : `The user, who comments as ${meOnBoard(d)}, just wrote`}${mineLast.to ? `, replying to @${mineLast.to}` : ''}: "${cut(mineLast.t, 800)}"${phOf(mineLast)}.${mineLast.to ? ` @${mineLast.to} is the one most likely to answer back.` : ''} ${open ? `Their tier gem shows beside their name: ${d.judge ? tierWord(d.judge.score) : 'the grey fail gem (never reviewed)'}; nobody asks it, and people react to it too. ` : ''}${bfunLine()}${boardMem(d, 6) ? `\nThe board lately, which everyone here has read:\n${boardMem(d, 6)}\n` : ''} Write one to three replies to it in ${outLang()}${p.mine ? '' : `; the post's writer "${p.who}" may be one of them`}, from other users of both sexes. They react honestly: agree, argue, tease, ask back, mock, now and then flirt. ${BY_RULE(men.map((x) => x.name).join(', ') || 'none yet')} ${boardVoice()}
 A man who liked what ${open ? u : 'the user'} wrote may also send a private blind note instead of replying in public: ${ncap ? `none up to ${ncap}, usually fewer; a note comes from a man already in this thread — ${p.mine ? 'a commenter' : `the post's writer "${p.who}" or a commenter`} — under his exact handle, and he remembers what he wrote there` : 'nobody does this time'}${open ? `; he has looked at ${u}'s profile and never asks what it already shows, while his own identity stays hidden` : ''}. Each note: {"who": his handle, "text": one short opening line in ${outLang()}, "photo": null or what a photo he attaches shows}.
-JSON: {"replies":[{"who":"","by":null,"sex":"m|f","text":"","photo":null}],"notes":[]} ("photo": null, or now and then what a photo a replier attaches shows)`, noteFor('board'));
+Replies may also answer each other: "at" is the handle a reply answers (the user's handle, or someone else's in this thread), or null.
+JSON: {"replies":[{"who":"","by":null,"sex":"m|f","at":null,"text":"","photo":null}],"notes":[]} ("photo": null, or now and then what a photo a replier attaches shows)`, noteFor('board'));
         still(cid); const o = jsonOf(res);
         const got = await Promise.all((Array.isArray(o?.replies) ? o.replies : []).filter((r) => r?.text || r?.photo).slice(0, 3).map((r) => boardLine(r, men)));
         const ns = (Array.isArray(o?.notes) ? o.notes : []).filter((x) => x?.text).slice(0, ncap);
         if (!got.length && !ns.length) throw new Error('답글이 없어요');
         (c.re ??= []).push(...got);
-        if (ns.length) { notesIn(d, ns, `(a comment under the post "${cut(p.t, 200)}") ${mineLast.t}`, open, [...p.comments, ...p.comments.flatMap((x) => x.re ?? []), ...got], p.mine ? null : p); await notesFill(d); toast(ns.length > 1 ? `✉️ 댓글을 보고 쪽지가 ${ns.length}통 왔어요` : '✉️ 댓글을 보고 쪽지가 왔어요'); }
+        if (!(ui.open && ui.view === 'board' && ui.post === pid)) bnote(d, `↳ 내 댓글에 답글 ${got.length}개`, { pid });
+        if (ns.length) { notesIn(d, ns, `(a comment under the post "${cut(p.t, 200)}") ${mineLast.t}`, open, [...p.comments, ...p.comments.flatMap((x) => x.re ?? []), ...got], p.mine ? null : p); await notesFill(d); toast(ns.length > 1 ? `✉️ 댓글을 보고 쪽지가 ${ns.length}통 왔어요` : '✉️ 댓글을 보고 쪽지가 왔어요'); bnote(d, `✉️ 내 댓글을 보고 쪽지 ${ns.length}통`, { pid }); }
     } catch (e) { toast(`답글을 못 받았어요: ${e?.message ?? e}`); }
     p.act = now(d); bestUp(d);
     done(`c:${pid}`, job); if (here() === cid) save(); render(); badge();
@@ -1659,6 +1776,7 @@ const TIER_EN = { dia: 'Diamond', gold: 'Gold', silver: 'Silver', bronze: 'Bronz
 // whose tier it is goes into the words, so the AI never mixes his up with mine
 const tierEn = (s, who = '') => { const g = gradeOf(s), of = who ? `${who}'s` : 'the'; return g[1] === 'stone' ? `${who ? `${who} has ` : ''}no Fling tier yet (members rated ${of} profile ${s}/5, under the 3.5 needed for Bronze)` : `${who ? `${who}'s ` : ''}Fling tier: ${TIER_EN[g[1]]} (members rated ${of} profile ${s}/5)`; };
 const tierWord = (s) => TIER_EN[gradeOf(s)[1]] ?? 'no tier';
+const BOARD_GEM = 'On this board every handle, anonymous or open, shows its writer\'s Fling tier gem right beside it, so everyone sees everyone\'s tier at a glance (given in [brackets] beside each writer below). Nobody asks the tier of someone whose gem shows: they can already see it, and they react to it — a Diamond gets thirsted over, envied or accused of faking, a Bronze gets mocked or ignored, a grey fail gem gets looked down on. Some users never took the profile review (grey gem): they only post, comment and send notes, and get teased about being scared of it. A few hide their gem (a 🔒 shows): people bug them to show it or assume the worst.';
 const TIER_NOTE = 'On Fling, "tier" (티어) or "member grade" (등급) means Fling\'s own member tiers, shown as a gem on every profile: Bronze (members rated the profile 3.5+ out of 5), Silver (4.0+), Gold (4.4+), Diamond (4.8+). A tier given anywhere below is exact: never call anyone by a different tier, never round it up or down, and never invent the tier of someone whose tier is not given. People brag about, tease, envy or ask about each other\'s tier. It never means a rank in League of Legends or any other game, unless someone plainly says they are talking about a game.';
 // 🧐 how hard the crowd is to please: [label, how members score, nudge to every score]
 const JUDGE_LV = {
@@ -1842,7 +1960,7 @@ ${c.on.length ? `<p class="ft-label">이런 사람에게 끌려요</p><span clas
 ${c.link ? `<a class="ft-line" href="${esc(c.link)}" target="_blank" rel="noopener noreferrer"><span>원본 봇카드</span><b>보러 가기</b><i>›</i></a>` : ''}<p class="ft-sys">♥를 누르면 ${c.shown ? '바로 이어져요' : '상대도 나를 좋아할 때 이어져요'}</p></aside>`;
 }
 function tagRow(c, d) { return `<span class="ft-tags">${c.type ? `<em class="type${d.want.on.includes(c.type) ? ' hit' : d.want.off.includes(c.type) ? ' miss' : ''}">${esc(ko(c.type))}</em>` : ''}${c.tags.map((k) => `<em class="${d.want.on.includes(k) ? 'hit' : d.want.off.includes(k) ? 'miss' : ''}">${esc(ko(k))}</em>`).join('')}</span>`; }
-const crossTag = (c) => `${c.viewed && !c.shown ? '<span class="ft-cross ft-viewed">👀 내 프로필을 봤어요</span>' : ''}${crossOn() && c.crossed ? `<span class="ft-cross">👣 ${esc(shc(c, 'crossed'))}</span>` : ''}`;
+const crossTag = (c) => `${c.mid ? `<span class="ft-cross ft-mid">🌙 게시판의 ${esc(c.mid)}</span>` : ''}${c.viewed && !c.shown ? '<span class="ft-cross ft-viewed">👀 내 프로필을 봤어요</span>' : ''}${crossOn() && c.crossed ? `<span class="ft-cross">👣 ${esc(shc(c, 'crossed'))}</span>` : ''}`;
 const sharedTag = (p, d) => (shared(p, d).length ? `<span class="ft-wish hit">🤫 서로 통해요 · ${esc(sharedKo(p, d))}</span>` : '');
 const where = (c) => [shc(c, 'job'), c.km != null ? `📍 ${c.km}km` : '', c.by ? `🎁 ${c.by}` : ''].filter(Boolean).join(' · ');
 // one message: words, or a card for a photo, a video, a place, a proposal to meet, a shared profile
@@ -1921,7 +2039,7 @@ function meetView(d) {
     const c = d.deck[0];
     if (!c) return `<div class="ft-empty">${HEARTS(false)}<h3>오늘은 누구랑 이어질까</h3><p>${d.app?.what ? esc(d.app.v ?? d.app.what) : '이 세계의 사람들을 만나 보세요'}</p>${d.judge ? `<button class="ft-cta wide" data-act="find">새 사람 찾기${findsLeft(d) ? '' : ` · ${ruby(COST.find)}`}</button><small class="ft-left">${findsLeft(d) ? `오늘 무료 ${findsLeft(d)}번 남음` : '오늘 무료 찾기를 다 썼어요'}</small>` : '<button class="ft-cta wide" data-act="need-judge">🧐 프로필 심사 받고 시작하기</button><small class="ft-left">심사를 받아야 새 사람을 찾을 수 있어요</small>'}<button class="ft-chip" data-act="bots">🎁 기부 캐릭터 둘러보기 · AI 호출 없음</button>${d.undo ? '<button class="ft-quiet" data-act="rewind">↩ 방금 넘긴 사람 다시 보기</button>' : ''}</div>`;
     const deal = ui.dealt; ui.dealt = false;
-    return `<div class="ft-deck">${d.deck[1] ? `<div class="ft-under">${pic(d.deck[1])}</div>` : ''}<div class="ft-card${ui.more ? ' more' : ''}${deal ? ' deal' : ''}" data-act="more">${pic(c, false, false, phAt(c))}${phBar(c)}<span class="ft-flags">${c.shown ? '<em class="like">💗 나를 좋아해요</em>' : ''}${c.lucky ? '<em>✨ 운명</em>' : ''}${c.again ? '<em>🔁 또 만났어요</em>' : ''}</span><span class="ft-rank on-pic">${gemTag(c)}<em>💞 ${compatOf(c, d)}%</em>${oriTag(c, d)}</span><div class="ft-info"><b>${esc(nm(c))}${c.age ? `, <small>${esc(c.age)}</small>` : ''}</b><span>${esc(where(c))}</span>${crossTag(c)}${wishTag(c, d)}<p>${esc(shc(c, 'bio'))}</p>${tagRow(c, d)}</div></div></div>
+    return `<div class="ft-deck">${d.deck[1] ? `<div class="ft-under">${pic(d.deck[1])}</div>` : ''}<div class="ft-card${ui.more ? ' more' : ''}${deal ? ' deal' : ''}" data-key="card-${esc(d.deck[0]?.id ?? '')}" data-act="more">${pic(c, false, false, phAt(c))}${phBar(c)}<span class="ft-flags">${c.shown ? '<em class="like">💗 나를 좋아해요</em>' : ''}${c.lucky ? '<em>✨ 운명</em>' : ''}${c.again ? '<em>🔁 또 만났어요</em>' : ''}</span><span class="ft-rank on-pic">${gemTag(c)}<em>💞 ${compatOf(c, d)}%</em>${oriTag(c, d)}</span><div class="ft-info"><b>${esc(nm(c))}${c.age ? `, <small>${esc(c.age)}</small>` : ''}</b><span>${esc(where(c))}</span>${crossTag(c)}${wishTag(c, d)}<p>${esc(shc(c, 'bio'))}</p>${tagRow(c, d)}</div></div></div>
 ${ui.zap ? `<form class="ft-send zap" data-act="zap-send"><button type="button" class="ft-plus on" data-act="zap" aria-label="취소">✕</button><input placeholder="⚡ 한마디 붙이기 (안 써도 돼요)" autocomplete="off"><button aria-label="슈퍼 라이크 보내기">⚡</button></form>` : ''}<div class="ft-btns${ui.zap ? ' hide' : ''}">${d.undo ? '<button data-act="rewind" aria-label="되돌리기" title="방금 넘긴 사람 다시 보기">↩</button>' : ''}<button class="no" data-act="pass" aria-label="넘기기">✕</button><button class="zap" data-act="zap" aria-label="슈퍼 라이크" title="슈퍼 라이크 · 루비 ${COST.zap} · 무조건 이어져요">⚡</button><button class="yes" data-act="heart" aria-label="좋아요">♥</button><button data-act="card-keep" data-k="${c.id}" aria-label="카드 저장" title="카드 저장 · 다른 챗에서도 불러올 수 있어요">💾</button><button data-act="cedit" data-k="${c.id}" aria-label="카드 수정" title="카드 · 사진 수정 · 다시 안 뜨게">✏️</button></div>${isWide() ? peek(c, d) : ''}`;
 }
 // on the card only a set label shows; the profile always says it
@@ -1995,6 +2113,7 @@ function surfView(d) {
         body: `${blindBody(s, 'surf', '누군가와 연결됐어요. 여긴 필터가 없어요')}${s.gone ? '<div class="ft-two col"><button class="ft-cta" data-act="surf">다른 사람이랑 연결</button></div>' : ''}`, foot: noteFoot(s, 'surf') };
 }
 function inboxView(d) {
+    if (mergeNotes(d)) save();
     const list = Object.values(d.notes ?? {}).sort((a, b) => (b.unread ? 1 : 0) - (a.unread ? 1 : 0) || (b.at ?? 0) - (a.at ?? 0)), sel = ui.nsel;
     const row = (n) => `<button class="ft-row note${sel?.includes(n.id) ? ' on' : ''}" data-act="${sel ? 'n-pick' : 'note-open'}" data-k="${n.id}">${sel ? `<i class="ft-tick">${sel.includes(n.id) ? '✓' : ''}</i>` : ''}<span class="ft-av">${n.him ? pic(n.him, true) : anon}</span><span class="ft-row-t"><b>${esc(n.him ? nm(n.him) : n.who)}</b><small>${esc(cut(preview(n.msgs.filter((m) => !m.sys).at(-1)) || '쪽지를 보내 보세요', 34))}</small></span>${(() => { const w = n.msgs.findLast((m) => m.w)?.w; return w && !sel ? `<small class="ft-rtime">${agoKo(now(d) - w)}</small>` : ''; })()}${n.unread ? `<i class="ft-dot"></i>` : ''}</button>`;
     return { head: `<button class="ft-back" data-act="view" data-k="board" aria-label="뒤로">‹</button><b class="ft-name">✉️ 쪽지함</b>${list.length ? `<button class="ft-quiet" data-act="n-sel">${sel ? '완료' : '고르기'}</button>` : ''}`,
@@ -2014,25 +2133,123 @@ function noteView(d) {
 // 💎 every writer on the board carries the gem of their profile grade: mine from my review, a named man's from his rating,
 // an invented handle's from the handle itself, so the same handle always shows the same gem
 const handleScore = (who) => { const u = [...String(who ?? '')].reduce((n, ch) => (n * 31 + ch.codePointAt(0)) % 1000, 7) / 1000; return u < .35 ? 3 : u < .7 ? 3.7 : u < .88 ? 4.1 : u < .97 ? 4.5 : 4.9; };
-function boardGem(x, d, post = null) {
+// 💎 the gem beside every handle on the board, anonymous or not: mine is my real tier, an open man's is his card's, a stranger's comes from the handle
+function gemScore(x, d, post = null) {
     const man = x.man && [...Object.values(d.people), ...d.deck, ...(d.passed ?? [])].find((c) => c.name === x.man);
-    const s = x.me || (post?.mine && x === post) ? d.judge?.score : man ? Number(man.rating) || handleScore(x.who) : handleScore(x.who);
-    return s ? `<i class="ft-bgem" title="${gradeOf(s)[2]}">${gem(gradeOf(s)[1])}</i>` : '';
+    return x.me || x.mine || (post?.mine && x === post) ? (!x.pub && d.gemHide ? -1 : d.judge?.score ?? 0) : x.notice ? null : man ? Number(man.rating) || handleScore(x.who) : handleScore(x.who);
 }
-const pubTag = (x) => (x.pub ? '<i class="ft-pubtag">공개</i>' : '');
+// what the AI reads beside a handle: the same gem everyone sees on screen
+const gemEn = (x, d, post = null) => { const s = gemScore(x, d, post); return x.notice ? '' : s === -1 ? ' [gem hidden: a 🔒 shows instead]' : s ? ` [${tierWord(s)}]` : (x.me || x.mine) && !d.judge ? ' [grey fail gem: never took the profile review]' : ' [grey fail gem]'; };
+// how the board sees me, in one line for the AI: handle, gem (or the lock), karma
+const meOnBoard = (d, open = false) => open ? `${myName()}, under their own Fling profile` : `the handle "${myHandle(d)}" (${karma(d) >= 60 ? 'a known regular' : karma(d) >= 15 ? 'seen around' : 'a fairly new account'}, ${karma(d)} karma), ${d.gemHide ? 'gem hidden: a 🔒 shows where the tier would be, so people tease them to show it, guess it, or assume it must be bad' : d.judge ? `${tierWord(d.judge.score)} gem showing` : 'a grey fail gem: they never took the profile review, and people needle them about being scared of it or guess what score they would get'}`;
+function boardGem(x, d, post = null) {
+    const s = gemScore(x, d, post);
+    if (s === -1) return '<i class="ft-bgem lock" title="티어 숨김">🔒</i>';
+    return s != null ? `<i class="ft-bgem" title="${(x.me || x.mine) && !d.judge ? '심사 안 받음' : gradeOf(s)[2]}">${gem(gradeOf(s)[1])}</i>` : '';
+}
 // 📷 a photo in a comment or reply: the real picture, or its description
 const cPhoto = (x) => (x.img || x.look ? `<span class="ft-cph">${x.img ? `<img src="${esc(x.img)}" alt="" loading="lazy">` : ''}${x.look ? `<small>📷 ${esc(x.look)}</small>` : ''}</span>` : '');
 // ✉️ any anonymous man in the comments can be sent a blind note, and from there the two can agree to show profiles
 const cNoteBtn = (x, pid, ci, ri) => (x.me || x.man || x.sex === 'f' ? '' : ` <button class="ft-reb" data-act="c-note" data-k="${pid}:${ci}${ri != null ? `:${ri}` : ''}">✉️ 쪽지</button>`);
 const manBtn = (x) => (x.man ? ` <button class="ft-reb" data-act="man" data-k="${esc(x.man)}">👤 프로필</button>` : '');
+// ---------- 📋 the board screen: 🔥 Hot · 🆕 New · 🔖 Saved · 🔔, a post opens on its own page, ✏️ writes ----------
+// 말머리: the English goes to the AI, the Korean is the small label on the post
+const BTAGS = [['chat', '잡담', 'small talk'], ['review', '후기', 'a recap of a date or a match'], ['q', '질문', 'a question to the board'], ['help', '고민', 'asking for advice'], ['vent', '빡침', 'a rant'], ['tea', '🍵 티', 'asking whether anyone knows a man'], ['19', '19', 'explicit, adults only']];
+const tagKo = (k) => BTAGS.find((x) => x[0] === k)?.[1] ?? '';
+const tagOf = (v) => (BTAGS.some((x) => x[0] === v) ? v : '');
+// 🪪 my board ID: one handle for everything I write without my name, so I look like everyone else there; changeable any time
+const HANDLE_A = ['sleepy', 'salty', 'lowkey', 'tired', 'petty', 'soft', 'chaotic', 'lonely', 'spicy', 'quiet', 'bored', 'unbothered', 'lost', 'extra', 'feral'];
+const HANDLE_B = ['peach', 'matcha', 'raccoon', 'bagel', 'ghost', 'kitten', 'swiper', 'gremlin', 'croissant', 'moth', 'dumpling', 'fox', 'latte', 'bunny', 'pigeon'];
+const myHandle = (d) => (d.handle ??= `${HANDLE_A[Math.floor(Math.random() * HANDLE_A.length)]}_${HANDLE_B[Math.floor(Math.random() * HANDLE_B.length)]}${10 + Math.floor(Math.random() * 90)}`);
+const whoOf = (x, d) => (x.me || x.mine ? (x.pub ? myName() : myHandle(d)) : x.who);
+// the same handle always gets the same colour dot, so a regular is easy to follow down a thread
+const hue = (w) => [...String(w ?? '')].reduce((n, c) => (n * 31 + c.codePointAt(0)) % 360, 11);
+const score = (p) => (p.likes ?? 0) + (p.up ?? 0);
+// my karma: what my anonymous posts and comments have earned
+const karma = (d) => [...(d.board ?? []), ...(d.boardLog ?? [])].reduce((n, p) => n + (p.mine && !p.pub ? score(p) + cnt(p) : 0) + (p.comments ?? []).reduce((m, c) => m + (c.me && !c.pub ? 2 : 0) + (c.re ?? []).filter((r) => r.me && !r.pub).length * 2, 0), 0);
+// >>3 points at comment #3; @handle is who a reply answers
+const rich = (t) => esc(t).replace(/&gt;&gt;(\d{1,3})/g, '<button class="ft-anc" data-act="anc" data-k="$1">&gt;&gt;$1</button>');
+const sxTag = (x) => (x.sex ? `<i class="ft-sx ${x.sex}">${x.sex === 'm' ? '남' : '여'}</i>` : '');
+const bWho = (x, d, post = null, op = false) => `${sxTag(x)}${boardGem(x, d, post)}${x.pub ? '<i class="ft-pubtag">공개</i>' : ''}<b class="ft-h" style="--h:${hue(whoOf(x, d))}">${esc(whoOf(x, d))}</b>${x.me || x.mine ? '<i class="ft-me">나</i>' : ''}${op ? '<i class="ft-op">OP</i>' : ''}`;
+const photoBox = (p) => (p.img ? `<figure class="ft-postpic"><img src="${esc(p.img)}" alt="" loading="lazy">${p.look ? `<figcaption>📷 ${esc(p.look)}</figcaption>` : ''}</figure>` : p.look ? `<p class="ft-postph"${p.art ? ` data-act="snap" data-k="${esc(p.aid)}"` : ''}>${p.art ? `<b>${apBusy.has(p.aid) ? '⏳ 사진 받는 중…' : '↻ 눌러서 사진 받기'}</b>` : ''}📷 ${esc(p.look)}</p>` : '');
+// 📊 a poll: tap an option once; then everyone's votes show as bars
+function pollBox(p) {
+    const o = p.poll, all = (o.n ?? []).reduce((a, b) => a + b, 0) || 1, done = o.my != null || p.mine;
+    return `<div class="ft-poll">${o.o.map((x, i) => (done ? `<div class="ft-pollr${o.my === i ? ' on' : ''}" style="--w:${Math.round(((o.n?.[i] ?? 0) / all) * 100)}%"><span>${esc(o.v?.[i] ?? x)}</span><b>${Math.round(((o.n?.[i] ?? 0) / all) * 100)}%</b></div>` : `<button class="ft-pollb" data-act="b-vote" data-k="${p.id}:${i}">${esc(o.v?.[i] ?? x)}</button>`)).join('')}<small>${all === 1 && !(o.n ?? []).some(Boolean) ? '아직 투표 없음' : `${(o.n ?? []).reduce((a, b) => a + b, 0)}명 투표`}</small></div>`;
+}
+const refBox = (r) => `<button class="ft-bref" data-act="b-goto" data-k="${esc(r.pid)}">${r.kind === 'part' ? '📎 지난 글' : '❝'} <b>${esc(r.who)}</b> ${esc(cut(r.v || r.t, 70))}</button>`;
+const voteBtns = (p) => `<span class="ft-vote"><button class="${p.up === 1 ? 'on' : ''}" data-act="b-up" data-k="${p.id}" aria-label="추천">▲</button><b>${score(p)}</b><button class="${p.up === -1 ? 'on dn' : ''}" data-act="b-dn" data-k="${p.id}" aria-label="비추천">▼</button></span>`;
+function postMenu(p) {
+    const it = [
+        !p.mine && p.pub && p.man ? ['b-man', '👤 프로필 보기'] : null,
+        !p.mine && !p.notice && !p.man && p.sex !== 'f' ? ['note', '✉️ 쪽지 보내기'] : null,
+        !p.notice ? ['bc-quote', '❝ 인용해서 글쓰기'] : null,
+        p.mine ? ['bc-part', '✍️ 이어서 쓰기 (Part 2)'] : null,
+        ['b-del', '🗑 지우기'],
+    ].filter(Boolean);
+    return `<div class="ft-bmenu">${it.map(([a, l]) => `<button data-act="${a}" data-k="${p.id}">${l}</button>`).join('')}</div>`;
+}
+function bCard(p, d, full = false) {
+    const hide = p.tag === '19' && !full && !(ui.see19 ?? []).includes(p.id), body = sh(p);
+    return `<article class="ft-bp${full ? ' full' : ''}${p.pub ? ' pub' : ''}${p.notice ? ' notice' : ''}${p.mine ? ' mine' : ''}" data-pid="${p.id}"><div class="ft-bph">${p.notice ? '<b class="ft-h nt">📢 Fling 운영팀</b>' : bWho(p, d, p)}<span class="ft-bmeta">${p.best ? '<i class="ft-btag bt">🔥 베스트</i>' : ''}${p.tag ? `<i class="ft-btag t-${p.tag}">${tagKo(p.tag)}</i>` : ''}${p.at ? `<small>${agoKo(now(d) - p.at)}</small>` : ''}</span></div>`
+        + `<div class="ft-bpb"${full ? '' : ` data-act="b-open" data-k="${p.id}"`}>${hide ? '<p class="ft-b19">🔞 19금 글이에요 · 눌러서 보기</p>' : `${p.ref ? refBox(p.ref) : ''}${p.ask ? `<p class="ft-bask"><small>익명 질문</small>${esc(p.askV || p.ask)}</p>` : ''}${p.tea ? `<p class="ft-btea">🍵 <b>${esc(p.tea.name)}</b> 아는 사람?</p>` : ''}${body ? `<p class="ft-bt">${rich(body)}${trBtn(p)}</p>` : ''}${photoBox(p)}${p.poll ? pollBox(p) : ''}`}</div>`
+        + `<div class="ft-bpf">${p.notice ? '' : voteBtns(p)}<button class="ft-bi" data-act="b-open" data-k="${p.id}">💬 ${cnt(p)}</button>${p.tea ? `<span class="ft-flags">🚩 ${p.flags?.r ?? 0} · 💚 ${p.flags?.g ?? 0}</span>` : ''}<span class="ft-sp"></span>${p.ruby ? `<em>${ruby(`+${p.ruby}`)}</em>` : ''}${p.notice ? '' : `<button class="ft-bi${p.saved ? ' on' : ''}" data-act="b-save" data-k="${p.id}" aria-label="저장">🔖</button>`}<button class="ft-bi" data-act="b-menu" data-k="${p.id}" aria-label="더 보기">⋯</button></div>${ui.bmenu === p.id ? postMenu(p) : ''}</article>`;
+}
+// one comment or reply: number, who, what, and small actions
+function bLine(x, p, d, ci, ri) {
+    const key = ri == null ? `${ci}` : `${ci}:${ri}`, op = !x.man && !p.notice && (p.mine ? x.me && !!x.pub === !!p.pub : !x.me && x.who === p.who);
+    const dbl = !x.me && !x.man && x.sex !== 'f' ? ` data-cnote="${p.id}:${key}"` : '';
+    return `<div class="${ri == null ? 'ft-bcl' : 'ft-bre'}${x.me ? ' me' : ''}"${dbl}${ri == null ? ` data-cn="${ci + 1}"` : ''}><div class="ft-bch">${ri == null ? `<small class="ft-no">#${ci + 1}</small>` : '<small class="ft-no">↳</small>'}${bWho(x, d, null, op)}</div><p class="ft-bt">${x.to ? `<b class="ft-at">@${esc(x.to)}</b> ` : ''}${rich(sh(x))}${trBtn(x)}</p>${cPhoto(x)}<div class="ft-bca">${x.noted && d.notes?.[x.noted] ? `<button class="ft-reb" data-act="note-open" data-k="${x.noted}">✉️ 쪽지 옴</button>` : ''}<button class="ft-reb${ui.reTo === key ? ' on' : ''}" data-act="b-re" data-k="${key}">↳ 답글</button>${manBtn(x)}${cNoteBtn(x, p.id, ci, ri)}<button class="ft-cdel" data-act="c-del" data-k="${p.id}:${key}" aria-label="지우기">✕</button></div></div>`;
+}
+function reTarget(p) {
+    if (ui.reTo == null) return null;
+    const [ci, ri] = String(ui.reTo).split(':').map(Number), c = p.comments[ci], x = ri != null && !Number.isNaN(ri) ? c?.re?.[ri] : c;
+    return c && x ? { ci, x } : null;
+}
+function bDetail(p, d) {
+    const tg = reTarget(p), loading = busy(`c:${p.id}`);
+    const body = `<button class="ft-bback" data-act="b-close">← 게시판</button>${bCard(p, d, true)}<div class="ft-bcs">${p.comments.map((c, ci) => `<div class="ft-bc">${bLine(c, p, d, ci, null)}${(c.re ?? []).map((r, ri) => bLine(r, p, d, ci, ri)).join('')}</div>`).join('')}${loading ? `<p class="ft-sys left">${cnt(p) > p.comments.length ? '댓글 불러오는 중…' : '댓글이 달리는 중…'}</p>` : p.comments.length ? '' : '<p class="ft-sys">아직 댓글이 없어요</p>'}</div>`;
+    const ph = ui.cPh || ui.cPic ? `<div class="ft-quote ph">${ui.cPic ? `<img class="ft-thumb" src="${esc(ui.cPic)}" alt="">` : busy('cmpic') ? '<span>사진 올리는 중…</span>' : '<label class="ft-pic"><span>🖼 사진 올리기</span><input type="file" accept="image/*" data-cmpic hidden></label>'}<input data-clook value="${esc(ui.cLook ?? '')}" placeholder="${ui.cPic ? (seeOn() ? '사진 한마디 (안 적어도 돼요)' : '어떤 사진인지 (다들 이 글로 봐요)') : '어떤 사진인지 (글로만 올려도 돼요)'}" autocomplete="off"><button data-act="cmpic-x" aria-label="사진 빼기">✕</button></div>` : '';
+    const foot = `${tg ? `<div class="ft-quote"><span>↳ <b>${esc(whoOf(tg.x, d))}</b>에게 답글</span><button data-act="b-re" data-k="${esc(ui.reTo)}" aria-label="답글 취소">✕</button></div>` : ''}${ph}<form class="ft-send ft-bsend" data-act="b-comment"><button type="button" class="ft-plus${ui.cpub ? ' on' : ''}" data-act="cpub" aria-label="공개 · 익명 바꾸기"><small class="ft-pubsw">${ui.cpub ? '공개' : '익명'}</small></button><button type="button" class="ft-plus ft-cam${ui.cPh || ui.cPic ? ' on' : ''}" data-act="cph" aria-label="사진 넣기">📷</button><input placeholder="${ui.cpub ? `${esc(myName())}(으)로 댓글` : `${esc(myHandle(d))}(으)로 댓글`}" autocomplete="off" aria-label="댓글 쓰기"><button aria-label="달기">↑</button></form>`;
+    return { body, foot };
+}
+// ✏️ writing a post: 말머리, text, photo, poll, 🍵 tea, open or anonymous
+function bCompose(d) {
+    const ref = ui.bcRef && d.board.find((x) => x.id === ui.bcRef.pid), ask = ui.bcAsk != null ? d.bnoti?.find((n) => n.id === ui.bcAsk) : null, men = menOnFling(d);
+    const ph = `<div class="ft-quote ph">${ui.bPic ? `<img class="ft-thumb" src="${esc(ui.bPic)}" alt="">` : busy('bpic') ? '<span>사진 올리는 중…</span>' : `<label class="ft-pic"><span>🖼 사진 올리기</span><input type="file" accept="image/*" data-bpic hidden></label>${apHas() ? `<button class="ft-pic${ui.bDraw ? ' on' : ''}" data-act="bdraw">🎨 그려서 올리기</button>` : ''}`}<input data-blook value="${esc(ui.bLook ?? '')}" placeholder="${ui.bPic ? (seeOn() ? '사진 한마디 (안 적어도 돼요)' : '어떤 사진인지 (다들 이 글로 봐요)') : ui.bDraw ? '어떤 사진을 그릴지' : '어떤 사진인지 (글로만 올려도 돼요)'}" autocomplete="off"><button data-act="bpic-x" aria-label="사진 빼기">✕</button></div>`;
+    const body = `<div class="ft-bcw"><div class="ft-bcwh"><button class="ft-bback" data-act="bc-x">← 취소</button><button class="ft-chip${ui.pub ? ' on' : ''}" data-act="pub">${ui.pub ? `👤 ${esc(myName())} (공개)` : `🪪 ${esc(myHandle(d))} (익명)`}</button></div>`
+        + `${ref ? `<div class="ft-bcref">${ui.bcRef.kind === 'part' ? '📎 이어서 쓰는 글' : '❝ 인용하는 글'} · <b>${esc(whoOf(ref, d))}</b> ${esc(cut(sh(ref), 80))}<button data-act="bc-ref-x" aria-label="빼기">✕</button></div>` : ''}${ask ? `<div class="ft-bcref ask">❓ 익명 질문 · ${esc(ask.v || ask.ask)}</div>` : ''}`
+        + `<div class="ft-chips ft-bctags">${BTAGS.map(([k, l]) => `<button class="ft-chip${ui.bcTag === k ? ' on' : ''}" data-act="bc-tag" data-k="${k}">${l}</button>`).join('')}</div>`
+        + `<textarea data-bct rows="6" placeholder="${ask ? '답을 적으면 질문과 같이 글로 올라가요' : ui.bcTea ? '그 사람에 대해 궁금한 걸 적어요 (안 적어도 돼요)' : '무슨 일이에요?'}">${esc(ui.bcT ?? '')}</textarea>`
+        + `${ui.bPh || ui.bPic ? ph : ''}${ui.bcPoll ? `<div class="ft-bcpoll">${ui.bcPoll.map((o, i) => `<input data-bcpoll="${i}" value="${esc(o)}" placeholder="선택지 ${i + 1}" autocomplete="off">`).join('')}<div>${ui.bcPoll.length < 4 ? '<button class="ft-quiet" data-act="bc-poll-add">＋ 선택지</button>' : ''}<button class="ft-quiet" data-act="bc-poll">투표 빼기</button></div></div>` : ''}`
+        + `${ui.bcTea != null ? `<label class="ft-field ft-bctea"><span>🍵 누구 얘기?</span><select data-bctea><option value="">고르기</option>${men.map((m) => `<option value="${esc(m.name)}"${ui.bcTea === m.name ? ' selected' : ''}>${esc(nm(m))}</option>`).join('')}</select></label>` : ''}`
+        + `<div class="ft-bctools"><button class="ft-chip${ui.bPh || ui.bPic ? ' on' : ''}" data-act="bph">📷 사진</button><button class="ft-chip${ui.bcPoll ? ' on' : ''}" data-act="bc-poll">📊 투표</button>${ask ? '' : `<button class="ft-chip${ui.bcTea != null ? ' on' : ''}" data-act="bc-tea">🍵 Any tea?</button>`}</div></div>`;
+    return { body, foot: `<div class="ft-bcfoot"><button class="ft-cta" data-act="bc-post">${busy('post') ? '반응을 기다리는 중…' : '올리기'}</button></div>` };
+}
+// 🔔 what happened on the board while I was away, newest first
+function bNoti(d) {
+    const ns = d.bnoti ?? [];
+    return ns.length ? ns.map((n) => `<div class="ft-bn${n.read ? '' : ' new'}"${n.ask ? '' : ` data-act="noti-go" data-k="${n.id}"`}><span>${esc(n.t)}</span>${n.ask ? `<p>❓ ${esc(n.v || n.ask)}</p>${n.done ? '<small>답했어요</small>' : `<button class="ft-chip on" data-act="ask-ans" data-k="${n.id}">답하기</button>`}` : ''}<small>${agoKo(now(d) - (n.at ?? now(d)))}</small></div>`).join('') : '<div class="ft-empty"><p>아직 알림이 없어요<br>내 글에 댓글이 달리거나, 쪽지 · 익명 질문이 오면 여기 쌓여요</p></div>';
+}
+const bUnread = (d) => (d.bnoti ?? []).filter((n) => !n.read).length;
+function bnote(d, t, extra = {}) { d.bnoti ??= []; d.bnoti.unshift({ id: `bn${Date.now().toString(36)}${Math.floor(Math.random() * 99)}`, t, at: now(d), ...extra }); d.bnoti = d.bnoti.slice(0, 40); }
 function boardView(d) {
-    const sx = (x) => (x.sex ? `<i class="ft-sx ${x.sex}">${x.sex === 'm' ? '남' : '여'}</i>` : '');
-    const one = (p) => `<div class="ft-post${p.pub ? ' pub' : ''}${p.notice ? ' notice' : ''}" data-pid="${p.id}"><small>${p.notice ? '<i class="ft-pubtag ft-nt">📢 공지</i>' : ''}${p.best ? '<i class="ft-pubtag ft-bt">🔥 베스트</i>' : ''}${sx(p)}${boardGem(p, d, p)}${p.pub ? '<i class="ft-pubtag">공개</i>' : ''}${esc(p.who)}${p.mine ? ' · 내 글' : ''}${p.at ? `<i class="ft-ago"> · ${agoKo(now(d) - p.at)}</i>` : ''}</small>${p.img ? `<figure class="ft-postpic"><img src="${esc(p.img)}" alt="" loading="lazy">${p.look ? `<figcaption>📷 ${esc(p.look)}</figcaption>` : ''}</figure>` : p.look ? `<p class="ft-postph"${p.art ? ` data-act="snap" data-k="${esc(p.aid)}"` : ''}>${p.art ? `<b>${apBusy.has(p.aid) ? '⏳ 사진 받는 중…' : '↻ 눌러서 사진 받기'}</b>` : ''}📷 ${esc(p.look)}</p>` : ''}${sh(p) ? `<p>${esc(sh(p))}${trBtn(p)}</p>` : ''}<span class="ft-yn"><button class="${p.liked ? '' : 'off'}" data-act="b-like" data-k="${p.id}">${p.liked ? '♥' : '♡'} ${p.likes + (p.liked ? 1 : 0)}</button><button class="off" data-act="b-open" data-k="${p.id}">💬 ${cnt(p)}</button>${!p.mine && p.pub && p.man ? `<button class="off" data-act="b-man" data-k="${p.id}">👤 프로필</button>` : !p.mine && !p.notice && p.sex !== 'f' ? `<button class="off" data-act="note" data-k="${p.id}">✉️ 쪽지</button>` : ''}${p.ruby ? `<em>${ruby(`+${p.ruby}`)}</em>` : ''}<button class="off ft-bdel" data-act="b-del" data-k="${p.id}" aria-label="글 지우기">🗑</button></span>${ui.post === p.id ? `${p.comments.map((x, ci) => `<div class="ft-cmt${x.me ? ' me' : ''}"><p>${sx(x)}${boardGem(x, d)}${pubTag(x)}<b>${esc(x.who)}</b>${x.noted && d.notes?.[x.noted] ? ` <button class="ft-reb" data-act="note-open" data-k="${x.noted}">✉️ 쪽지 옴</button>` : ''} ${esc(sh(x))}${trBtn(x)}${cPhoto(x)}${manBtn(x)}${cNoteBtn(x, p.id, ci)}<button class="ft-cdel" data-act="c-del" data-k="${p.id}:${ci}" aria-label="댓글 지우기">✕</button></p>${(x.re ?? []).map((r, ri) => `<p class="ft-re${r.me ? ' me' : ''}">↳ ${sx(r)}${boardGem(r, d)}${pubTag(r)}<b>${esc(r.who)}</b>${r.noted && d.notes?.[r.noted] ? ` <button class="ft-reb" data-act="note-open" data-k="${r.noted}">✉️ 쪽지 옴</button>` : ''} ${esc(sh(r))}${trBtn(r)}${cPhoto(r)}${manBtn(r)}${cNoteBtn(r, p.id, ci, ri)}<button class="ft-cdel" data-act="c-del" data-k="${p.id}:${ci}:${ri}" aria-label="답글 지우기">✕</button></p>`).join('')}<button class="ft-reb${ui.reTo === ci ? ' on' : ''}" data-act="b-re" data-k="${ci}">↳ 답글</button></div>`).join('')}${busy(`c:${p.id}`) ? `<p class="ft-sys left">${cnt(p) > p.comments.length ? '댓글 불러오는 중…' : '답글이 달리는 중…'}</p>` : ''}${ui.cPh || ui.cPic ? `<div class="ft-quote ph">${ui.cPic ? `<img class="ft-thumb" src="${esc(ui.cPic)}" alt="">` : busy('cmpic') ? '<span>사진 올리는 중…</span>' : '<label class="ft-pic"><span>🖼 사진 올리기</span><input type="file" accept="image/*" data-cmpic hidden></label>'}<input data-clook value="${esc(ui.cLook ?? '')}" placeholder="${ui.cPic ? (seeOn() ? '사진 한마디 (안 적어도 돼요)' : '어떤 사진인지 (다들 이 글로 봐요)') : '어떤 사진인지 (글로만 올려도 돼요)'}" autocomplete="off"><button data-act="cmpic-x" aria-label="사진 빼기">✕</button></div>` : ''}<form class="ft-form row" data-act="b-comment"><button type="button" class="ft-chip${ui.cpub ? ' on' : ''}" data-act="cpub" title="${ui.cpub ? '내 플링 프로필로 달려요' : '이름 없이 달려요'}">${ui.cpub ? '공개' : '익명'}</button><input placeholder="${ui.reTo != null && p.comments[ui.reTo] ? `↳ ${esc(p.comments[ui.reTo].who)}에게 ${ui.cpub ? '공개' : '익명'} 답글` : ui.cpub ? '내 이름으로 댓글' : '익명으로 댓글'}" autocomplete="off"><button type="button" class="ft-chip${ui.cPh || ui.cPic ? ' on' : ''}" data-act="cph" aria-label="사진 넣기">📷</button><button class="ft-chip on">달기</button></form>` : ''}</div>`;
-    const nn = Object.keys(d.notes ?? {}).length, inbox = nn ? `<button class="ft-chip ft-inbox" data-act="view" data-k="inbox">✉️ 쪽지함 ${nn}${noteUnread(d) ? `<i class="ft-dot"></i>` : ''}</button>` : '';
-    const best = d.board.filter((p) => p.best).sort((a, b) => heat(b, d) - heat(a, d)), strip = best.length ? `<div class="ft-best"><b>🔥 베스트</b>${best.map((p) => `<button data-act="b-goto" data-k="${p.id}"><span>${esc(cut(sh(p) || p.look || '사진', 28))}</span><small>♡ ${(p.likes ?? 0) + (p.liked ? 1 : 0)} · 💬 ${cnt(p)}</small></button>`).join('')}</div>` : '';
-    const list = [...d.board.filter((p) => p.notice), ...d.board.filter((p) => !p.notice)];
-    return { body: `${inbox}${strip}<button class="ft-chip" data-act="board-more">${busy('board') ? '불러오는 중…' : '새 글 보기'}</button>${d.board.length ? '<p class="ft-sys">♡ 누른 글 · 내 글 · 베스트 · 공지가 남아요. 대화방 사람들은 ♡ 누른 글만 알아요</p>' : ''}${busy('post') ? '<p class="ft-sys">반응을 기다리는 중이에요</p>' : busy('see') ? '<p class="ft-sys">사진을 보는 중이에요</p>' : ''}${list.map(one).join('') || `<div class="ft-empty"><h3>게시판</h3><p>${busy('board') ? '글을 불러오는 중이에요' : '이름을 걸고도, 숨기고도 글이 올라와요<br>「새 글 보기」를 눌러 보세요'}</p></div>`}`,
-        foot: `${ui.bPic || ui.bPh || busy('bpic') ? `<div class="ft-quote ph">${ui.bPic ? `<img class="ft-thumb" src="${esc(ui.bPic)}" alt="">` : busy('bpic') ? '<span>사진 올리는 중…</span>' : `<label class="ft-pic"><span>🖼 사진 올리기</span><input type="file" accept="image/*" data-bpic hidden></label>${apHas() ? `<button class="ft-pic${ui.bDraw ? ' on' : ''}" data-act="bdraw">🎨 그려서 올리기</button>` : ''}`}<input data-blook value="${esc(ui.bLook ?? '')}" placeholder="${ui.bPic ? (seeOn() ? '사진 한마디 (안 적어도 돼요)' : '어떤 사진인지 (다들 이 글로 봐요)') : ui.bDraw ? '어떤 사진을 그릴지' : '어떤 사진인지 (글로만 올려도 돼요)'}" autocomplete="off"><button data-act="bpic-x" aria-label="사진 빼기">✕</button></div>` : ''}<form class="ft-send" data-act="post"><button type="button" class="ft-plus${ui.pub ? ' on' : ''}" data-act="pub" data-tip="${ui.pub ? '내 플링 프로필로 올라가요' : '이름 없이 올라가요'}" aria-label="공개 · 익명 바꾸기"><small class="ft-pubsw">${ui.pub ? '공개' : '익명'}</small></button><button type="button" class="ft-plus ft-cam${ui.bPh || ui.bPic ? ' on' : ''}" data-act="bph" aria-label="사진 넣기">📷</button><input placeholder="${ui.pub ? '내 이름으로 글 쓰기' : '익명으로 글 쓰기'}" autocomplete="off" aria-label="글 쓰기"><button aria-label="올리기">↑</button></form>` };
+    if (ui.bc) return bCompose(d);
+    const open = ui.post && d.board.find((x) => x.id === ui.post);
+    if (open) return bDetail(open, d);
+    ui.post = '';
+    const tab = ui.btab ?? 'new', nn = Object.keys(d.notes ?? {}).length;
+    const tabs = `<div class="ft-btabs">${[['hot', '🔥 인기'], ['new', '🆕 최신'], ['saved', '🔖 저장'], ['noti', `🔔${bUnread(d) ? `<i class="ft-dot"></i>` : ''}`]].map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" data-act="btab" data-k="${k}">${l}</button>`).join('')}${nn ? `<button data-act="view" data-k="inbox">✉️ ${nn}${noteUnread(d) ? '<i class="ft-dot"></i>' : ''}</button>` : ''}</div>`;
+    const hid = d.gemHide, me = { me: true };
+    const idRow = `<div class="ft-bidrow"><button class="ft-bid" data-act="b-idset">${boardGem(me, d)}<b class="ft-h" style="--h:${hue(myHandle(d))}">${esc(myHandle(d))}</b><small>★ ${karma(d)}</small></button>${ui.idEdit ? `<div class="ft-bidset"><label class="ft-field"><span>🪪 게시판 아이디</span><input data-handle value="${esc(myHandle(d))}" maxlength="20" autocomplete="off"></label><button class="ft-chip${hid ? '' : ' on'}" data-act="b-gemhide">${hid ? '🔒 티어 숨김' : '💎 티어 보임'}</button><small>익명 글 · 댓글에 이 아이디가 붙어요. ${hid ? '티어를 숨기면 다들 궁금해해요' : d.judge ? '티어 보석이 아이디 옆에 보여요' : '심사를 안 받으면 회색 보석(탈락)이 붙어요'}</small></div>` : ''}</div>`;
+    if (tab === 'noti') { for (const n of d.bnoti ?? []) if (!n.ask) n.read = true; return { body: `${tabs}${idRow}${bNoti(d)}` }; }
+    const pin = d.board.filter((p) => p.notice), rest = d.board.filter((p) => !p.notice);
+    const list = tab === 'hot' ? [...pin, ...rest.sort((a, b) => heat(b, d) - heat(a, d))] : tab === 'saved' ? rest.filter((p) => p.saved) : [...pin, ...rest.sort((a, b) => Math.max(b.act ?? 0, b.at ?? 0) - Math.max(a.act ?? 0, a.at ?? 0))];
+    const lim = ui.bLim ?? 15, shown = list.slice(0, lim);
+    const pill = tab === 'saved' ? '' : `<button class="ft-bnew" data-act="board-more">${busy('board') ? '새 글 불러오는 중…' : '↑ 새 글 보기'}</button>`;
+    const empty = tab === 'saved' ? '<div class="ft-empty"><p>🔖 저장한 글이 없어요<br>저장한 글은 새 글이 와도 남고, 대화방 사람들도 알아요</p></div>' : `<div class="ft-empty"><h3>게시판</h3><p>${busy('board') ? '글을 불러오는 중이에요' : '이름을 걸고도, 숨기고도 글이 올라와요<br>「새 글 보기」를 눌러 보세요'}</p></div>`;
+    const status = busy('post') ? '<p class="ft-sys">내 글에 반응을 기다리는 중이에요</p>' : busy('see') ? '<p class="ft-sys">사진을 보는 중이에요</p>' : '';
+    return { body: `${tabs}${idRow}${pill}${status}${shown.map((p) => bCard(p, d)).join('') || empty}${list.length > lim ? `<button class="ft-bmore" data-act="b-lim">더 보기 · ${list.length - lim}</button>` : ''}`, foot: '<button class="ft-fab" data-act="bc-open" aria-label="글쓰기">✏️</button>' };
 }
 function likesView(d) {
     const all = likers(d), hidden = all.filter((c) => !c.shown && !c.peek);
@@ -2165,6 +2382,38 @@ ${t.up.length ? `<p class="ft-label">요즘 취향</p><p class="ft-taste">${t.up
 <p class="ft-label">더 보기</p>
 ${line('secret', '🤫 몰래 원하는 것', (d.me.secret ?? []).length ? (d.me.secret ?? []).map((k) => DESIRES.find((x) => x[0] === k)?.[1]).join(' · ') : '골라 보기', '서로 맞물릴 때만 「서로 통해요」로 보여요')}${line('mood', '🎚 분위기', `${(TONES[s.tone] ?? TONES.normal)[0]} · 🔥 ${s.heat}`, '순한맛~미친맛, 말투 · 적극성 · 답장 길이')}${line('bible', '📖 설정집', d.bible ? '있음' : '카드 참고 중', '플링이 아는 세계 정리')}${line('quiz', '🎲 성향 검사', d.me.auto ? '다시 하기' : '자동 작성', '질문 10개로 프로필을 자동으로 채워요')}${line('mybook', '📚 로어북으로 내 프로필', '자동 작성', '로어북에 적힌 내 설정으로 프로필을 채워요')}${line('hide', '🙈 비공개', HIDE.filter(([k]) => d.me.hide?.[k]).map(([, l]) => l).join(' · ') || '없음', '보여 주기 싫은 부분을 숨겨요. 점수는 내려가요')}${line('lib', '🧸 캐릭터 넣기', (lib().pics.length + lib().bots.length + d.mine.length) ? `${lib().pics.length + lib().bots.length + d.mine.length}개` : '그림 · 봇카드 · 설명', '넣어 두면 사람을 찾을 때 AI가 한 번 프로필로 만들어 카드로 띄워요')}${line('set', '⚙️ 설정', '')}` };
 }
+// ⚡ a redraw changes only what changed: the same posts, bubbles and pictures stay on screen untouched (no reload, no flicker,
+// no animation replayed); only new or different parts are swapped in. Keyed rows (a post, a bubble, a chat) are matched by key
+const keyOf = (n) => (n.nodeType === 1 ? n.getAttribute('data-pid') || n.getAttribute('data-key') || '' : '');
+function morphKids(a, b) {
+    const keyed = new Map(); for (const n of a.childNodes) { const k = keyOf(n); if (k) keyed.set(k, n); }
+    let i = 0;
+    for (const nb of [...b.childNodes]) {
+        const cur = a.childNodes[i] ?? null, k = keyOf(nb);
+        let m = null;
+        if (k) { m = keyed.get(k) ?? null; if (m && m.nodeName !== nb.nodeName) m = null; if (m) keyed.delete(k); }
+        else if (cur && !keyOf(cur) && cur.nodeType === nb.nodeType && cur.nodeName === nb.nodeName) m = cur;
+        if (m) { if (m !== cur) a.insertBefore(m, cur); morphNode(m, nb); } else a.insertBefore(nb, cur);
+        i++;
+    }
+    while (a.childNodes.length > i) a.lastChild.remove();
+}
+function morphNode(a, b) {
+    if (a.nodeType !== 1) { if (a.nodeValue !== b.nodeValue) a.nodeValue = b.nodeValue; return; }
+    if (a.isEqualNode(b) && !['INPUT', 'TEXTAREA', 'SELECT'].includes(a.tagName)) return;
+    for (const at of [...a.attributes]) if (!b.hasAttribute(at.name)) a.removeAttribute(at.name);
+    for (const at of [...b.attributes]) if (a.getAttribute(at.name) !== at.value) a.setAttribute(at.name, at.value);
+    // form fields come back the way a fresh page would draw them; render() then puts back what was being typed
+    if (a.tagName === 'TEXTAREA') { if (a.value !== b.value) a.value = b.value; return; }
+    if (a.tagName === 'INPUT') { if (a.type !== 'file' && a.value !== b.value) a.value = b.value; if (a.checked !== b.checked) a.checked = b.checked; return; }
+    morphKids(a, b);
+    if (a.tagName === 'SELECT') { const v = [...b.options].find((o) => o.selected)?.value ?? b.options[0]?.value; if (v != null && a.value !== v) a.value = v; }
+}
+function morph(box, html) {
+    const t = document.createElement('template'); t.innerHTML = html;
+    if (!box.firstChild) { box.append(t.content); return; }
+    morphKids(box, t.content);
+}
 function render() {
     const box = $('fate'); if (!box) return; trList.length = 0;
     // 🖥 the big-screen version: the whole window, like a website; only where the screen is wide enough
@@ -2191,7 +2440,7 @@ function render() {
     const nav = v.head && !wide ? '' : `<nav>${wide ? `<span class="ft-logo">fling<small class="ft-clock">${clockKo(now(d))}</small></span>` : ''}${[['meet', '만나기'], ['talk', '대화'], ['surf', '서핑'], ['board', '게시판'], ['me', '나']].map(([k, l]) => `<button class="${ui.view === k || (k === 'board' && (ui.view === 'inbox' || ui.view === 'note')) ? 'on' : ''}" data-act="view" data-k="${k}" data-lbl="${l}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>${l}${(k === 'talk' && unreadAll()) || (k === 'board' && noteUnread(d)) || (k === 'surf' && d.surf?.unread) ? '<i class="ft-dot"></i>' : ''}</button>`).join('')}${wide ? navSide(d) : ''}</nav>`;
     const keep = !!document.activeElement?.closest?.('#fate .ft-send');
     // what is being typed survives a redraw (an answer arriving, a menu opening): the message draft, and the field the cursor is in
-    const where = [ui.view, ui.who, ui.note, ui.edit, ui.attach, ui.inote, ui.post, ui.cedit].join('|'), draftOf = () => box.querySelector('form[data-act="send"] input, form[data-act="post"] input:not([type="file"])');
+    const where = [ui.view, ui.who, ui.note, ui.edit, ui.attach, ui.inote, ui.post, ui.cedit].join('|'), draftOf = () => box.querySelector('form[data-act="send"] input, form[data-act="post"] input:not([type="file"]), form[data-act="b-comment"] input:not([type="file"])');
     const sigOf = (el) => `${el.tagName}|${el.closest('form')?.dataset.act ?? ''}|${[...el.attributes].filter((x) => x.name.startsWith('data-') || x.name === 'name').map((x) => `${x.name}=${x.value}`).join('&')}`;
     const ae = document.activeElement, typed = !!ae && box.contains(ae) && (ae.tagName === 'TEXTAREA' || (ae.tagName === 'INPUT' && !['file', 'range', 'number'].includes(ae.type)));
     const was = box.dataset.where === where ? { draft: draftOf()?.value ?? '', ...(typed ? { sig: sigOf(ae), v: ae.value, a: ae.selectionStart, b: ae.selectionEnd } : {}) } : null;
@@ -2205,11 +2454,13 @@ function render() {
     // reading back up through the thread: a redraw (his next text, a timer) does not yank me to the bottom
     const th0 = box.querySelector('.ft-thread')?.parentElement, h0 = th0?.scrollHeight ?? 0, up = !!th0 && !ui.jump && th0.scrollHeight - th0.scrollTop - th0.clientHeight > 140;
     // the same page redrawn (a button, a toggle, an answer arriving) stays where it was scrolled to
-    const SCROLLERS = ['.ft-body', '.ft-list', '.ft-pcol', '.ft-rscroll'], page = [ui.view, ui.who, ui.note, ui.edit, ui.cedit, ui.prof, ui.album, ui.match, first, wide].join('|');   // opening a post's comments, an attachment or a note box is still the same page
+    const SCROLLERS = ['.ft-body', '.ft-list', '.ft-pcol', '.ft-rscroll'], page = [ui.view, ui.who, ui.note, ui.edit, ui.cedit, ui.prof, ui.album, ui.match, first, wide, ui.view === 'board' ? `${ui.post}|${!!ui.bc}|${ui.btab}` : ''].join('|');   // opening a post's comments, an attachment or a note box is still the same page
     const ys = box.dataset.page === page ? SCROLLERS.map((q) => box.querySelector(q)?.scrollTop ?? 0) : null;
-    box.innerHTML = wide ? `${nav}<div class="ft-main">${main}</div>` : `${main}${nav}`;
+    morph(box, wide ? `${nav}<div class="ft-main">${main}</div>` : `${main}${nav}`);
     box.dataset.page = page;
     if (ys) SCROLLERS.forEach((q, i) => { const el = box.querySelector(q); if (el && ys[i]) el.scrollTop = ys[i]; });
+    // a different page starts at the top (the board list comes back to where I left it)
+    else SCROLLERS.forEach((q) => { const el = box.querySelector(q); if (el) el.scrollTop = q === '.ft-body' && ui.view === 'board' && !ui.post && !ui.bc ? ui.bY ?? 0 : 0; });
     box.classList.toggle('full', !wide && !!box.querySelector('.ft-v-meet > .ft-deck'));
     if (wide && ui.who) box.querySelector(`.ft-list .ft-row[data-k="${CSS.escape(ui.who)}"]`)?.classList.add('sel');
     const th = box.querySelector('.ft-thread'), samePage = ys != null;
@@ -2262,7 +2513,7 @@ function onClick(e) {
     if (act === 'stop') { stopAll(); return; }
     if (act === 'tr') { const m = trList[Number(k)]; if (m && !b.disabled) reTr(m, b); return; }
     if (act === 'close') ui.open = false;
-    else if (act === 'view') { ui.nsel = null; ui.inote = ''; ui.cedit = ''; ui.del = null; ui.view = k; ui.who = ''; ui.prof = false; ui.album = false; ui.attPic = ''; ui.edit = ''; ui.match = ''; ui.drawn = ''; ui.zap = false; ui.review = ''; ui.menu = ui.plus = ui.mOpen = ui.myOpen = false; ui.attach = ''; if (k === 'board' && d && !d.board.length && !(d.boardLog ?? []).length && !d.boardSeen) { d.boardSeen = true; save(); boardMore(); } }
+    else if (act === 'view') { if (k === 'board') { ui.post = ''; ui.bc = false; ui.bmenu = ''; } if (k === 'meet' && d && d.judge && d.midDay !== dayOf(d)) later0(midCard); ui.nsel = null; ui.inote = ''; ui.cedit = ''; ui.del = null; ui.view = k; ui.who = ''; ui.prof = false; ui.album = false; ui.attPic = ''; ui.edit = ''; ui.match = ''; ui.drawn = ''; ui.zap = false; ui.review = ''; ui.menu = ui.plus = ui.mOpen = ui.myOpen = false; ui.attach = ''; if (k === 'board' && d && !d.board.length && !(d.boardLog ?? []).length && !d.boardSeen) { d.boardSeen = true; save(); boardMore(); } }
     else if (!d) return;
     if (d && act !== 'close' && act !== 'room') activeMe(d);
     if (d) fade(d);
@@ -2290,9 +2541,34 @@ function onClick(e) {
     else if (act === 'quote') { ui.quote = k; ui.prof = false; }
     else if (act === 'unquote') ui.quote = '';
     else if (act === 'board-more') return boardMore();
-    else if (act === 'b-like') { const p = d.board.find((x) => x.id === k); if (p) { p.liked = !p.liked; bestUp(d); save(); } }
-    else if (act === 'b-open' || act === 'b-goto') { const was = ui.post === k; ui.post = was && act === 'b-open' ? '' : k; ui.reTo = null; if (!was) { const p = d.board.find((x) => x.id === k); if (p && cnt(p) > p.comments.length) boardFill(k); else if (p && !p.notice && (p.mine || p.liked || p.best) && now(d) - (p.act ?? p.at ?? 0) >= 40 * MIN && !busy(`c:${k}`)) boardFollow(k); } if (act === 'b-goto') setTimeout(() => $('fate')?.querySelector(`[data-pid="${k}"]`)?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 30); }
-    else if (act === 'b-re') ui.reTo = ui.reTo === Number(k) ? null : Number(k);
+    else if (act === 'b-up' || act === 'b-dn') { const p = d.board.find((x) => x.id === k), v = act === 'b-up' ? 1 : -1; if (p) { p.up = p.up === v ? 0 : v; bestUp(d); save(); } }
+    else if (act === 'b-save') { const p = d.board.find((x) => x.id === k); if (p) { p.saved = !p.saved; toast(p.saved ? '🔖 저장했어요. 대화방 사람들도 이 글을 알아요' : '저장을 뺐어요'); save(); } }
+    else if (act === 'b-menu') ui.bmenu = ui.bmenu === k ? '' : k;
+    else if (act === 'b-open' || act === 'b-goto') {
+        const p = d.board.find((x) => x.id === k); if (!p) return toast('지나간 글이라 화면에서 내려갔어요');
+        if (!ui.post && !ui.bc) ui.bY = $('fate')?.querySelector('.ft-body')?.scrollTop ?? 0;
+        ui.post = k; ui.reTo = null; ui.bmenu = ''; ui.bc = false; ui.view = 'board'; if (p.tag === '19') (ui.see19 ??= []).push(k);
+        if (cnt(p) > p.comments.length) boardFill(k); else if (!p.notice && (p.mine || p.saved || p.best) && now(d) - (p.act ?? p.at ?? 0) >= 40 * MIN && !busy(`c:${k}`)) boardFollow(k);
+    }
+    else if (act === 'b-close') { ui.post = ''; ui.reTo = null; ui.cPh = false; ui.cPic = ''; ui.cLook = ''; }
+    else if (act === 'b-re') ui.reTo = ui.reTo === k ? null : k;
+    else if (act === 'btab') { ui.btab = k; ui.bLim = 15; ui.bmenu = ''; ui.bY = 0; if (k === 'noti') save(); }
+    else if (act === 'b-lim') ui.bLim = (ui.bLim ?? 15) + 15;
+    else if (act === 'b-idset') ui.idEdit = !ui.idEdit;
+    else if (act === 'b-gemhide') { d.gemHide = !d.gemHide; save(); }
+    else if (act === 'b-vote') { const [pid, i] = k.split(':'), p = d.board.find((x) => x.id === pid); if (p?.poll && p.poll.my == null) { p.poll.my = Number(i); p.poll.n ??= p.poll.o.map(() => 0); p.poll.n[Number(i)] = (p.poll.n[Number(i)] ?? 0) + 1; save(); } }
+    else if (act === 'anc') { const el = $('fate')?.querySelector(`[data-cn="${CSS.escape(k)}"]`); if (el) { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1200); } return; }
+    else if (act === 'bc-open') { ui.bc = true; ui.bcRef = null; ui.bcAsk = null; ui.bmenu = ''; }
+    else if (act === 'bc-x') { ui.bc = false; ui.bcAsk = null; }
+    else if (act === 'bc-tag') ui.bcTag = ui.bcTag === k ? '' : k;
+    else if (act === 'bc-poll') ui.bcPoll = ui.bcPoll ? null : ['', ''];
+    else if (act === 'bc-poll-add') { if (ui.bcPoll && ui.bcPoll.length < 4) ui.bcPoll.push(''); }
+    else if (act === 'bc-tea') { ui.bcTea = ui.bcTea != null ? null : ''; if (ui.bcTea === '') ui.bcTag = 'tea'; }
+    else if (act === 'bc-quote' || act === 'bc-part') { ui.bc = true; ui.bcAsk = null; ui.bmenu = ''; ui.post = ''; ui.bcRef = { pid: k, kind: act === 'bc-part' ? 'part' : 'quote' }; if (act === 'bc-part') ui.bcTag ||= d.board.find((x) => x.id === k)?.tag || ''; }
+    else if (act === 'bc-ref-x') ui.bcRef = null;
+    else if (act === 'bc-post') return bcPost();
+    else if (act === 'ask-ans') { ui.view = 'board'; ui.bc = true; ui.bcAsk = k; ui.bcRef = null; ui.bcTea = null; ui.bcPoll = null; ui.bcTag = 'q'; }
+    else if (act === 'noti-go') { const n = d.bnoti?.find((x) => x.id === k); if (n) n.read = true; if (n?.note && d.notes?.[n.note]) { ui.view = 'note'; ui.note = n.note; d.notes[n.note].unread = 0; } else if (n?.pid && d.board.some((x) => x.id === n.pid)) { ui.post = n.pid; ui.reTo = null; } else if (n?.pid) toast('지나간 글이라 화면에서 내려갔어요'); save(); }
     else if (act === 'keep') ui.match = '';
     else if (act === 'room') { ui.match = ''; ui.view = 'talk'; ui.del = null; ui.who = k; ui.prof = false; ui.album = false; ui.attPic = ''; ui.menu = ui.plus = ui.myOpen = false; ui.attach = ''; ui.quote = ''; ui.mOpen = !!d.people[k]?.mission && !d.people[k].mission.claimed; if (d.people[k]) d.people[k].unread = 0;
         const r = d.people[k]; if (r && !r.msgs.filter((m) => !m.sys).at(-1)?.me && r.msgs.some((m) => !m.sys)) r.readAt ??= now(d);
@@ -2400,8 +2676,8 @@ function onClick(e) {
     else if (act === 'bdraw') ui.bDraw = !ui.bDraw;
     else if (act === 'add-kind') { ui.addKind = k; if ((k === 'desc' || k === 'link') && !ui.lore?.books) loreBooks(); }
     else if (act === 'cpub') ui.cpub = !ui.cpub;
-    else if (act === 'b-del') { if (busy(`c:${k}`)) return toast('답글을 기다리는 중이에요'); d.board = d.board.filter((x) => x.id !== k); if (ui.post === k) ui.post = ''; save(); }
-    else if (act === 'c-del') { const [pid, ci, ri] = k.split(':'), p = d.board.find((x) => x.id === pid), c = p?.comments?.[Number(ci)]; if (!c) return; if (busy(`c:${pid}`)) return toast('답글을 기다리는 중이에요'); if (ri != null) c.re?.splice(Number(ri), 1); else { p.comments.splice(Number(ci), 1); ui.reTo = null; } save(); }
+    else if (act === 'b-del') { if (busy(`c:${k}`)) return toast('답글을 기다리는 중이에요'); if (!sure('이 글을 지울까요?')) return; d.board = d.board.filter((x) => x.id !== k); if (ui.post === k) ui.post = ''; ui.bmenu = ''; save(); }
+    else if (act === 'c-del') { const [pid, ci, ri] = k.split(':'), p = d.board.find((x) => x.id === pid), c = p?.comments?.[Number(ci)]; if (!c) return; if (busy(`c:${pid}`)) return toast('답글을 기다리는 중이에요'); if (ri != null) c.re?.splice(Number(ri), 1); else p.comments.splice(Number(ci), 1); ui.reTo = null; save(); }
     else if (act === 'b-man' || act === 'man') {
         const man = act === 'man' ? k : d.board.find((x) => x.id === k)?.man; if (!man) return;
         const live = Object.values(d.people).find((p) => p.name === man && p.status !== 'gone');
@@ -2453,6 +2729,8 @@ function onClick(e) {
 }
 function onChange(e) {
     const t = e.target, s = cfg(), d = data();
+    if (t.dataset?.handle !== undefined && d) { const v = t.value.replace(/\s+/g, '_').replace(/[<>"']/g, '').trim().slice(0, 20); if (v) d.handle = v; save(); return render(); }
+    if (t.dataset?.bctea !== undefined) { ui.bcTea = t.value; return render(); }
     if (t.dataset?.height !== undefined && d) { const v = Number(t.value); d.me.height = v > 144 ? v : 0; save(); return render(); }
     if (t.dataset?.libAdd !== undefined && t.files?.length) return addLib(t.files);
     if (t.dataset?.bpic !== undefined && t.files?.[0]) { if (busy('bpic')) return; const job = begin('bpic'); render(); upPic(t.files[0], 'board').then((u) => { ui.bPic = u; see(u); }).catch((e) => toast(`사진을 못 올렸어요: ${e?.message ?? e}`)).finally(() => { done('bpic', job); render(); $('fate')?.querySelector('[data-blook]')?.focus(); }); return; }
@@ -2493,14 +2771,14 @@ function onSubmit(e) {
         const i2 = f.querySelector('input'), p = d.board.find((x) => x.id === ui.post), t = i2.value.trim(), img = ui.cPic || '', look = String(ui.cLook ?? '').trim().slice(0, 300), hasPh = !!(img || (ui.cPh && look));
         if (!p || (!t && !hasPh)) return; if (busy(`c:${p.id}`)) return toast('답글을 기다리는 중이에요'); if (img && busy('see')) return toast('사진을 보는 중이에요. 잠깐만요');
         i2.value = '';
-        const to = ui.reTo != null && p.comments[ui.reTo] ? ui.reTo : null; ui.reTo = null; ui.cPic = ''; ui.cLook = ''; ui.cPh = false;
+        const tg = reTarget(p), to = tg ? tg.ci : null, at = tg && String(ui.reTo).includes(':') ? whoOf(tg.x, d) : ''; ui.reTo = null; ui.cPic = ''; ui.cLook = ''; ui.cPh = false;
         (async () => {
             let seenC = '';
-            if (img) { const sj = begin('see'); render(); seenC = await seeNow(img); done('see', sj); }
+            if (img) { const sj = begin('see'); render(); seenC = await seeNow(img) || (look ? '' : 'a photo (what it shows was not described)'); done('see', sj); }
             const m = t ? await mine(t) : { t: '' }, capEn = hasPh && look ? (trOn() ? await tr(look, 'en') : '') || await toEn(look) || look : '', lookEn = img ? photoEn(seenC, capEn) : capEn;
             if (hasPh && !lookEn && !t) { render(); return toast('어떤 사진인지 한 줄 적어 주세요'); }
-            const c = { who: ui.cpub ? myName() : '익명(나)', me: true, ...(ui.cpub ? { pub: true } : {}), sex: mySex(d), t: m.t, ...(m.v ? { v: m.v } : {}), ...(hasPh ? { look, lookEn: lookEn || 'a photo', ...(img ? { img } : {}) } : {}) };
-            let ci = to; if (to == null) { p.comments.push(c); ci = p.comments.length - 1; } else (p.comments[to].re ??= []).push(c); save(); render(); boardTalk(p.id, ci);
+            const c = { who: ui.cpub ? myName() : myHandle(d), me: true, ...(at ? { to: at } : {}), ...(ui.cpub ? { pub: true } : {}), sex: mySex(d), t: m.t, ...(m.v ? { v: m.v } : {}), ...(hasPh ? { look, lookEn: lookEn || 'a photo', ...(img ? { img } : {}) } : {}) };
+            let ci = to; if (to == null) { p.comments.push(c); ci = p.comments.length - 1; } else (p.comments[to].re ??= []).push(c); p.act = now(d); save(); render(); boardTalk(p.id, ci);
         })();
         return;
     }
@@ -2576,8 +2854,11 @@ function mount() {
     const box = document.createElement('aside'); box.id = 'fate'; document.body.appendChild(box);
     let rz = 0; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (ui.open && cfg().place === 'wide') render(); }, 150); });
     box.addEventListener('click', onClick); box.addEventListener('change', onChange); box.addEventListener('submit', onSubmit);
+    let more = 0; box.addEventListener('scroll', (e) => { const el = e.target; if (!el.classList?.contains('ft-body') || ui.view !== 'board' || ui.post || ui.bc || Date.now() - more < 400) return; if (el.scrollHeight - el.scrollTop - el.clientHeight < 300 && box.querySelector('.ft-bmore')) { more = Date.now(); ui.bLim = (ui.bLim ?? 15) + 15; render(); } }, true);
     // ♥ double-tap his bubble to heart it, the way messengers do; he sees it with my next text
     box.addEventListener('dblclick', (e) => {
+        const cn = e.target.closest?.('[data-cnote]');
+        if (cn && !e.target.closest('button, a, input')) { const d = data(false); try { getSelection()?.removeAllRanges(); } catch (x) { /* nothing selected */ } if (d) { noteOpenC(d, cn.dataset.cnote); render(); } return; }
         const el = e.target.closest?.('[data-rx]'); if (!el || e.target.closest('button, a, input')) return;
         const d = data(false), list = ui.view === 'talk' ? d?.people?.[ui.who]?.msgs : ui.view === 'note' ? d?.notes?.[ui.note]?.msgs : ui.view === 'surf' ? d?.surf?.msgs : null, m = list?.[Number(el.dataset.rx)];
         if (!m || m.me || m.sys) return;
@@ -2588,6 +2869,8 @@ function mount() {
     box.addEventListener('input', (e) => {
         if (e.target.dataset?.cfg === 'heat') { const b = box.querySelector('[data-heat]'); if (b) b.textContent = e.target.value; }
         if (e.target.dataset?.blook !== undefined) ui.bLook = e.target.value;
+        if (e.target.dataset?.bct !== undefined) ui.bcT = e.target.value;
+        if (e.target.dataset?.bcpoll !== undefined && ui.bcPoll) ui.bcPoll[Number(e.target.dataset.bcpoll)] = e.target.value;
         if (e.target.dataset?.clook !== undefined) ui.cLook = e.target.value;
         if (e.target.dataset?.mpnew !== undefined) ui.mpLook = e.target.value;
         if (e.target.dataset?.my) box.querySelectorAll('[data-myv]').forEach((b) => { b.textContent = e.target.value; });
@@ -2614,7 +2897,7 @@ function toggle(on = !ui.open) { ui.open = on; render(); if (on) mend().then((c)
         mount(); setStory(); badge(); ready = loadPack(); try { localStorage.removeItem('fate_pack3'); } catch (e) { /* no storage */ }
         try { const { SlashCommandParser, SlashCommand } = ctx(); for (const name of ['fling', 'fate']) SlashCommandParser.addCommandObject(SlashCommand.fromProps({ name, callback: () => { toggle(); return ''; }, helpString: '플링(소개팅 앱)을 열거나 닫아요.' })); } catch (e) { /* no slash commands */ }
     });
-    eventSource.on(event_types.CHAT_CHANGED, () => { ui.cPh = false; ui.cPic = ''; ui.cLook = ''; ui.nsel = null; ui.note = ''; ui.post = ''; ui.reTo = null; ui.quote = ''; ui.who = ''; ui.prof = false; ui.album = false; ui.attPic = ''; ui.menu = ui.plus = ui.mOpen = ui.myOpen = false; ui.attach = ''; ui.match = ''; ui.edit = ''; ui.cedit = ''; ui.del = null; jobs.clear(); setStory(); clearPeek(); render(); badge(); if (ui.open) mend().then((c) => c && render()).then(koCatchUp).then((c) => c && render()).catch(() => {}); });
+    eventSource.on(event_types.CHAT_CHANGED, () => { ui.bc = false; ui.bmenu = ''; ui.idEdit = false; ui.bcRef = null; ui.bcAsk = null; ui.bcT = ''; ui.bcTag = ''; ui.bcPoll = null; ui.bcTea = null; ui.bLim = 15; ui.bY = 0; ui.see19 = []; ui.cPh = false; ui.cPic = ''; ui.cLook = ''; ui.nsel = null; ui.note = ''; ui.post = ''; ui.reTo = null; ui.quote = ''; ui.who = ''; ui.prof = false; ui.album = false; ui.attPic = ''; ui.menu = ui.plus = ui.mOpen = ui.myOpen = false; ui.attach = ''; ui.match = ''; ui.edit = ''; ui.cedit = ''; ui.del = null; jobs.clear(); setStory(); clearPeek(); render(); badge(); if (ui.open) mend().then((c) => c && render()).then(koCatchUp).then((c) => c && render()).catch(() => {}); });
     eventSource.on(event_types.GENERATION_STARTED, onGenStart);
     eventSource.on(event_types.GENERATION_STOPPED, clearPeek);
     eventSource.on(event_types.MESSAGE_RECEIVED, onStoryReply);
