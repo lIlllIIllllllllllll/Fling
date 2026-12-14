@@ -1134,3 +1134,12 @@
 #fate .ft-qaf > span { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-weight: 800; }
 #fate .ft-qaf .ft-mini { position: static; width: 24px; height: 24px; flex: none; }
 #fate .ft-qapick { margin: 4px 0 8px; }
+
+#fate .ft-best { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 10px; padding: 10px 12px; border-radius: 18px; background: rgb(255 255 255 / .6); border: var(--edge); }
+#fate .ft-best > b { font-size: .85em; color: var(--red); }
+#fate .ft-best button { display: flex; align-items: center; justify-content: space-between; gap: 8px; border: 0; background: none; padding: 2px 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+#fate .ft-best button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; font-size: .88em; }
+#fate .ft-best button small { flex: none; font-size: .74em; color: var(--sub); }
+#fate .ft-post.notice { border-color: rgb(242 52 107 / .45); }
+#fate .ft-pubtag.ft-nt { background: #3a2f45; }
+#fate .ft-pubtag.ft-bt { background: linear-gradient(135deg, #ff9a3c, #ff3d6e); }
