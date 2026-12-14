@@ -1385,7 +1385,7 @@ async function blindReply(key) {
         const who = surf ? `You: ${b.core}
 You know nothing about the other person except what they type. No names unless given.
 You owe them nothing and hold nothing back: swear, proposition, insult, mock, overshare, ramble, flirt badly, go cold, or warm up if they somehow earn it. You do not turn polite because they are. When you are bored, offended or done, leave mid-conversation, often with a parting shot; most chats here end that way.\n${NET_VOICE}` : `${b.mine && b.pub ? `${myName()} wrote this post openly on Fling's board, under their own profile: "${b.post}". You read it, looked at their profile (${meLine(d)}) and sent them a note. You know their name and everything on that profile, so you never ask what it already says; you react to it. You yourself stay anonymous to them for now.` : b.mine ? `The other person wrote this on Fling's board: "${b.post}".${b.hisPost ? ` It was under your own post: "${b.hisPost}".` : ''}${b.hisCmt ? ` You had commented there yourself, as "${b.who}": "${b.hisCmt}" — you remember it, and so may they.` : ''} You read it and sent them a blind note.` : b.cmt ? `On Fling's board, under the post "${b.post}", you wrote this anonymous comment as "${b.who}": "${b.cmt}".${b.said ? `\nThe comments there (the user commented anonymously too):\n${b.said}` : ''}\nThe other person read it and sent you a blind note.` : `You wrote this ${b.hisPub ? 'post openly, under your own name,' : 'anonymous post'} on Fling's board as "${b.who}": "${b.post}". The other person read it and sent you a blind note${b.hisPub ? '; they know your name from the post, but neither of you sees the other\'s profile' : ''}.`}${b.meOpen && !(b.mine && b.pub) ? `\nThey have just chosen to show you their Fling profile, so now you know who they are: ${myName()}: ${meLine(d)}. React to it honestly, and never ask what it already says. Your own profile stays hidden.` : ''}${b.core ? `\nWho you really are: ${b.core}` : ''}
-${b.mine && b.pub ? (b.him ? `You have since shown ${myName()} your real profile too, so you both know who the other is. Be who you are.` : `Your own name, profile and photo stay hidden from ${myName()}; they know only what you type, and you may be making some of it up. Be who you are: curious, flirty, guarded, teasing, honest or not.`) : b.him || b.meOpen ? `Blind notes started with both of you hidden. ${b.him ? 'You have since shown them your real profile' : 'You are still hidden from them'}; ${b.meOpen ? `they have since shown you theirs: ${myName()} — ${meLine(d)}` : (b.mine ? `they are still hidden from you; all you saw was how they show on the board: ${meOnBoard(d)} — you know that much, and never ask what you could already see` : 'they are still hidden from you, so you do not know their tier or anything else on their profile; never guess it')}.${b.him ? ` What they see on your profile: ${b.him.name}${b.him.age ? `, ${b.him.age}` : ''}${b.him.job ? `, ${b.him.job}` : ''}; your ${tierEn(Number(b.him.rating) || handleScore(b.him.name))}${b.him.bio ? `; your line: "${cut(b.him.bio, 150)}"` : ''}.` : ''} Be who you are: curious, flirty, guarded, teasing, honest or not.` : 'Blind notes hide everything: neither of you sees the other\'s name, profile or photo. You know only what they type, and they may be making all of it up; so may you. Be who you are: curious, flirty, guarded, teasing, honest or not.'}\n${NET_VOICE}`;
+${b.mine && b.pub ? (b.him ? `You have since shown ${myName()} your real profile too, so you both know who the other is. Be who you are.` : `Your own name, profile and photo stay hidden from ${myName()}; they know only what you type, and you may be making some of it up. Be who you are: curious, flirty, guarded, teasing, honest or not.`) : b.him || b.meOpen ? `Blind notes started with both of you hidden. ${b.him ? 'You have since shown them your real profile' : 'You are still hidden from them'}; ${b.meOpen ? `they have since shown you theirs: ${myName()} — ${meLine(d)}` : (b.mine ? `they are still hidden from you; all you saw was how they show on the board: ${meOnBoard(d, false, b.myH)} — you know that much, and never ask what you could already see` : 'they are still hidden from you, so you do not know their tier or anything else on their profile; never guess it')}.${b.him ? ` What they see on your profile: ${b.him.name}${b.him.age ? `, ${b.him.age}` : ''}${b.him.job ? `, ${b.him.job}` : ''}; your ${tierEn(Number(b.him.rating) || handleScore(b.him.name))}${b.him.bio ? `; your line: "${cut(b.him.bio, 150)}"` : ''}.` : ''} Be who you are: curious, flirty, guarded, teasing, honest or not.` : 'Blind notes hide everything: neither of you sees the other\'s name, profile or photo. You know only what they type, and they may be making all of it up; so may you. Be who you are: curious, flirty, guarded, teasing, honest or not.'}\n${NET_VOICE}`;
         const res = await ask(surf ? 'You play an anonymous stranger on Surf, the random chat inside the dating app Fling. Stay him. Answer with JSON only, no other text.' : 'You are an anonymous man trading blind notes with a stranger on the anonymous board of the dating app Fling. Stay him. Answer with JSON only, no other text.', `Setting: ${worldOf(d) ?? cut(worldText(), 600)}
 ${who}${moodText() ? `\n${moodText()}` : ''}
 
@@ -1523,7 +1523,7 @@ async function unveil(key) {
 function noteOpen(d, postId) {
     const p = d.board.find((x) => x.id === postId); if (!p || p.mine) return;
     const id = sameNote(d, p.who)?.id ?? `n${p.id}`; d.notes ??= {};
-    d.notes[id] ??= { id, who: p.who, post: cut(p.t, 600), msgs: [], ask: '', ...(p.pub ? { hisPub: true, ...(p.man ? {} : { hisName: p.who, ...(p.pl?.t ? { hisLine: p.pl.t } : {}) }) } : {}), ...(altOf(d, p.who) ? { core: altCore(altOf(d, p.who)) } : {}), at: Date.now() };
+    d.notes[id] ??= { id, who: p.who, post: cut(p.t, 600), myH: myHandle(d), msgs: [], ask: '', ...(p.pub ? { hisPub: true, ...(p.man ? {} : { hisName: p.who, ...(p.pl?.t ? { hisLine: p.pl.t } : {}) }) } : {}), ...(altOf(d, p.who) ? { core: altCore(altOf(d, p.who)) } : {}), at: Date.now() };
     ui.view = 'note'; ui.note = id; ui.plus = false; ui.attach = ''; ui.attPic = ''; d.notes[id].unread = 0; save();
 }
 // a comment or reply: open a blind note thread with whoever wrote it; he remembers the post and what was said under it
@@ -1531,7 +1531,7 @@ function noteOpenC(d, k) {
     const [pid, ci, ri] = k.split(':'), p = d.board.find((x) => x.id === pid), c = p?.comments?.[Number(ci)], x = ri != null ? c?.re?.[Number(ri)] : c; if (!x || x.me || x.man) return;
     const h = [...`${pid}|${x.who}`].reduce((n, ch) => (n * 31 + ch.codePointAt(0)) % 1e9, 7).toString(36), id = sameNote(d, x.who)?.id ?? `nc${h}`; d.notes ??= {};
     const said = [c, ...(c.re ?? [])].map((y) => `${y.me ? 'the user' : y === x ? `"${x.who}" (him)` : `"${y.who}"`}: ${cut(y.t, 300)}`).join('\n');
-    d.notes[id] ??= { id, who: x.who, post: cut(p.t, 600), cmt: cut(x.t, 600), said: cut(said, 1500), msgs: [], ask: '', ...(x.pub ? { hisPub: true, hisName: x.who, ...(x.pl?.t ? { hisLine: x.pl.t } : {}) } : {}), ...(altOf(d, x.who) ? { core: altCore(altOf(d, x.who)) } : {}), at: Date.now() };
+    d.notes[id] ??= { id, who: x.who, post: cut(p.t, 600), cmt: cut(x.t, 600), said: cut(said, 1500), myH: myHandle(d), msgs: [], ask: '', ...(x.pub ? { hisPub: true, hisName: x.who, ...(x.pl?.t ? { hisLine: x.pl.t } : {}) } : {}), ...(altOf(d, x.who) ? { core: altCore(altOf(d, x.who)) } : {}), at: Date.now() };
     ui.view = 'note'; ui.note = id; ui.plus = false; ui.attach = ''; ui.attPic = ''; d.notes[id].unread = 0; save();
 }
 // the board posts I hearted: the only ones kept when new posts come in, and the ones Fling's people remember
@@ -1625,7 +1625,7 @@ async function boardLine(x, all, n = 3000) {
 const BFUN = [
     ['fight', '🔥 키배', 'Comment sections often blow up into heated arguments and pile-ons: people take sides, quote each other and keep replying.'],
     ['tea', '🍵 썰 · 후기', 'Lots of long gossip and date stories told in detail — dates, hookups, ex drama — with comments begging for part two.'],
-    ['spicy', '😈 19금', 'Many posts are explicit and horny: thirst posts, hookup stories, frank talk about what people want in bed.'],
+    ['spicy', '😈 19금', 'Many posts are explicit and horny: thirst posts, hookup stories, frank talk about what people want in bed (kept as explicit as the heat setting allows).'],
     ['confess', '💌 고백 · 짝사랑', 'Many confessions: crushes on someone they matched with, missed connections, regrets, love letters to strangers.'],
     ['snipe', '🕵️ 저격 · 폭로', 'Call-out posts: people expose and warn about particular users (red flags, cheating, fake photos, ghosting), and the comments dig for more.'],
     ['funny', '🤡 드립 · 병맛', 'Absurd, funny posts and comment chains of jokes, wordplay and running gags.'],
@@ -1705,7 +1705,7 @@ function notesIn(d, ns, post, pub, said = [], writer = null) {
         const old = sameNote(d, who);
         if (old) { if (old._t != null) continue; if (his) his.noted = old.id; if (!String(old.post ?? '').includes(cut(post, 80))) old.post = cut(`${old.post ?? ''} / then: ${cut(post, 300)}`, 900); if (his) old.hisCmt = cut(his.t, 400); old._ph = ph && ph.toLowerCase() !== 'null' ? ph : ''; old._art = x.art; old._t = String(x.text); old.at = Date.now(); n++; continue; }
         if (his) his.noted = id;
-        d.notes ??= {}; d.notes[id] = { id, who, post: cut(post, 600), mine: true, ...(altOf(d, who) ? { core: altCore(altOf(d, who)) } : {}), ...(pub ? { pub: true } : {}), ...(his ? { hisCmt: cut(his.t, 400) } : {}), ...(wrote ? { hisPost: cut(wrote.t, 600) } : {}), msgs: [], ask: '', unread: 0, at: Date.now(), _ph: ph && ph.toLowerCase() !== 'null' ? ph : '', _art: x.art, _t: String(x.text) };
+        d.notes ??= {}; d.notes[id] = { id, who, post: cut(post, 600), mine: true, myH: myHandle(d), ...(altOf(d, who) ? { core: altCore(altOf(d, who)) } : {}), ...(pub ? { pub: true } : {}), ...(his ? { hisCmt: cut(his.t, 400) } : {}), ...(wrote ? { hisPost: cut(wrote.t, 600) } : {}), msgs: [], ask: '', unread: 0, at: Date.now(), _ph: ph && ph.toLowerCase() !== 'null' ? ph : '', _art: x.art, _t: String(x.text) };
         n++;
     }
     return n;
@@ -1782,7 +1782,9 @@ JSON: {"notice":null or {"text":"","comments":[{"who":"","by":null,"open":null,"
         d.board = [...fresh, ...d.board.filter(keep)].slice(0, 60); bestUp(d);
         // 🍵 someone I know turned up in a post; ❓ a question came to my Ask box
         const mineMen = Object.values(d.people).filter((p) => p.status !== 'gone' && p.name);
-        for (const f of fresh) { const hit = mineMen.find((p) => (f.t ?? '').includes(p.name)); if (hit && !f.notice) { bnote(d, `🍵 게시판에 ${nm(hit)} 얘기가 올라왔어요`, { pid: f.id }); toast(`🍵 게시판에 ${nm(hit)} 얘기가 올라왔어요`); } }
+        // one 🔔 per man, and one toast for the whole page
+        const told = new Set(); for (const f of fresh) { const hit = mineMen.find((p) => (f.t ?? '').includes(p.name)); if (hit && !f.notice && !told.has(hit.id)) { told.add(hit.id); bnote(d, `🍵 게시판에 ${nm(hit)} 얘기가 올라왔어요`, { pid: f.id }); } }
+        if (told.size) toast(told.size > 1 ? `🍵 게시판에 내가 아는 사람 얘기가 ${told.size}개 올라왔어요` : `🍵 게시판에 ${nm(d.people[[...told][0]])} 얘기가 올라왔어요`);
         if (askable && typeof o?.ask === 'string' && o.ask.trim() && o.ask.toLowerCase() !== 'null') { const q = await seen(o.ask.slice(0, 400)); bnote(d, '❓ 익명 질문이 왔어요', { ask: q.t, ...(q.v ? { v: q.v } : {}) }); toast('❓ 익명 질문함에 질문이 왔어요'); }
     } catch (e) { toast(`못 불러왔어요: ${e?.message ?? e}`); }
     secNow = null; preSeen.clear(); done('board', job); if (here() === cid) save(); render();
@@ -2022,7 +2024,7 @@ async function invite(id) {
     p.ask = false; render();
     try {
         await detail(id); still(cid); stillHim(d, p);
-        if (p.date?.when) { const when = await tr(p.date.when) || p.date.when, where = await tr(p.date.where) || p.date.where; still(cid); stillHim(d, p); p.status = 'story'; p.storyAt = (ctx().chat ?? []).length; p.msgs.push({ sys: true, t: `📅 ${when}${where ? ` · ${where}` : ''}` }, { sys: true, t: aloneOf(p) ? `${STORY_HOW}. 👥 둘만 만나기라 본편 캐릭터는 이 만남에 안 끼어들어요` : STORY_HOW }); toast(`${nm(p)}님이 스토리에 들어와요`); done(id, job); save(); setStory(); return render(); }
+        if (p.date?.when) { const when = await tr(p.date.when) || p.date.when, where = await tr(p.date.where) || p.date.where; still(cid); stillHim(d, p); p.status = 'story'; p.storyAt = (ctx().chat ?? []).length; p.msgs.push({ sys: true, t: `📅 ${when}${where ? ` · ${where}` : ''}` }, { sys: true, t: `${STORY_HOW}${aloneOf(p) ? '. 👥 둘만 만나기라 본편 캐릭터는 이 만남에 안 끼어들어요' : ''}${hideOn(d) ? '. 🙈 완전 별개라 후기를 쓰면 본편의 데이트 장면이 숨겨져요' : ''}` }); toast(`${nm(p)}님이 스토리에 들어와요`); done(id, job); save(); setStory(); return render(); }
         const res = await ask('You plan a first date inside a story world. Answer with JSON only, no other text.', `[Story world]
 ${worldText()}
 [/Story world]
@@ -2038,7 +2040,7 @@ JSON: {"when":"the time, in ${outLang()}","where":"the place, in ${outLang()}","
         const when = String(o.when).slice(0, 60), where = String(o.where).slice(0, 80);
         p.date = { when, where, plan: String(o.plan ?? '').slice(0, 400) };
         p.status = 'story'; p.storyAt = (ctx().chat ?? []).length; if (o.text) p.msgs.push(await seen(String(o.text).slice(0, 6000))); later0(() => remember(id));
-        p.msgs.push({ sys: true, t: `📅 ${await tr(when) || when} · ${await tr(where) || where}` }, { sys: true, t: aloneOf(p) ? `${STORY_HOW}. 👥 둘만 만나기라 본편 캐릭터는 이 만남에 안 끼어들어요` : STORY_HOW });
+        p.msgs.push({ sys: true, t: `📅 ${await tr(when) || when} · ${await tr(where) || where}` }, { sys: true, t: `${STORY_HOW}${aloneOf(p) ? '. 👥 둘만 만나기라 본편 캐릭터는 이 만남에 안 끼어들어요' : ''}${hideOn(d) ? '. 🙈 완전 별개라 후기를 쓰면 본편의 데이트 장면이 숨겨져요' : ''}` });
         toast(`${nm(p)}님이 스토리에 들어와요`);
     } catch (e) { p.ask = true; if (e?.message !== LEFT) toast(`${e?.message ?? e}. 다시 눌러 주세요.`); }
     done(id, job); if (here() === cid) { save(); setStory(); } render();
@@ -2438,7 +2440,7 @@ function gemScore(x, d, post = null) {
 // what the AI reads beside a handle: the same gem everyone sees on screen
 const gemEn = (x, d, post = null) => { const s = gemScore(x, d, post); return x.notice ? '' : s === -1 ? ' [gem hidden: a 🔒 shows instead]' : s ? ` [${tierWord(s)}]` : (x.me || x.mine) && !d.judge ? ' [grey fail gem: never took the profile review]' : ' [grey fail gem]'; };
 // how the board sees me, in one line for the AI: handle, gem (or the lock), karma
-const meOnBoard = (d, open = false) => open ? `${myName()}, under their own Fling profile` : `the handle "${myHandle(d)}" (${karma(d) >= 60 ? 'a known regular' : karma(d) >= 15 ? 'seen around' : 'a fairly new account'}, ${karma(d)} karma), ${d.gemHide ? 'gem hidden: a 🔒 shows where the tier would be, so people tease them to show it, guess it, or assume it must be bad' : d.judge ? `${tierWord(d.judge.score)} gem showing` : 'a grey fail gem: they never took the profile review, and people needle them about being scared of it or guess what score they would get'}`;
+const meOnBoard = (d, open = false, h = null) => open ? `${myName()}, under their own Fling profile` : h && h !== myHandle(d) ? `the handle "${h}"` : `the handle "${myHandle(d)}" (${karma(d) >= 60 ? 'a known regular' : karma(d) >= 15 ? 'seen around' : 'a fairly new account'}, ${karma(d)} karma), ${d.gemHide ? 'gem hidden: a 🔒 shows where the tier would be, so people tease them to show it, guess it, or assume it must be bad' : d.judge ? `${tierWord(d.judge.score)} gem showing` : 'a grey fail gem: they never took the profile review, and people needle them about being scared of it or guess what score they would get'}`;
 function boardGem(x, d, post = null) {
     const s = gemScore(x, d, post);
     if (s === -1) return '<i class="ft-bgem lock" data-tip="티어를 숨긴 사람이에요">🔒</i>';
