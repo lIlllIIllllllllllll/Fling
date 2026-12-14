@@ -452,6 +452,11 @@
     letter-spacing: 0; white-space: normal; text-align: left; box-shadow: 0 10px 24px -10px rgb(0 0 0 / .55); pointer-events: none; animation: ft-tip .15s ease-out;
 }
 @keyframes ft-tip { from { opacity: 0; transform: translateY(-3px); } }
+/* a tip near the right edge opens leftward; one at the bottom opens upward */
+#fate .tip-r[data-tip]:hover::before { left: auto; right: 0; }
+#fate .tip-up[data-tip]:hover::before { top: auto; bottom: calc(100% + 6px); }
+#fate .ft-bic i, #fate .ft-cflag { font-style: normal; }
+#fate .ft-cflag { margin-left: 4px; font-size: .9em; }
 @media (hover: none) { #fate [data-tip]:hover::before { display: none; } }
 
 /* ---------- a little more polish: lighter outlines, softer depth, frosted surfaces ---------- */
@@ -1321,6 +1326,13 @@
 #fate .ft-track span.on { opacity: .75; }
 #fate .ft-track span.now { opacity: 1; color: var(--pink); }
 #fate .ft-relw.warn { color: var(--red); font-weight: 700; opacity: 1; }
+/* 👁 what the partner noticed and 👀 what was left behind: small chips, the details on hover */
+#fate .ft-relbits { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+#fate .ft-relbits > b { width: 100%; font-size: .78em; opacity: .65; }
+#fate .ft-relbits span { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 99px; background: rgb(255 92 147 / .1); font-size: .82em; font-weight: 700; }
+#fate .ft-relbits.tr span { background: #fff; box-shadow: inset 0 0 0 1px rgb(255 92 147 / .35); }
+#fate .ft-relbits span small { font-weight: 600; opacity: .55; font-size: .9em; }
+#fate .ft-relsend { font-size: .72em; font-weight: 800; opacity: .55; cursor: help; }
 #fate .ft-relms { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 4px; }
 #fate .ft-relm { flex-direction: row; align-items: center; gap: 8px; padding: 10px 12px; }
 #fate .ft-relm span { font-size: 1.25em; }
