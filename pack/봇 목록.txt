@@ -23,3 +23,4 @@
 사토 유우키.json = https://kkangtong.xyz/posts/168462 |  |  |  | 사토 유우키.webp
 알레한드로 가르시아.png = https://kkangtong.xyz/posts/157887 |  |  |  | 알레한드로 가르시아.webp
 로미오 한 로시.json = https://kkangtong.xyz/posts/157885 |  |  |  | 로미오 한 로시.webp | 동성애
+서재희.png = https://kkangtong.xyz/posts/122069
