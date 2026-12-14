@@ -975,11 +975,15 @@ async function gen(n, knock, force = null) {
     await packReady(); recycle(d);
     // 🎁 the first real search of a chat deals every donated man at once, whomever he is into (his orientation only shows as a tag);
     // after that, donations added later still come in on their own (freshBots)
-    const here0 = new Set([...d.deck, ...(d.passed ?? []), ...Object.values(d.people)].map((c) => c.botFile).filter(Boolean));
-    const deal = n > 1 && !force && !d.botsSeen ? pack.bots.filter((b) => !b.lib && okBot(b) && !here0.has(b.file)) : [];
+    // chats from before this mark: a deck still in browse mode was only looked through, anything else was dealt
+    if (d.botsDealt === undefined && d.botsSeen) d.botsDealt = !d.deck.some((c) => c.browse);
+    // browse cards are about to be replaced by this search, so they do not count as already here
+    const here0 = new Set([...d.deck.filter((c) => !c.browse), ...(d.passed ?? []), ...Object.values(d.people)].map((c) => c.botFile).filter(Boolean));
+    const dealNow = n > 1 && !force && !d.botsDealt, deal = dealNow ? pack.bots.filter((b) => !b.lib && okBot(b) && !here0.has(b.file)) : [];
     taken.push(...deal.map((b) => b.name));
     // what I put in myself waits here until the AI writes his profile once; then he turns up as a card
-    const queue = [...d.mine.filter((m) => !m.used), ...pack.bots.filter((b) => b.lib && !(d.libUsed ?? []).includes(b.file)).map((b) => ({ name: b.name, desc: b.brief, avatar: b.file, botFile: b.file }))];
+    const tk = new Set(taken.map((x) => String(x ?? '').trim()));
+    const queue = [...d.mine.filter((m) => !m.used), ...pack.bots.filter((b) => b.lib && !(d.libUsed ?? []).includes(b.file)).map((b) => ({ name: b.name, desc: b.brief, avatar: b.file, botFile: b.file }))].filter((m) => !m.name || !tk.has(String(m.name).trim()));
     const own = force ?? (n && queue.length && Math.random() < .5 ? queue[Math.floor(Math.random() * queue.length)] : null), lucky = n && d.lucky, cid = here();
     const res = await ask('You create dating-app profiles for a story world. Answer with JSON only, no other text.', `[Story world]
 ${worldText()}
@@ -1002,9 +1006,9 @@ JSON: {"world":"one English sentence naming the setting and era","app":{"what":"
     if (own) { const mine = cards.find((x) => x.mine) ?? cards.find((x) => x.name === own.name); if (mine) { mine.name = own.name; if (own.avatar) { const i = String(mine.img ?? '').indexOf('/pack/'); if (i >= 0) { let f = ''; try { f = decodeURIComponent(mine.img.slice(i + 6)); } catch (e) { /* odd address */ } d.usedPics = (d.usedPics ?? []).filter((x) => x !== f); } mine.img = own.avatar; delete mine.by; delete mine.faces; } if (own.ref) mine.ref = cut(own.ref, 6000); if (own.botFile) { mine.botFile = own.botFile; (d.libUsed ??= []).push(own.botFile); } else own.used = true; } }
     if (lucky && cards.length) d.lucky = false;
     for (const c of cards) { if (c.mine) { c.liked = intoMe(c, d); c.shown = c.liked && Math.random() < .6; } else likeRoll(c, d, c.lucky ? .3 : 0); }
-    if (deal.length || (n > 1 && !force && !d.botsSeen)) {
+    if (dealNow) {
         const dealt = (deal.map((b, i) => { const x = ranking(d).find((y) => y.bot === b.file); if (x) { const r = rankCard(d, x); if (r) return r; } const c = botCard(b, i); delete c.mine; return likeRoll(c, d); }));   // an ordinary card: passing him lets him come round again
-        d.botsSeen = pack.bots.filter((b) => !b.lib).map((b) => b.file);
+        d.botsSeen = pack.bots.filter((b) => !b.lib).map((b) => b.file); d.botsDealt = true;
         for (const c of dealt) cards.splice(Math.floor(Math.random() * (cards.length + 1)), 0, c);
     }
     for (const k of knocks) { d.people[k.id] = { ...k, like: clamp(12 + 3 * fitOf(k, d) + play().start, 6, 28), msgs: [{ t: k.opener || '…', ...(k.v?.opener ? { v: k.v.opener } : {}) }], status: 'knock', unread: 1, since: now(d), sinceTurn: turnNo() }; if (k.botFile) setTimeout(() => detail(k.id), 0); toast(`💌 ${nm(k)}님이 먼저 연락했어요`); }
@@ -1155,7 +1159,8 @@ function rankDrop(d) {
 async function freshBots(d) {
     if (!d.botsSeen) return false;
     const met = new Set(Object.values(d.people).map((p) => p.botFile)), seen = new Set(d.botsSeen ?? [...d.deck, ...Object.values(d.people)].map((c) => c.botFile).filter(Boolean));
-    const fresh = pack.bots.filter((b) => !b.lib && okBot(b) && !seen.has(b.file) && !met.has(b.file)).map((b, i) => likeRoll(botCard(b, i), d));
+    const browse = d.deck.some((c) => c.browse);
+    const fresh = pack.bots.filter((b) => !b.lib && okBot(b) && !seen.has(b.file) && !met.has(b.file)).map((b, i) => { const c = likeRoll(botCard(b, i), d); if (browse) c.browse = true; else delete c.mine; return c; });
     d.botsSeen = [...seen, ...fresh.map((c) => c.botFile)];
     if (!fresh.length) return false;
     d.deck.unshift(...fresh); toast(`🎁 새 기부 캐릭터 ${fresh.length}명이 들어왔어요`);
@@ -3509,7 +3514,7 @@ function onClick(e) {
     else if (act === 'wipe') {
         const w = WIPE.find((x) => x[0] === k); if (!w || !sure(`이 챗의 ${w[2]} 지울까요? 되돌릴 수 없어요`)) return;
         if (k === 'all') { delete ctx().chatMetadata[KEY]; ui.edit = ''; ui.view = 'meet'; }
-        else if (k === 'meet') { d.deck = []; d.passed = []; d.undo = null; d.cold = null; d.taste = {}; delete d.botsSeen; const held = new Set(Object.values(d.people).map((x) => packFile(x.img)).filter(Boolean)); d.usedPics = (d.usedPics ?? []).filter((f) => held.has(f)); }
+        else if (k === 'meet') { d.deck = []; d.passed = []; d.undo = null; d.cold = null; d.taste = {}; delete d.botsSeen; delete d.botsDealt; const held = new Set(Object.values(d.people).map((x) => packFile(x.img)).filter(Boolean)); d.usedPics = (d.usedPics ?? []).filter((f) => held.has(f)); }
         else if (k === 'talk') { d.people = {}; d.royal = ''; ui.who = ''; ui.match = ''; }
         else if (k === 'surf') d.surf = null;
         else if (k === 'board') { d.board = []; d.posts = []; d.notes = {}; d.boardLog = []; d.bnoti = []; d.hg = {}; d.midWho = []; delete d.ev; delete d.midDay; for (const c of [...d.deck, ...(d.passed ?? []), ...Object.values(d.people)]) { delete c.alt; delete c.mid; delete c.midT; } ui.post = ''; ui.note = ''; ui.bc = false; ui.nsel = null; ui.btab = 'new'; }
