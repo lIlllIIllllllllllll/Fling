@@ -42,6 +42,9 @@ const LOOK_GROUPS = [
 const LOOKS = LOOK_GROUPS.flatMap((g) => g[1]);
 const ATTR = [...TYPES, ...TRAITS, ...LOOKS];
 const ATTR_GROUPS = [['유형', TYPES], ...TRAIT_GROUPS, ...LOOK_GROUPS];
+// a picture's tags are written with the chips' Korean names (a few short forms work too)
+const TAG_ALIAS = { 은발: 'silver_hair', 백발: 'silver_hair', 갈색: 'brown_hair', 빨강: 'red_hair', 분홍: 'pink_hair', 핑크: 'pink_hair', 파랑: 'blue_hair', 초록: 'green_hair', 보라: 'purple_hair', 짧은머리: 'short_hair', 긴머리: 'long_hair', 수트: 'suit', 수트핏: 'suit' };
+const tagKeys = (t) => [...new Set(String(t ?? '').split(/[,，]/).map((x) => x.trim()).filter(Boolean).map((x) => ATTR.find((a) => a[1] === x || a[1].replace(/\s/g, '') === x.replace(/\s/g, ''))?.[0] ?? TAG_ALIAS[x.replace(/\s/g, '')]).filter(Boolean))];
 // chips that were folded into others, or moved to 👀 looks
 const ATTR_MOVE = { gentle: 'kind', stoic: 'blunt' };
 function migrateAttr(d) {
@@ -623,7 +626,7 @@ async function loadPack() {
     const blocks = botBlocks(bots); if (blocks) for (const x of blocks) if (x.job || x.bio) ko.set(`bots/${x.r[0]}`, { ...(x.job ? { job: x.job } : {}), ...(x.bio ? { bio: x.bio } : {}) });
     const more = (x) => String(x ?? '').split(',').map((y) => y.trim()).filter(Boolean).map((y) => `bots/${y}`);
     pack = { okBots: bots !== null, okPics: pics !== null, bots: (blocks ? blocks.map((x) => x.r) : rows(bots)).map(([file, link, by, g, ph, face, ori, ps]) => ({ file: `bots/${file}`, link: /^https?:\/\//.test(link ?? '') ? link : '', by: by || '', genre: genre(g), pics: more(ph), ...(ko.has(`bots/${file}`) ? { ko: ko.get(`bots/${file}`) } : {}), ...(face ? { face: face.includes('/') ? face : `bots/${face}` } : {}), ...(oriOf(ori) ? { orient: oriOf(ori) } : {}), ...(posOf(ps) ? { pos: posOf(ps) } : {}) })),
-        pics: rows(pics).filter((r) => r[1]).map(([file, look, by, g, faces]) => ({ file: `pics/${file}`, look, by: by || '', genre: genre(g), faces: !!faces })) };
+        pics: rows(pics).filter((r) => r[1] || r[5]).map(([file, a, by, g, faces, desc]) => { const kr = /[가-힣]/.test(a ?? ''), ks = kr ? tagKeys(a) : []; return { file: `pics/${file}`, look: kr ? (desc || ks.map((k) => k.replace(/_/g, ' ')).join(', ')) : a, keys: ks, by: by || '', genre: genre(g), faces: !!faces }; }) };
     // a picture a donated bot uses as his face is his alone
     pack.pics = pack.pics.filter((x) => !pack.bots.some((b) => b.face === x.file));
     mergeLib();
@@ -744,9 +747,21 @@ async function mend() {
     return changed;
 }
 const some = (arr, n) => arr.map((x) => [Math.random(), x]).sort((a, b) => a[0] - b[0]).slice(0, n).map((x) => x[1]);
+// 👀 which pictures are offered: the more of a picture's tags match the looks I am drawn to (and what my swipes taught), the likelier it is
+function picScore(d, p) {
+    const on = d.want?.on ?? [], off = d.want?.off ?? [], t = d.picTaste ?? {}, ks = p.keys ?? [];
+    const learned = clamp(ks.reduce((n, k) => n + (t[k] ?? 0), 0) * .4, -1.5, 1.5);
+    return Math.max(.1, 1 + 2 * ks.filter((k) => on.includes(k)).length - 2.5 * ks.filter((k) => off.includes(k)).length + learned);
+}
+const picPool = (d, list, n) => list.map((p) => [Math.random() ** (1 / picScore(d, p)), p]).sort((a, b) => b[0] - a[0]).slice(0, n).map((x) => x[1]);
+// a swipe teaches which looks I go for: the tags of his picture count up on ♥ and down on ✕
+function learnLook(d, c, yes) {
+    const f = packFile(c?.img); const p = f && pack.pics.find((x) => x.file === f); if (!p?.keys?.length) return;
+    d.picTaste ??= {}; for (const k of p.keys) d.picTaste[k] = clamp((d.picTaste[k] ?? 0) + (yes ? .5 : -.35), -3, 3);
+}
 function packText(d, taken) {
     const used = new Set(d.usedPics ?? []), names = new Set(taken);
-    const pics = some(pack.pics.map((p, i) => ({ ...p, i })).filter((p) => !used.has(p.file) && okPic(p)), 30), bots = some(pack.bots.map((b, i) => ({ ...b, i })).filter((b) => !b.lib && !names.has(b.name) && okBot(b)), 8);
+    const pics = picPool(d, pack.pics.map((p, i) => ({ ...p, i })).filter((p) => !used.has(p.file) && okPic(p)), 12), bots = some(pack.bots.map((b, i) => ({ ...b, i })).filter((b) => !b.lib && !names.has(b.name) && okBot(b)), 8);
     const tags = (x) => `${x.tags?.length ? `; ${x.tags.join(', ')}` : ''}${x.genre?.length ? `; genre: ${x.genre.join('/')}` : ''}`;
     return `${pics.length ? `\nPortrait pool — finished pictures for the cards. Use them: every card takes a picture while any are left. Give each card "pic": the number of the closest picture, never the same number twice. A loose match is enough (hair, mood or style), and the genre tag is a hint, not a rule; write the man so that he fits the picture you gave him. "pic":null only when the list is empty. A fixed name or job comes with the picture: keep it.\n${pics.map((p) => `${p.i}: ${p.look ?? 'a man'}${tags(p)}${p.name ? `; fixed name: ${p.name}` : ''}${p.job ? `; fixed job: ${p.job}` : ''}`).join('\n')}` : ''}${bots.length ? `\nGuest pool — finished characters donated to Fling. If one belongs to the genre of this world, or can live in it without breaking who he is, make one of the cards him: keep his name, looks and nature, write his card from the note, and mark "bot": his number. At most one per batch; leave out those who do not fit.\n${bots.map((b) => `${b.i}: ${b.name} — ${cut(b.brief || b.desc, 500)}${tags(b)}`).join('\n')}` : ''}`;
 }
@@ -1183,7 +1198,7 @@ function swipe(yes, sure = false, note = null) {
     for (const k of c.tags) d.taste[k] = (d.taste[k] ?? 0) + (yes ? 1 : -1);
     if (c.type) d.taste[c.type] = (d.taste[c.type] ?? 0) + (yes ? 2 : -2);
     tick(d, 1, 3); activeMe(d); ui.zap = false;
-    const launch = fly(yes); d.deck.shift(); ui.more = false; ui.dealt = true; d.undo = yes ? null : c; d.cold = null;
+    learnLook(d, c, yes); const launch = fly(yes); d.deck.shift(); ui.more = false; ui.dealt = true; d.undo = yes ? null : c; d.cold = null;
     if (!yes && !(c.mine && /^bots\//.test(c.botFile ?? '')) && !c.kept) d.passed = [...(d.passed ?? []).filter((x) => x.id !== c.id), c].slice(-20);
     if (yes) {
         let liked = c.liked ?? (c.liked = intoMe(c, d) && Math.random() < oddsOf(c, d));
