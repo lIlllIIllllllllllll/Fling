@@ -754,7 +754,7 @@ JSON: {"world":"one English sentence naming the setting and era","app":{"what":"
     if (o?.app?.what) { const what = String(o.app.what).slice(0, 60); d.app = { what, v: await disp(what) || undefined }; }
     if (own) { const mine = cards.find((x) => x.mine) ?? cards.find((x) => x.name === own.name); if (mine) { mine.name = own.name; if (own.avatar) { const i = String(mine.img ?? '').indexOf('/pack/'); if (i >= 0) { let f = ''; try { f = decodeURIComponent(mine.img.slice(i + 6)); } catch (e) { /* odd address */ } d.usedPics = (d.usedPics ?? []).filter((x) => x !== f); } mine.img = own.avatar; delete mine.by; delete mine.faces; } if (own.ref) mine.ref = cut(own.ref, 6000); if (own.botFile) { mine.botFile = own.botFile; (d.libUsed ??= []).push(own.botFile); } else own.used = true; } }
     if (lucky && cards.length) d.lucky = false;
-    for (const c of cards) { c.liked = !!(c.mine || c.lucky) || Math.random() < clamp(.3 + .14 * fitOf(c, d) + (d.judge ? (d.judge.score >= PASS ? .06 : -.06) : 0) + .12 * fullness(d) - (aliasOn(d) ? .05 : 0) + (ratedMe(d).length ? (ratedAvg(d) - 3) * .04 : 0), .12, .85); if (!intoMe(c, d)) c.liked = false; c.shown = c.liked && Math.random() < .6; }
+    for (const c of cards) { c.liked = !!(c.mine || c.lucky) || Math.random() < clamp(.3 + .14 * fitOf(c, d) + (d.judge ? (d.judge.score >= PASS ? .03 : -.06) + clamp((d.judge.score - (Number(c.rating) || handleScore(c.name))) * .22, -.3, .2) : 0) + .12 * fullness(d) - (aliasOn(d) ? .05 : 0) + (ratedMe(d).length ? (ratedAvg(d) - 3) * .04 : 0), .12, .85); if (!intoMe(c, d)) c.liked = false; c.shown = c.liked && Math.random() < .6; }
     for (const k of knocks) { d.people[k.id] = { ...k, like: clamp(12 + 3 * fitOf(k, d), 8, 24), msgs: [{ t: k.opener || '…', ...(k.v?.opener ? { v: k.v.opener } : {}) }], status: 'knock', unread: 1, since: now(d), sinceTurn: turnNo() }; if (k.botFile) setTimeout(() => detail(k.id), 0); toast(`💌 ${nm(k)}님이 먼저 연락했어요`); }
     return cards;
 }
@@ -1352,7 +1352,7 @@ const noteUnread = (d) => Object.values(d?.notes ?? {}).reduce((n, x) => n + (x.
 // ---------- 📝 posts: likes and comments pay a few rubies ----------
 // the men everyone on Fling has been seeing: anyone who turned up as a card
 const menOnFling = (d) => { const got = new Set(); return [...Object.values(d.people).filter((p) => p.status !== 'gone'), ...d.deck, ...(d.passed ?? [])].filter((x) => x.name && !got.has(x.name) && got.add(x.name)); };
-const hotList = (all) => [...all].sort((a, b) => (Number(b.rating) || 3) - (Number(a.rating) || 3) + Math.random() - .5).slice(0, 8).map((p) => `${p.name}${p.age ? `, ${p.age}` : ''}${p.job ? `, ${p.job}` : ''}${p.bio ? ` — "${cut(p.bio, 60)}"` : ''}`);
+const hotList = (all) => [...all].sort((a, b) => (Number(b.rating) || 3) - (Number(a.rating) || 3) + Math.random() - .5).slice(0, 8).map((p) => { const g = gradeOf(Number(p.rating) || handleScore(p.name))[1]; return `${p.name}${p.age ? `, ${p.age}` : ''}${p.job ? `, ${p.job}` : ''}${TIER_EN[g] ? `, ${TIER_EN[g]} tier` : ''}${p.bio ? ` — "${cut(p.bio, 60)}"` : ''}`; });
 // a comment or reply: anonymous under a handle, or openly by one of the men on Fling (then his profile can be opened)
 const sexOf = (v) => (/^m/i.test(String(v ?? '')) ? 'm' : /^f/i.test(String(v ?? '')) ? 'f' : '');
 async function boardLine(x, all, n = 3000) {
@@ -1492,7 +1492,7 @@ const GRADES = [[4.8, 'dia', '다이아', 100], [4.4, 'gold', '골드', 40], [4.
 const gem = (k) => `<svg class="ft-gem g-${k}" viewBox="0 0 24 24" aria-hidden="true"><path class="a" d="M6 3h6L9 9zM12 3h6l-3 6z"/><path class="b" d="M6 3 9 9H1zM12 3l3 6H9zM18 3l5 6h-8zM9 9h6l-3 13z"/><path class="c" d="M1 9h8l3 13zM15 9h8L12 22z"/><path class="s" d="M4.5 7.5 7 4.5"/></svg>`;
 const gradeOf = (s) => GRADES.find(([n]) => s >= n) ?? GRADES.at(-1);
 const PASS = 3.5, MEAN = 3.2;
-// 💎 "tier" on Fling is the member gem, never a game rank: every AI call is told so
+// 💎 "tier" on Fling is the member gem, never a game rank: every AI call is told so; a man of a higher tier than mine is harder to match with, a lower one easier
 const TIER_EN = { dia: 'Diamond', gold: 'Gold', silver: 'Silver', bronze: 'Bronze' };
 const tierEn = (s) => { const g = gradeOf(s); return g[1] === 'stone' ? `no Fling tier yet (members rated the profile ${s}/5, under the 3.5 needed for Bronze)` : `Fling tier: ${TIER_EN[g[1]]} (members rated the profile ${s}/5)`; };
 const TIER_NOTE = 'On Fling, "tier" (티어) or "member grade" (등급) means Fling\'s own member tiers, shown as a gem on every profile: Bronze (members rated the profile 3.5+ out of 5), Silver (4.0+), Gold (4.4+), Diamond (4.8+). People brag about, tease, envy or ask about each other\'s tier. It never means a rank in League of Legends or any other game, unless someone plainly says they are talking about a game.';
