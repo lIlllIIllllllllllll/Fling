@@ -580,14 +580,29 @@ function rows(text) {
 }
 // 지향 칸: 이성애 · 동성애 · 양성애 (or the English words); anything else leaves him to the card
 const oriOf = (x) => ({ 이성애: 'straight', 동성애: 'gay', 양성애: 'bi', straight: 'straight', gay: 'gay', bi: 'bi' })[String(x ?? '').trim().toLowerCase()] ?? '';
+// one block per man:  [지태헌.json]  then  주소 = … / 사진 = … / 추가 사진 = … / 지향 = … / 포지션 = … / 직업 = … / 소개 = … / 기부자 = … / 장르 = …
+function botBlocks(text) {
+    const t = String(text ?? ''); if (!/^\s*\[[^\]]+\]\s*$/m.test(t)) return null;
+    const out = []; let cur = null;
+    const KEY = { 주소: 'link', 링크: 'link', 기부자: 'by', 닉: 'by', 장르: 'g', '추가 사진': 'ph', 추가사진: 'ph', 사진: 'face', '대표 사진': 'face', 대표사진: 'face', 지향: 'ori', 포지션: 'ps', 직업: 'job', 소개: 'bio', '한 줄 소개': 'bio' };
+    for (const ln of t.split(/\r?\n/)) {
+        const l = ln.trim(); if (!l || l.startsWith('#')) continue;
+        const h = /^\[(.+)\]$/.exec(l); if (h) { cur = { file: h[1].trim() }; out.push(cur); continue; }
+        const k = l.indexOf('='); if (!cur || k < 1) continue;
+        const key = KEY[l.slice(0, k).trim()]; if (key) cur[key] = l.slice(k + 1).trim();
+    }
+    return out.filter((x) => x.file).map((x) => ({ r: [x.file, x.link ?? '', x.by ?? '', x.g ?? '', x.ph ?? '', x.face ?? '', x.ori ?? '', x.ps ?? ''], job: x.job ?? '', bio: x.bio ?? '' }));
+}
 async function loadPack() {
     const get = async (n) => { try { const r = await fetch(`${BASE}pack/${encodeURIComponent(n)}`, { cache: 'no-cache' }); return r.ok ? await r.text() : r.status === 404 ? '' : null; } catch (e) { return null; } };
     const genre = (g) => String(g ?? '').split(',').map((x) => x.trim()).filter(Boolean);
     const [bots, pics, kor] = await Promise.all([get('봇 목록.txt'), get('그림 목록.txt'), get('봇 소개.txt')]);
     // a Korean job and profile line for each donated bot: shown on screen only, the AI still reads his card
     const ko = new Map(rows(kor).map(([f, job, bio]) => [`bots/${f}`, { ...(job ? { job } : {}), ...(bio ? { bio } : {}) }]));
+    // 봇 목록.txt is written one man per block ([파일이름] then 칸 = 값 lines); the old one-line form still reads
+    const blocks = botBlocks(bots); if (blocks) for (const x of blocks) if (x.job || x.bio) ko.set(`bots/${x.r[0]}`, { ...(x.job ? { job: x.job } : {}), ...(x.bio ? { bio: x.bio } : {}) });
     const more = (x) => String(x ?? '').split(',').map((y) => y.trim()).filter(Boolean).map((y) => `bots/${y}`);
-    pack = { okBots: bots !== null, okPics: pics !== null, bots: rows(bots).map(([file, link, by, g, ph, face, ori, ps]) => ({ file: `bots/${file}`, link: /^https?:\/\//.test(link ?? '') ? link : '', by: by || '', genre: genre(g), pics: more(ph), ...(ko.has(`bots/${file}`) ? { ko: ko.get(`bots/${file}`) } : {}), ...(face ? { face: face.includes('/') ? face : `bots/${face}` } : {}), ...(oriOf(ori) ? { orient: oriOf(ori) } : {}), ...(posOf(ps) ? { pos: posOf(ps) } : {}) })),
+    pack = { okBots: bots !== null, okPics: pics !== null, bots: (blocks ? blocks.map((x) => x.r) : rows(bots)).map(([file, link, by, g, ph, face, ori, ps]) => ({ file: `bots/${file}`, link: /^https?:\/\//.test(link ?? '') ? link : '', by: by || '', genre: genre(g), pics: more(ph), ...(ko.has(`bots/${file}`) ? { ko: ko.get(`bots/${file}`) } : {}), ...(face ? { face: face.includes('/') ? face : `bots/${face}` } : {}), ...(oriOf(ori) ? { orient: oriOf(ori) } : {}), ...(posOf(ps) ? { pos: posOf(ps) } : {}) })),
         pics: rows(pics).filter((r) => r[1]).map(([file, look, by, g, faces]) => ({ file: `pics/${file}`, look, by: by || '', genre: genre(g), faces: !!faces })) };
     // a picture a donated bot uses as his face is his alone
     pack.pics = pack.pics.filter((x) => !pack.bots.some((b) => b.face === x.file));

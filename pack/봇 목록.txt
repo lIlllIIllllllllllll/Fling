@@ -1,26 +1,220 @@
-# 기부 봇 목록 — 한 줄에 하나
-# 파일이름.png = 원본 주소 | 기부자 닉 | 장르 | 추가 사진(쉼표로 여러 장) | 대표 사진(카드 그림 대신, 예: pics/d4-38.webp) | 지향(이성애 · 동성애 · 양성애, 비우면 미정) | 포지션(왼 · 른 · 리버스, 비우면 미정)
-# 카드가 .json이면 그림이 없으니 대표 사진 칸을 꼭 채워요.
-# 주소·닉·장르는 비워 둬도 돼요. 파일은 bots 폴더에 넣어요.
+# 기부 봇 목록 — 한 사람에 한 덩어리, 가나다순
+# [파일이름] 아래에 필요한 칸만 채워요. 빈칸은 그냥 비워 두면 돼요.
+#   주소     원본 봇카드 글 주소
+#   사진     카드 그림 대신 쓸 프로필 사진 (bots 폴더 사진은 이름만, 기부 그림은 pics/그림이름)
+#   추가 사진  더 넘겨 볼 사진, 쉼표로 여러 장
+#   지향     이성애 · 동성애 · 양성애 (비우면 카드 보고 정해요)
+#   포지션   왼 · 른 · 리버스
+#   직업     화면에 보일 직업 (비우면 카드 내용을 번역해서 보여 줘요)
+#   소개     화면에 보일 한 줄 소개 (비우면 카드 내용을 번역해서 보여 줘요)
+#   기부자   닉을 적으면 🎁 닉이 보여요
 
-오웬 청.png = https://kkangtong.xyz/posts/169667 |  | modern, dance, street
-콜더 미야미.png = https://kkangtong.xyz/posts/127064 |  | cyberpunk, sci-fi, near future
-뤠브 피타 캘러핸.png = https://kkangtong.xyz/posts/169172 |  | modern, sports, beastman, fantasy
-다닐 알렉산드로비치 보댜노이.png = https://kkangtong.xyz/posts/119814 |  | modern, mystery, science
-빈센트 로완.png = https://kkangtong.xyz/posts/151713 |  | modern, slice of life
-권해우.png = https://kkangtong.xyz/posts/96302 |  | modern, military, action
-서도원.png = https://kkangtong.xyz/posts/40600 |  | modern, sports
-라일 가르시아.png = https://kkangtong.xyz/posts/173801 |  | modern, band, music
-아를로 랑닉.png = https://kkangtong.xyz/posts/173800 |  | modern, band, music, sports
-리버 엔젤.png = https://kkangtong.xyz/posts/173799 |  | modern, band, music
-아논 피닉스.png = https://kkangtong.xyz/posts/173798 |  | modern, band, music
-기해랑.png = https://kkangtong.xyz/posts/176290 |  | modern, crime, nightlife |  |  | 이성애
-아드리안 폰 아이젠베르크.png = https://kkangtong.xyz/posts/81234 |  | modern, classical music, high society | 아드리안1.webp, 아드리안2.webp, 아드리안3.webp
-휴고 줄리언 윈덤.png = https://kkangtong.xyz/posts/171384 |  | modern, aristocracy, equestrian, high society |  | pics/d4-38.webp | 이성애
-캘럼 먼로.png = https://kkangtong.xyz/posts/172015 |  | modern, sports
-백연호.png = https://kkangtong.xyz/posts/83379 |  |  |  |  |  | 른
-지태헌.json = https://kkangtong.xyz/posts/173945 |  |  |  | 지태헌.webp
-사토 유우키.json = https://kkangtong.xyz/posts/168462 |  |  |  | 사토 유우키.webp
-알레한드로 가르시아.png = https://kkangtong.xyz/posts/157887 |  |  |  | 알레한드로 가르시아.webp
-로미오 한 로시.json = https://kkangtong.xyz/posts/157885 |  |  |  | 로미오 한 로시.webp | 동성애
-서재희.png = https://kkangtong.xyz/posts/122069
+[권해우.png]
+주소 = https://kkangtong.xyz/posts/96302
+사진 =
+추가 사진 =
+지향 =
+포지션 =
+직업 =
+소개 =
+기부자 =
+
+[기해랑.png]
+주소 = https://kkangtong.xyz/posts/176290
+사진 =
+추가 사진 =
+지향 = 이성애
+포지션 =
+직업 =
+소개 =
+기부자 =
+
+[다닐 알렉산드로비치 보댜노이.png]
+주소 = https://kkangtong.xyz/posts/119814
+사진 =
+추가 사진 =
+지향 =
+포지션 =
+직업 =
+소개 =
+기부자 =
+
+[라일 가르시아.png]
+주소 = https://kkangtong.xyz/posts/173801
+사진 =
+추가 사진 =
+지향 =
+포지션 =
+직업 =
+소개 =
+기부자 =
+
+[로미오 한 로시.json]
+주소 = https://kkangtong.xyz/posts/157885
+사진 = 로미오 한 로시.webp
+추가 사진 =
+지향 = 동성애
+포지션 =
+직업 =
+소개 =
+기부자 =
+
+[뤠브 피타 캘러핸.png]
+주소 = https://kkangtong.xyz/posts/169172
+사진 =
+추가 사진 =
+지향 =
+포지션 =
+직업 =
+소개 =
+기부자 =
+
+[리버 엔젤.png]
+주소 = https://kkangtong.xyz/posts/173799
+사진 =
+추가 사진 =
+지향 =
+포지션 =
+직업 =
+소개 =
+기부자 =
+
+[백연호.png]
+주소 = https://kkangtong.xyz/posts/83379
+사진 =
+추가 사진 =
+지향 =
+포지션 = 른
+직업 =
+소개 =
+기부자 =
+
+[빈센트 로완.png]
+주소 = https://kkangtong.xyz/posts/151713
+사진 =
+추가 사진 =
+지향 =
+포지션 =
+직업 =
+소개 =
+기부자 =
+
+[사토 유우키.json]
+주소 = https://kkangtong.xyz/posts/168462
+사진 = 사토 유우키.webp
+추가 사진 =
+지향 =
+포지션 =
+직업 =
+소개 =
+기부자 =
+
+[서도원.png]
+주소 = https://kkangtong.xyz/posts/40600
+사진 =
+추가 사진 =
+지향 =
+포지션 =
+직업 =
+소개 =
+기부자 =
+
+[서재희.png]
+주소 = https://kkangtong.xyz/posts/122069
+사진 =
+추가 사진 =
+지향 =
+포지션 =
+직업 =
+소개 =
+기부자 =
+
+[아논 피닉스.png]
+주소 = https://kkangtong.xyz/posts/173798
+사진 =
+추가 사진 =
+지향 =
+포지션 =
+직업 =
+소개 =
+기부자 =
+
+[아드리안 폰 아이젠베르크.png]
+주소 = https://kkangtong.xyz/posts/81234
+사진 =
+추가 사진 = 아드리안1.webp, 아드리안2.webp, 아드리안3.webp
+지향 =
+포지션 =
+직업 =
+소개 =
+기부자 =
+
+[아를로 랑닉.png]
+주소 = https://kkangtong.xyz/posts/173800
+사진 =
+추가 사진 =
+지향 =
+포지션 =
+직업 =
+소개 =
+기부자 =
+
+[알레한드로 가르시아.png]
+주소 = https://kkangtong.xyz/posts/157887
+사진 = 알레한드로 가르시아.webp
+추가 사진 =
+지향 =
+포지션 =
+직업 =
+소개 =
+기부자 =
+
+[오웬 청.png]
+주소 = https://kkangtong.xyz/posts/169667
+사진 =
+추가 사진 =
+지향 =
+포지션 =
+직업 =
+소개 =
+기부자 =
+
+[지태헌.json]
+주소 = https://kkangtong.xyz/posts/173945
+사진 = 지태헌.webp
+추가 사진 =
+지향 =
+포지션 =
+직업 =
+소개 =
+기부자 =
+
+[캘럼 먼로.png]
+주소 = https://kkangtong.xyz/posts/172015
+사진 =
+추가 사진 =
+지향 =
+포지션 =
+직업 =
+소개 =
+기부자 =
+
+[콜더 미야미.png]
+주소 = https://kkangtong.xyz/posts/127064
+사진 =
+추가 사진 =
+지향 =
+포지션 =
+직업 =
+소개 =
+기부자 =
+
+[휴고 줄리언 윈덤.png]
+주소 = https://kkangtong.xyz/posts/171384
+사진 = pics/d4-38.webp
+추가 사진 =
+지향 = 이성애
+포지션 =
+직업 =
+소개 =
+기부자 =
