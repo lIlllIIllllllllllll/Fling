@@ -624,13 +624,16 @@ async function readCard(url) {
 function cardFacts(text, name) {
     const KEY = [[/^height$/i, 'height'], [/^(hair|eyes|hair\s*(&|and)\s*eyes|face|facial features|face\s*(&|and)\s*impression|features|build|physique)$/i, 'look'], [/^(surface personality|personality|public persona|personality summary)$/i, 'pers'], [/^(likes|likes\s*(&|and)\s*hobbies|hobbies\s*(&|and)\s*likes)$/i, 'likes'], [/^dislikes$/i, 'dislikes']];
     const keyOf = (x) => KEY.find(([r]) => r.test(x.trim()))?.[1] ?? '';
+    // plain facts for the profile's info grid, only when the card has the line
+    const VIT = [[/^(residence|lives in|location|home)$/i, '사는 곳'], [/^(nationality)$/i, '국적'], [/^(birthday|date of birth|birth date)$/i, '생일'], [/^(education|school|university)$/i, '학력'], [/^(weight)$/i, '몸무게'], [/^(mbti)$/i, 'MBTI'], [/^(blood type|blood)$/i, '혈액형'], [/^(zodiac|zodiac sign|star sign)$/i, '별자리'], [/^(religion)$/i, '종교'], [/^(smoking|smokes|smoker)$/i, '흡연'], [/^(drinking|drinks|alcohol)$/i, '음주'], [/^(dominant hand|hand)$/i, '주로 쓰는 손']];
+    const vit = [];
     const own = (v) => String(v ?? '').replace(/\{\{char\}\}/gi, name).trim();
     const out = { look: [], pers: [], likes: [], dislikes: [] }; let sect = '';
     for (const raw of String(text ?? '').split(/\r?\n/)) {
         const bullet = /^\s*([-·•*]|\d+\.)\s+/.test(raw), l = raw.replace(/[*_#>`]/g, '').replace(/^\s*([-·•]|\d+\.)\s*/, '').trim();
         if (!l) { if (sect && out[sect].length) sect = ''; continue; }
         const m = /^([A-Za-z][A-Za-z &/'-]{1,32})\s*[:：]\s*(.*)$/.exec(l);
-        if (m) { const k = keyOf(m[1]); sect = ''; if (!k) continue; if (m[2].trim()) { if (k === 'height') out.h ??= m[2]; else out[k].push(k === 'look' && m[2].trim().length < 25 ? `${m[1].trim()}: ${own(m[2])}` : own(m[2])); } else if (k !== 'height') sect = k; continue; }
+        if (m) { const k = keyOf(m[1]); sect = ''; const vl = !k && m[2].trim() && VIT.find(([r]) => r.test(m[1].trim()))?.[1]; if (vl && !vit.some((x) => x[0] === vl) && !/\{\{user\}\}/i.test(m[2])) vit.push([vl, cut(own(m[2]).split(/\s+[—–(]|[.;]\s/)[0].replace(/[,.;]$/, ''), 40)]); if (!k) continue; if (m[2].trim()) { if (k === 'height') out.h ??= m[2]; else out[k].push(k === 'look' && m[2].trim().length < 25 ? `${m[1].trim()}: ${own(m[2])}` : own(m[2])); } else if (k !== 'height') sect = k; continue; }
         const hk = keyOf(l); if (hk && hk !== 'height') { sect = hk; continue; }
         if (sect && (bullet || sect === 'pers') && out[sect].length < 6) { out[sect].push(own(l)); continue; }
         sect = '';
@@ -638,7 +641,7 @@ function cardFacts(text, name) {
     const clean = (a) => a.filter((x) => x && !/\{\{user\}\}/i.test(x));
     const first = (x) => (/^(.+?[.!?])(\s|$)/.exec(x)?.[1] ?? x);
     const h = Number(/(\d{3})\s*cm/i.exec(out.h ?? '')?.[1] ?? /(?:height|physique|build|키)[^\n\d]{0,24}(\d{3})\s*cm/i.exec(text)?.[1] ?? /\b(\d{3})\s*cm\b/i.exec(text)?.[1]) || '';
-    return { height: h >= 140 && h <= 230 ? h : '', appear: cut(clean(out.look).slice(0, 3).map((x) => (/[.!?…]$/.test(x) ? x : `${x}.`)).join(' '), 260), pers: cut(first(clean(out.pers)[0] ?? ''), 160), likes: cut(clean(out.likes).join(', '), 120), dislikes: cut(clean(out.dislikes).join(', '), 120) };
+    return { vit, height: h >= 140 && h <= 230 ? h : '', appear: cut(clean(out.look).slice(0, 3).map((x) => (/[.!?…]$/.test(x) ? x : `${x}.`)).join(' '), 260), pers: cut(first(clean(out.pers)[0] ?? ''), 160), likes: cut(clean(out.likes).join(', '), 120), dislikes: cut(clean(out.dislikes).join(', '), 120) };
 }
 // what Fling needs to know about a card: who he is, his age and job if the sheet says
 function cardNote(c) {
@@ -685,7 +688,7 @@ async function koFacts(f) {
 // each card is opened once per browser to learn who he is; after that the note is remembered
 async function packReady() {
     await ready;
-    let memo = {}; try { memo = JSON.parse(localStorage.getItem('fate_pack5') ?? '{}'); } catch (e) { /* no storage */ }
+    let memo = {}; try { memo = JSON.parse(localStorage.getItem('fate_pack6') ?? '{}'); } catch (e) { /* no storage */ }
     for (const b of pack.bots) {
         if (b.name) continue;
         // the file size tells when a donor's card was replaced under the same name, so it is read again
@@ -695,11 +698,11 @@ async function packReady() {
         if (len) memo[b.file].len = len;
         // no 직업 · 소개 written in 봇 목록.txt: the job and note the card itself has are shown translated, nothing added
         const listKo = b.ko, m = memo[b.file];
-        if (!m.ko) m.ko = await koFacts({ job: m.job, bio: m.notes || m.pers, likes: m.likes, dislikes: m.dislikes, appear: m.appear });
-        Object.assign(b, m); b.ko = { ...(m.ko ?? {}), ...(listKo ?? {}) }; if (!Object.keys(b.ko).length) delete b.ko; b.cardName = b.name; b.name = b.file.split('/').pop().replace(/\.\w+$/, ''); if (b.cardName && b.cardName !== b.name) b.brief = `(his sheet calls him ${b.cardName}) ${memo[b.file].brief}`;
+        if (!m.ko) m.ko = await koFacts({ job: m.job, bio: m.notes || m.pers, likes: m.likes, dislikes: m.dislikes, appear: m.appear, ...Object.fromEntries((m.vit ?? []).map((x, i) => [`vit${i}`, x[1]])) });
+        Object.assign(b, m); b.cardVit = (m.vit ?? []).map((x, i) => [x[0], m.ko?.[`vit${i}`] || x[1]]); b.ko = Object.fromEntries(Object.entries({ ...(m.ko ?? {}), ...(listKo ?? {}) }).filter(([k]) => !/^vit\d/.test(k))); if (!Object.keys(b.ko).length) delete b.ko; b.cardName = b.name; b.name = b.file.split('/').pop().replace(/\.\w+$/, ''); if (b.cardName && b.cardName !== b.name) b.brief = `(his sheet calls him ${b.cardName}) ${memo[b.file].brief}`;
     }
     pack.bots = pack.bots.filter((b) => b.name);
-    try { localStorage.setItem('fate_pack5', JSON.stringify(memo)); } catch (e) { /* no storage */ }
+    try { localStorage.setItem('fate_pack6', JSON.stringify(memo)); } catch (e) { /* no storage */ }
 }
 // cards saved before the pack changed: pictures follow this install, donated cards follow their file, and what was removed is dropped
 let ready = null;
@@ -709,7 +712,7 @@ async function mend() {
     const bots = new Map(pack.bots.map((b) => [b.file, b])), pics = new Set(pack.pics.map((x) => x.file)), was = JSON.stringify([d.deck, d.people, d.cold]);
     const fix = (c) => {
         if (!c) return true;
-        if (c.botFile) { const b = bots.get(c.botFile); if (!b) { if (!pack.okBots || !/^bots\//.test(c.botFile)) return true; delete c.img; return false; } const ed = c.ed ?? []; if (!ed.includes('name')) c.name = b.name; if (!ed.includes('img')) { if (botImg(b)) c.img = botImg(b); else delete c.img; } if (b.orient) c.orient = b.orient; if (b.pos) c.pos = b.pos; else delete c.pos; if (!c.full) for (const k of ['height', 'likes', 'dislikes', 'appear']) if (b[k] && !ed.includes(k)) c[k] = b[k]; if (b.ko && !c.full) c.v = { ...(c.v ?? {}), ...Object.fromEntries(Object.entries(b.ko).filter(([k]) => !ed.includes(k))) }; if (b.pics?.length) c.pics = b.pics.map(fileUrl); else delete c.pics; return true; }
+        if (c.botFile) { const b = bots.get(c.botFile); if (!b) { if (!pack.okBots || !/^bots\//.test(c.botFile)) return true; delete c.img; return false; } const ed = c.ed ?? []; if (!ed.includes('name')) c.name = b.name; if (!ed.includes('img')) { if (botImg(b)) c.img = botImg(b); else delete c.img; } if (b.orient) c.orient = b.orient; if (b.pos) c.pos = b.pos; else delete c.pos; if (!c.full) { for (const k of ['height', 'likes', 'dislikes', 'appear', 'cardVit']) if (b[k] && !ed.includes(k)) c[k] = b[k]; } if (!c.tasted) { c.on = []; c.off = []; } if (b.ko && !c.full) c.v = { ...(c.v ?? {}), ...Object.fromEntries(Object.entries(b.ko).filter(([k]) => !ed.includes(k))) }; if (b.pics?.length) c.pics = b.pics.map(fileUrl); else delete c.pics; return true; }
         const i = String(c.img ?? '').indexOf('/pack/'); if (i < 0) return true;
         let f = ''; try { f = decodeURIComponent(c.img.slice(i + 6)); } catch (e) { /* odd address */ }
         if (pics.has(f)) c.img = fileUrl(f); else if (pack.okPics) delete c.img;
@@ -776,7 +779,7 @@ const onlyMe = (p, d) => d.royal === p.id || ((p.talking ?? 0) > 0 && others(p, 
 // 🧹 what can be emptied in this chat, one part at a time
 const WIPE = [['meet', '만나기', '만나기 카드와 스와이프 취향을'], ['talk', '대화', '이어진 사람과 대화를 모두'], ['surf', '서핑', '서핑 대화를'], ['board', '게시판', '게시판 글과 쪽지를'], ['me', '내 프로필', '내 프로필과 이끌림을'], ['all', '전부', '플링 사람·대화·루비·취향을 모두']];
 // 💾 any card kept for every chat, like my own saved profiles: the card itself, without what happened in this chat
-const KEEP = ['name', 'age', 'job', 'height', 'wealth', 'km', 'bio', 'tags', 'type', 'on', 'off', 'look', 'core', 'grade', 'rating', 'badges', 'vitals', 'prompts', 'ideal', 'likes', 'dislikes', 'appear', 'pos', 'sheet', 'wants', 'wish', 'opener', 'orient', 'hobbies', 'poll', 'friend', 'desires', 'info', 'talking', 'exes', 'img', 'pics', 'by', 'link', 'botFile', 'faces', 'v', 'full', 'private', 'ref', 'ed'];
+const KEEP = ['name', 'age', 'job', 'height', 'wealth', 'km', 'bio', 'tags', 'type', 'on', 'off', 'look', 'core', 'grade', 'rating', 'badges', 'vitals', 'prompts', 'ideal', 'likes', 'dislikes', 'appear', 'cardVit', 'tasted', 'quick', 'pos', 'sheet', 'wants', 'wish', 'opener', 'orient', 'hobbies', 'poll', 'friend', 'desires', 'info', 'talking', 'exes', 'img', 'pics', 'by', 'link', 'botFile', 'faces', 'v', 'full', 'private', 'ref', 'ed'];
 const sameCard = (a, b) => a.name === b.name && (a.botFile ?? '') === (b.botFile ?? '');
 function keepCard(id) {
     const d = data(), c = d?.people?.[id] ?? [...(d?.deck ?? []), ...(d?.passed ?? [])].find((x) => x.id === id); if (!c) return;
@@ -964,14 +967,45 @@ JSON: {"world":"one English sentence naming the setting and era","app":{"what":"
         const dealt = (deal.map((b, i) => { const x = ranking(d).find((y) => y.bot === b.file); if (x) { const r = rankCard(d, x); if (r) return r; } const c = botCard(b, i); delete c.mine; return likeRoll(c, d); }));   // an ordinary card: passing him lets him come round again
         d.botsSeen = pack.bots.filter((b) => !b.lib).map((b) => b.file);
         for (const c of dealt) cards.splice(Math.floor(Math.random() * (cards.length + 1)), 0, c);
+        if (dealt.length) setTimeout(() => quickBots(dealt.map((c) => c.id)), 0);
     }
     for (const k of knocks) { d.people[k.id] = { ...k, like: clamp(12 + 3 * fitOf(k, d) + play().start, 6, 28), msgs: [{ t: k.opener || '…', ...(k.v?.opener ? { v: k.v.opener } : {}) }], status: 'knock', unread: 1, since: now(d), sinceTurn: turnNo() }; if (k.botFile) setTimeout(() => detail(k.id), 0); toast(`💌 ${nm(k)}님이 먼저 연락했어요`); }
     return cards;
 }
+// ⚡ the first time the donated men are dealt, one short call writes each a quick card from his own sheet;
+// until it answers (or with no AI at all) they show what their cards say, and the full sheet still comes after a few turns
+async function quickBots(ids) {
+    const d = data(false); if (!d) return;
+    const all = () => [...d.deck, ...(d.passed ?? []), ...Object.values(d.people)];
+    const cs = all().filter((c) => ids.includes(c.id) && c.botFile && !c.quick && !c.full); if (!cs.length) return;
+    const cid = here(), src = (c) => { const b = pack.bots.find((x) => x.file === c.botFile) ?? {}; return [b.brief, b.pers && `Personality: ${b.pers}`, b.likes && `Likes: ${b.likes}`, b.dislikes && `Dislikes: ${b.dislikes}`].filter(Boolean).join('\n'); };
+    try {
+        const res = await ask('You write short dating-app cards for men who already exist. Answer with JSON only, no other text.', `[Story world]
+${worldText()}
+[/Story world]
+
+Each man below comes with notes from his own character sheet. His card is a faithful condensation of who he is there: keep his nature, voice and situation, change only what cannot exist in this world, and nothing about {{user}} in the notes applies here.
+
+${cs.map((c, i) => `#${i} ${c.name}${c.age ? `, ${c.age}` : ''}\n${src(c)}`).join('\n\n')}
+
+JSON: {"cards":[{"i":the number,"job":"his job in a few words, in ${outLang()}","bio":"the line he would write on his own Fling profile, short and offhand, in his voice, in ${outLang()}","tags":[3 of: ${keys(TRAITS).join(', ')}],"on":[2 or 3 kinds of people he is drawn to, from the same list],"off":[1 or 2 that put him off, from the same list],"hobbies":[up to 4 of: ${keys(HOBBY).join(', ')}],"wish":"one of: ${WISH.map((w) => w[0]).join(', ')}"}]}`);
+        if (here() !== cid) return;
+        const o = jsonOf(res); if (!Array.isArray(o?.cards)) return;
+        for (const x of o.cards) {
+            const c0 = cs[Number(x?.i)]; if (!c0) continue;
+            const c = all().find((y) => y.id === c0.id); if (!c || c.full || c.quick) continue;
+            const n = norm({ name: c.name, ...x }, 0), ed = c.ed ?? [];
+            for (const k of ['job', 'bio']) if (n[k] && !ed.includes(k)) { c[k] = n[k]; if (c.v) delete c.v[k]; }
+            if (n.tags.length) c.tags = n.tags; if (n.hobbies.length) c.hobbies = n.hobbies; if (n.wish) c.wish = n.wish;
+            if (n.on.length) { c.on = n.on; c.off = n.off; c.tasted = true; }
+            c.quick = true;
+        }
+        await showCards(cs.filter((c) => c.quick).map((c) => all().find((y) => y.id === c.id)).filter(Boolean));
+        save(); if (ui.open) render();
+    } catch (e) { /* they keep what their cards say */ }
+}
 // test view: the donated characters straight from their card files, no AI involved
-// a donated man's taste in people: picked from his name, so it is always the same and fitting it pays off
-const botTaste = (b) => { let h = 7; for (const ch of String(b.file ?? b.name)) h = (h * 31 + ch.codePointAt(0)) % 1e9; const keys = TRAITS.map((x) => x[0]), pick = []; while (pick.length < 5 && pick.length < keys.length) { h = (h * 1103515245 + 12345) % 2147483648; const k = keys[h % keys.length]; if (!pick.includes(k)) pick.push(k); } return { on: pick.slice(0, 3), off: pick.slice(3) }; };
-const botCard = (b, i) => Object.assign(norm({ name: b.name, age: b.age, job: b.job, height: b.height, likes: b.likes, dislikes: b.dislikes, km: 1 + Math.floor(Math.random() * 9), bio: b.notes || b.pers, core: b.brief }, i), b.appear ? { appear: b.appear } : {}, { ...botTaste(b), ...(botImg(b) ? { img: botImg(b) } : {}), botFile: b.file, ...(b.orient ? { orient: b.orient } : {}), ...(b.pos ? { pos: b.pos } : {}), ...(b.ko ? { v: { ...b.ko } } : {}), ...(b.pics?.length ? { pics: b.pics.map(fileUrl) } : {}), mine: true, ...(b.by ? { by: b.by } : {}), ...(b.link ? { link: b.link } : {}) });
+const botCard = (b, i) => Object.assign(norm({ name: b.name, age: b.age, job: b.job, height: b.height, likes: b.likes, dislikes: b.dislikes, km: 1 + Math.floor(Math.random() * 9), bio: b.notes || b.pers, core: b.brief }, i), b.appear ? { appear: b.appear } : {}, b.cardVit?.length ? { cardVit: b.cardVit } : {}, { on: [], off: [], ...(botImg(b) ? { img: botImg(b) } : {}), botFile: b.file, ...(b.orient ? { orient: b.orient } : {}), ...(b.pos ? { pos: b.pos } : {}), ...(b.ko ? { v: { ...b.ko } } : {}), ...(b.pics?.length ? { pics: b.pics.map(fileUrl) } : {}), mine: true, ...(b.by ? { by: b.by } : {}), ...(b.link ? { link: b.link } : {}) });
 // 🏆 Fling's weekly popularity ranking: no AI call, just a fresh random draw each Fling week from the donated men and the best-rated men on Fling.
 // Ranked men turn up now and then among new cards; they are hard to get (the lower my tier, the harder), and they know they are ranked.
 const weekOf = (d) => Math.floor(now(d) / (7 * DAY));
@@ -1163,10 +1197,11 @@ Thread so far (oldest first):
 ${thread(p.msgs, p.name, 20) || '(nothing yet)'}
 
 Write the rest of his sheet: specific, lived-in details that belong to this world. Vitals, prompts, ideal, likes, dislikes and the secret texts in ${outLang()}; the sheet block in English.
-JSON: ${p.botFile ? `{"job":"his job in a few words, in ${outLang()}","bio":"the line he would write on his own Fling profile, one or two sentences in his voice, in ${outLang()}","wish":"what he is on Fling for, one of: ${WISH.map((w) => `${w[0]} (${w[2]})`).join(', ')}",${detailJson.slice(1)}` : detailJson}${cats(d).some((k) => !p.cx?.[k.id]) ? `\nAlso add${catJson(d).slice(1)} — keep any he already has: ${catLine(p, d) || 'none yet'}.` : ''}`, noteFor('talk', p));
+JSON: ${p.botFile ? `{"job":"his job in a few words, in ${outLang()}","bio":"the line he would write on his own Fling profile, one or two sentences in his voice, in ${outLang()}","wish":"what he is on Fling for, one of: ${WISH.map((w) => `${w[0]} (${w[2]})`).join(', ')}","on":[2 or 3 kinds of people he is drawn to, from: ${keys(TRAITS).join(', ')} — as his source sheet suggests],"off":[1 or 2 that put him off, from the same list],${detailJson.slice(1)}` : detailJson}${cats(d).some((k) => !p.cx?.[k.id]) ? `\nAlso add${catJson(d).slice(1)} — keep any he already has: ${catLine(p, d) || 'none yet'}.` : ''}`, noteFor('talk', p));
         still(cid); stillHim(d, p); const o = jsonOf(res); if (!o) throw new Error('empty');
         const n = norm({ name: p.name, ...o }, 0), got = { private: (Array.isArray(o.private) ? o.private : []).map((x) => String(x).toLowerCase().trim()).filter((x) => ['vitals', 'prompts', 'likes', 'ideal'].includes(x)).slice(0, 2), vitals: n.vitals, prompts: n.prompts, poll: n.poll, friend: n.friend, ideal: n.ideal, likes: n.likes, dislikes: n.dislikes, info: n.info, exes: n.exes, ...(p.botFile && n.job && !p.ed?.includes('job') ? { job: n.job } : {}), ...(p.botFile && n.bio && !p.ed?.includes('bio') ? { bio: n.bio } : {}) };
         if (p.botFile && n.wish) p.wish = n.wish;
+        if (p.botFile && n.on.length) { p.on = n.on; p.off = n.off; p.tasted = true; }
         if (p.botFile && p.v) for (const k of ['job', 'bio', 'likes', 'dislikes']) if (got[k]) delete p.v[k];
         // a donated man's orientation comes only from 봇 목록.txt, never guessed from his card
         p.cx = { ...n.cx, ...(p.cx ?? {}) };
@@ -2564,7 +2599,7 @@ function profView(p, d) {
     return `<div class="ft-hero">${pic(p, false, true, phAt(p))}${phBar(p)}<div class="ft-band"><b>${esc(nm(p))}${p.age ? `, ${esc(p.age)}` : ''}<small>${esc(shc(p, 'job'))}</small></b>${p.km != null ? `<span>${p.km}km</span>` : ''}</div></div>
 <div class="ft-prof"><span class="ft-rank">${rank(p)}<em>💞 ${compatOf(p, d)}%</em>${oriTag(p, d, true)}${d.people[p.id] && onlyMe(p, d) ? '<em class="ok">🎯 나만 봐요</em>' : ''}${checks(p)}</span>${wishTag(p, d)}${sharedTag(p, d)}${crossTag(p)}<p>${esc(shc(p, 'bio'))}</p>${tagRow(p, d)}${(p.hobbies ?? []).length ? `<p class="ft-label">관심사${sharedHob(p, d).length ? ` · ${sharedHob(p, d).length}개 겹쳐요` : ''}</p><span class="ft-tags">${p.hobbies.map((k) => `<em class="${sharedHob(p, d).includes(k) ? 'hit' : ''}">${esc(HOBBY.find((x) => x[0] === k)?.[1] ?? k)}</em>`).join('')}</span>` : ''}</div>
 ${isFull(p) ? '' : `<p class="ft-sys">${busy(`f:${p.id}`) ? '자세한 프로필을 불러오는 중이에요' : '몇 마디 더 나누면 자세한 프로필이 열려요'}</p>`}${qa.join('')}${poll.length > 2 ? `<div class="ft-qa"><small>📊 ${esc(poll[0])}</small><span class="ft-tags">${poll.slice(1).map((o) => `<button class="ft-chip" data-act="quote" data-k="${esc(`${poll[0]} — ${o}`)}">${esc(o)}</button>`).join('')}</span></div>` : ''}${fr.length > 1 && fr[1] ? `<p class="ft-label">👥 ${esc(fr[0] || '지인')}의 한마디</p><p class="ft-note">${esc(fr[1])}</p>` : ''}
-${priv('prompts') ? lockNote('질문 답') : ''}${priv('vitals') ? lockNote('신상') : `<p class="ft-label">신상</p><div class="ft-vit">${grid([['하는 일', shc(p, 'job')], ['거리', p.km != null ? `${p.km}km` : ''], ...(vit.some(([, v]) => v) ? vit : [['키', p.height ? `${p.height}cm` : ''], ['재산', p.wealth ? ko(p.wealth) : '']]), ...cats(d).map((k) => [k.name, p.cx?.[k.id] ?? ''])])}</div>`}
+${priv('prompts') ? lockNote('질문 답') : ''}${priv('vitals') ? lockNote('신상') : `<p class="ft-label">신상</p><div class="ft-vit">${grid([['하는 일', shc(p, 'job')], ['거리', p.km != null ? `${p.km}km` : ''], ...(vit.some(([, v]) => v) ? vit : [['키', p.height ? `${p.height}cm` : ''], ['재산', p.wealth ? ko(p.wealth) : ''], ...(p.cardVit ?? [])]), ...cats(d).map((k) => [k.name, p.cx?.[k.id] ?? ''])])}</div>`}
 ${row('외모', shc(p, 'appear'))}${priv('likes') ? row('좋아하는 것', '🙈 비공개') : `${row('좋아하는 것', shc(p, 'likes'))}${row('싫어하는 것', shc(p, 'dislikes'))}`}${row('희망 상대', priv('ideal') ? '🙈 비공개' : shc(p, 'ideal'))}${row('제공', p.by)}${p.link ? `<a class="ft-line" href="${esc(p.link)}" target="_blank" rel="noopener noreferrer"><span>원본 봇카드</span><b>보러 가기</b><i>›</i></a>` : ''}
 ${p.open ? `<p class="ft-label">🔓 숨긴 정보</p><p class="ft-note">${esc(shc(p, 'info') || '적어 둔 게 없어요')}</p>${row('지금 연락 중', others(p, d) ? `나 말고 ${others(p, d)}명${others(p, d) < (p.talking ?? 0) ? ` (처음엔 ${p.talking}명)` : ''}` : '나뿐')}${row('예전 상대', shc(p, 'exes'))}` : !isFull(p) ? '' : `<button class="ft-cta lock" data-act="reveal" data-k="${p.id}">🔒 숨긴 정보 보기 · ${d.tickets ? '열람권' : ruby(COST.info)}</button><p class="ft-sys">진짜 이상형, 지금 몇 명과 연락 중인지, 예전 상대</p>`}`;
 }
@@ -3539,7 +3574,7 @@ function toggle(on = !ui.open) { ui.open = on; render(); if (on) seeMyPics(); if
 (function init() {
     const { eventSource, event_types } = ctx();
     eventSource.on(event_types.APP_READY, () => {
-        mount(); setStory(); badge(); ready = loadPack(); ready.then(() => packReady()).catch(() => { /* read again when needed */ }); try { localStorage.removeItem('fate_pack3'); localStorage.removeItem('fate_pack4'); } catch (e) { /* no storage */ }
+        mount(); setStory(); badge(); ready = loadPack(); ready.then(() => packReady()).catch(() => { /* read again when needed */ }); try { localStorage.removeItem('fate_pack3'); localStorage.removeItem('fate_pack4'); localStorage.removeItem('fate_pack5'); } catch (e) { /* no storage */ }
         try { const { SlashCommandParser, SlashCommand } = ctx(); for (const name of ['fling', 'fate']) SlashCommandParser.addCommandObject(SlashCommand.fromProps({ name, callback: () => { toggle(); return ''; }, helpString: '플링(소개팅 앱)을 열거나 닫아요.' })); } catch (e) { /* no slash commands */ }
     });
     eventSource.on(event_types.CHAT_CHANGED, () => { ui.bc = false; ui.bmenu = ''; ui.idEdit = false; ui.bcRef = null; ui.bcAsk = null; ui.bcT = ''; ui.bcTitle = ''; ui.bcTag = ''; ui.bcPoll = null; ui.bcTea = null; ui.bLim = 15; ui.bY = 0; ui.see19 = []; ui.cPh = false; ui.cPic = ''; ui.cLook = ''; ui.nsel = null; ui.note = ''; ui.post = ''; ui.reTo = null; ui.quote = ''; ui.who = ''; ui.prof = false; ui.album = false; ui.attPic = ''; ui.menu = ui.plus = ui.mOpen = ui.myOpen = false; ui.attach = ''; ui.match = ''; ui.edit = ''; ui.cedit = ''; ui.del = null; jobs.clear(); setStory(); clearPeek(); render(); badge(); if (ui.open) mend().then((c) => c && render()).then(koCatchUp).then((c) => c && render()).catch(() => {}); });
