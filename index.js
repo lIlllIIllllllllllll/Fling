@@ -783,7 +783,8 @@ function recycle(d) {
 }
 function dress(c, d) {
     const b = Number.isInteger(c.bot) && okBot(pack.bots[c.bot]) ? pack.bots[c.bot] : null, free = () => { const l = pack.pics.filter((x) => okPic(x) && !(d.usedPics ?? []).includes(x.file)), ok = l.filter((x) => !(x.keys ?? []).some((k) => (d.want?.off ?? []).includes(k))); return some(ok.length ? ok : l, 1)[0] ?? null; };
-    let p = b?.file || b?.pic ? { file: b.face || b.file || b.pic, by: b.by, own: true } : Number.isInteger(c.pic) && okPic(pack.pics[c.pic]) ? pack.pics[c.pic] : null;
+    const offPic = (x) => (x?.keys ?? []).some((k) => (d.want?.off ?? []).includes(k));   // the AI may name a picture it was not offered: one with a look I am put off by is refused
+    let p = b?.file || b?.pic ? { file: b.face || b.file || b.pic, by: b.by, own: true } : Number.isInteger(c.pic) && okPic(pack.pics[c.pic]) && !offPic(pack.pics[c.pic]) ? pack.pics[c.pic] : null;
     if (!b && (!p?.file || (d.usedPics ?? []).includes(p.file))) p = free();   // no pick, or one already taken: any picture still unused
     if (b) { c.name = b.name; if (b.orient) c.orient = b.orient; if (b.pos) c.pos = b.pos; if (b.file) c.botFile = b.file; if (b.pics?.length) c.pics = b.pics.map(fileUrl); if (b.by) c.by = b.by; if (/^https?:\/\//.test(b.link ?? '')) c.link = b.link; }
     if (p?.file && (p.own || !(d.usedPics ?? []).includes(p.file))) { c.img = fileUrl(p.file); if (p.by) c.by = p.by; if (p.name) c.name = p.name; if (p.faces) c.faces = true; if (!p.own) (d.usedPics ??= []).push(p.file); }
@@ -1215,7 +1216,7 @@ async function showBots(d) {
 }
 // now and then one of the men I passed on shows up among the new ones
 function comeBack(d) {
-    const pool = (d.passed ?? []).filter((x) => !Object.values(d.people).some((p) => p.name === x.name) && !blockedBy(d, x)); if (!pool.length || Math.random() > .4) return;
+    const pool = (d.passed ?? []).filter((x) => !Object.values(d.people).some((p) => p.name === x.name) && !blockedBy(d, x) && !looksOf(x).some((k) => (d.want?.off ?? []).includes(k)) && !(d.want?.off ?? []).includes(x.type)); if (!pool.length || Math.random() > .4) return;
     const c = pool[Math.floor(Math.random() * pool.length)]; d.passed = d.passed.filter((x) => x !== c);
     const c2 = { ...c, again: true }; if (!c2.liked) likeRoll(c2, d); d.deck.splice(1 + Math.floor(Math.random() * d.deck.length), 0, c2);
 }
@@ -1453,7 +1454,7 @@ const sharedHob = (p, d) => (hid(d, 'hobby') ? [] : (p.hobbies ?? []).filter((k)
 const hobEn = (ks) => (ks ?? []).map((k) => HOBBY.find((x) => x[0] === k)?.[2]).filter(Boolean);
 function manText(p, d) {
     const u = myName();
-    return `Setting: ${worldOr(d)}. Fling there: ${(sameMode(d) && d.app?.what) || 'a dating app'}.
+    return `Setting: ${String(worldOr(d)).replace(/\.\s*$/, '')}. Fling there: ${(sameMode(d) && d.app?.what) || 'a dating app'}.
 You: ${p.name}${p.age ? `, ${p.age}` : ''}${p.job ? `, ${p.job}` : ''}${p.wealth ? `, means: ${p.wealth}` : ''}; your ${tierEn(Number(p.rating) || handleScore(p.name))}. ${p.core}${p.wants || p.wish ? ` On Fling for: ${[wishOf(p.wish)?.[2], p.wants].filter(Boolean).join('; ')}.` : ''}${sheetText(p)}${orientText(p, d)}${posText(p, d)}${catLine(p, d) ? `\nAlso on your profile: ${catLine(p, d)}.` : ''}${crossOn() && p.crossed ? `\nYou and ${u} have crossed paths before without talking: ${p.crossed}.` : ''}${p.viewed ? `\nYou had looked at ${u}'s profile before you two matched, and Fling showed ${u} that you did.` : ''}${shared(p, d).length ? `\nFling told you both that your secret desires fit: ${shared(p, d).map((k) => (FITS[k] ? `you want ${desEn(k)}, ${u} wants ${desEn(FITS[k])}` : `both of you want ${desEn(k)}`)).join('; ')}. Neither of you sees the other's other secret choices.` : ''}${p.night ? '\nThis chat is set to Tonight Only: Fling deletes it by morning, and you both know it. No tomorrow and no strings, so there is no point holding back.' : ''}${p.cold ? `\nYou never liked ${u} back on Fling; ${u} paid to reach you anyway. You owe them nothing and start out a little reserved.` : ''}${p.memo ? `\nWhat you remember of the two of you from before this stretch of the thread: ${p.memo}` : ''}
 Your profile line: ${p.bio}${p.km != null ? `\nFling shows ${u} that you are ${p.km} km away.` : ''}${(() => { const l = String(p.prompts ?? '').split('\n'), qa = []; for (let k = 0; k + 1 < l.length; k += 2) qa.push(`${l[k]} — ${l[k + 1]}`); return qa.length && !(p.private ?? []).includes('prompts') ? `\nYour answers on your profile, which ${u} can read: ${qa.join(' / ')}` : ''; })()}${p.poll ? (() => { const l = String(p.poll).split('\n').filter(Boolean); return l.length > 1 ? `\nThe poll on your profile: ${l[0]} (${l.slice(1).join(' / ')})` : ''; })() : ''}${p.friend ? `\nWhat a friend wrote about you on your profile: ${cut(String(p.friend), 300)}` : ''}${(p.private ?? []).length ? `\nYou keep these off your public profile on purpose: ${p.private.map((k) => ({ vitals: 'your personal details', prompts: 'your profile answers', likes: 'what you like and dislike', ideal: 'what you want in a partner' })[k]).join(', ')}. You may tell ${myName()} in your own time, once you trust them.` : ''}
 Your traits: ${list(p.tags)}${p.type ? `; type: ${p.type}` : ''}.${hobEn(p.hobbies).length ? ` Interests on your profile: ${hobEn(p.hobbies).join(', ')}${hobEn(sharedHob(p, d)).length ? `; Fling shows that ${u} lists ${hobEn(sharedHob(p, d)).join(', ')} too` : ''}.` : ''} You are drawn to: ${list(p.on)}. You are put off by: ${list(p.off)}.
