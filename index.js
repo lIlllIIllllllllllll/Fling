@@ -858,6 +858,33 @@ JSON: {"world":"one English sentence naming the setting and era","app":{"what":"
 }
 // test view: the donated characters straight from their card files, no AI involved
 const botCard = (b, i) => Object.assign(norm({ name: b.name, age: b.age, job: b.job, km: 1 + Math.floor(Math.random() * 9), bio: b.notes, core: b.brief }, i), { img: fileUrl(b.face || b.file), botFile: b.file, ...(b.orient ? { orient: b.orient } : {}), ...(b.ko ? { v: { ...b.ko } } : {}), ...(b.pics?.length ? { pics: b.pics.map(fileUrl) } : {}), mine: true, liked: true, shown: true, ...(b.by ? { by: b.by } : {}), ...(b.link ? { link: b.link } : {}) });
+// 🏆 Fling's weekly popularity ranking: no AI call, just a fresh random draw each Fling week from the donated men and the best-rated men on Fling.
+// Ranked men turn up now and then among new cards; they are hard to get (the lower my tier, the harder), and they know they are ranked.
+const weekOf = (d) => Math.floor(now(d) / (7 * DAY));
+const RANK_LIKE = { stone: .04, bronze: .07, silver: .11, gold: .18, dia: .28 };
+function ranking(d) {
+    if (!d) return [];
+    if (d.rank?.wk === weekOf(d) && d.rank.list?.length) return d.rank.list;
+    const bots = pack.bots.filter((b) => !b.lib && okBot(b) && b.name).sort(() => Math.random() - .5).slice(0, 7).map((b) => ({ bot: b.file, name: b.name, en: b.cardName || b.name, age: b.age }));
+    const fling = menOnFling(d).filter((m) => (Number(m.rating) || 0) >= 4.4 && !bots.some((x) => x.name === m.name)).sort(() => Math.random() - .5).slice(0, 10 - bots.length).map((m) => ({ id: m.id, name: nm(m), en: m.name, age: m.age }));
+    const list = [...bots, ...fling].sort(() => Math.random() - .5).slice(0, 10).map((x, i) => ({ ...x, n: i + 1 }));
+    d.rank = { wk: weekOf(d), list }; save(); return list;
+}
+const rankFor = (d, c) => ranking(d).find((x) => (c.botFile && x.bot === c.botFile) || (x.id && x.id === c.id) || x.en === c.name)?.n ?? 0;
+// a ranked donated man as a card: not the easy donated-browse card, but a hard one
+function rankCard(d, x) {
+    const b = pack.bots.find((y) => y.file === x.bot); if (!b) return null;
+    const c = botCard(b, 0); delete c.mine; c.shown = false; c.rank = x.n; c.rating = 4.8 + Math.random() * .2;
+    c.liked = intoMe(c, d) && Math.random() < (RANK_LIKE[myTier(d)] ?? .05) + .08 * Math.max(0, fitOf(c, d));
+    return c;
+}
+// now and then, among new cards, one ranked man who is not around yet
+function rankDrop(d) {
+    if (d.royal || Math.random() > .2) return;
+    const here0 = (x) => [...d.deck, ...(d.passed ?? []), ...Object.values(d.people)].some((c) => (x.bot && c.botFile === x.bot) || (x.id && c.id === x.id));
+    const x = ranking(d).filter((y) => y.bot && !here0(y))[0]; if (!x) return;
+    const c = rankCard(d, x); if (c) d.deck.splice(1 + Math.floor(Math.random() * Math.max(1, d.deck.length)), 0, c);
+}
 // a donated card added after I looked through them comes to the front of that deck on its own
 async function freshBots(d) {
     if (!d.deck.some((c) => c.mine && /^bots\//.test(c.botFile ?? ''))) return false;
@@ -871,7 +898,8 @@ async function freshBots(d) {
 async function showBots(d) {
     await packReady();
     const have = new Set(Object.values(d.people).map((p) => p.botFile));
-    d.deck = pack.bots.filter((b) => !b.lib && okBot(b) && !have.has(b.file)).reverse().map(botCard);   // the newest donations first
+    // the newest donations first; this week's ranked men among them stay hard to get even here
+    d.deck = pack.bots.filter((b) => !b.lib && okBot(b) && !have.has(b.file)).reverse().map((b, i) => { const x = ranking(d).find((y) => y.bot === b.file); return (x && rankCard(d, x)) || botCard(b, i); });
     d.botsSeen = pack.bots.filter((b) => !b.lib).map((b) => b.file);
     await showCards(d.deck);
     if (!d.deck.length) toast('보여 줄 봇카드가 없어요');
@@ -922,7 +950,7 @@ async function findPeople() {
     if (!d.judge) { ui.view = 'me'; ui.edit = 'judge'; toast('🧐 프로필 심사를 먼저 받아 주세요'); return render(); }
     const free = findsLeft(d) > 0; if (!free && d.rubies < COST.find) return toast('오늘 무료 찾기를 다 썼어요. 루비가 모자라요');
     const job = begin('find'), cid = here(); render();
-    try { const cards = await gen(5, d.royal ? '' : d.boost || evOn('more', d) ? 'two or three more men' : cfg().welcome ? 'zero to two more men' : ''); d.boost = false; if (cards.length) { d.deck = cards; comeBack(d); if (free) d.finds.n++; else d.rubies -= COST.find; } else toast('사람을 못 찾았어요. 한 번 더 눌러 주세요.'); }
+    try { const cards = await gen(5, d.royal ? '' : d.boost || evOn('more', d) ? 'two or three more men' : cfg().welcome ? 'zero to two more men' : ''); d.boost = false; if (cards.length) { d.deck = cards; comeBack(d); rankDrop(d); if (free) d.finds.n++; else d.rubies -= COST.find; } else toast('사람을 못 찾았어요. 한 번 더 눌러 주세요.'); }
     catch (e) { toast(`못 찾았어요: ${e?.message ?? e}`); }
     done('find', job); ui.more = false; if (here() === cid) save(); render(); badge();
 }
@@ -1108,7 +1136,7 @@ You: ${p.name}${p.age ? `, ${p.age}` : ''}${p.job ? `, ${p.job}` : ''}${p.wealth
 Your profile line: ${p.bio}${p.km != null ? `\nFling shows ${u} that you are ${p.km} km away.` : ''}${(() => { const l = String(p.prompts ?? '').split('\n'), qa = []; for (let k = 0; k + 1 < l.length; k += 2) qa.push(`${l[k]} — ${l[k + 1]}`); return qa.length && !(p.private ?? []).includes('prompts') ? `\nYour answers on your profile, which ${u} can read: ${qa.join(' / ')}` : ''; })()}${p.poll ? (() => { const l = String(p.poll).split('\n').filter(Boolean); return l.length > 1 ? `\nThe poll on your profile: ${l[0]} (${l.slice(1).join(' / ')})` : ''; })() : ''}${p.friend ? `\nWhat a friend wrote about you on your profile: ${cut(String(p.friend), 300)}` : ''}${(p.private ?? []).length ? `\nYou keep these off your public profile on purpose: ${p.private.map((k) => ({ vitals: 'your personal details', prompts: 'your profile answers', likes: 'what you like and dislike', ideal: 'what you want in a partner' })[k]).join(', ')}. You may tell ${myName()} in your own time, once you trust them.` : ''}
 Your traits: ${list(p.tags)}${p.type ? `; type: ${p.type}` : ''}.${hobEn(p.hobbies).length ? ` Interests on your profile: ${hobEn(p.hobbies).join(', ')}${hobEn(sharedHob(p, d)).length ? `; Fling shows that ${u} lists ${hobEn(sharedHob(p, d)).join(', ')} too` : ''}.` : ''} You are drawn to: ${list(p.on)}. You are put off by: ${list(p.off)}.
 ${p.openSaid ? `On Fling's board you once wrote openly, under your own profile: "${p.openSaid}". ${u} opened your profile from there.\n` : ''}${p.mid ? `On Fling's anonymous board you post as "${p.mid}"; you wrote there: "${p.midT}". ${u} found your real profile ${p.midVia === 'note' ? 'when you showed it in blind notes' : "through Fling's Midnight Card"}, so they ${p.midVia === 'note' ? 'know' : 'may know'} that was you.\n` : p.alt ? `On Fling's anonymous board you sometimes post as "${p.alt.h}", and nobody knows it is you; you wrote there: "${p.alt.t}". You may let it slip or own up to it when it fits.\n` : ''}${p.blind ? `You first talked to ${u} anonymously (${p.blind === 'surf' ? 'on Surf' : 'in blind notes on the board'})${p.msgs.filter((m) => !m.sys).length - (p.blindN ?? 0) < 6 ? '; you both just agreed to reveal profiles, so you see their name and profile for the first time' : ' and later agreed to reveal profiles'}.\n` : ''}${u}'s profile: ${meLine(d)}.${relMan(p, d)} Tiers, exactly: yours is ${tierWord(Number(p.rating) || handleScore(p.name))}, ${u}'s is ${d.judge ? tierWord(d.judge.score) : 'none yet'}; never swap them. That and this thread are all you know about ${u}${p.status === 'story' ? '' : '; you have never met'}.${p.status === 'story' ? storySeen(p) : ''}
-${d.royal === p.id ? `You and ${u} are in a Royal Match: exclusive, neither of you texts anyone else on Fling.` : others(p, d) ? `You are texting ${others(p, d)} other${others(p, d) === 1 ? '' : 's'} on Fling as well${others(p, d) < (p.talking ?? 0) ? ` (fewer than before: ${u} has been taking up more of your attention)` : ''}; ${u} may be too.` : `You have stopped texting anyone else on Fling: ${u} has all your attention now, though nothing exclusive has been said; ${u} may still be texting others.`}
+${rankFor(d, p) ? `You are #${rankFor(d, p)} on Fling's popularity ranking this week: used to attention and more likes than you can answer, so you are choosy, and that you and ${u} (${d.judge ? tierWord(d.judge.score) : 'no tier yet'}) matched is something you notice and may tease about. ` : ''}${d.royal === p.id ? `You and ${u} are in a Royal Match: exclusive, neither of you texts anyone else on Fling.` : others(p, d) ? `You are texting ${others(p, d)} other${others(p, d) === 1 ? '' : 's'} on Fling as well${others(p, d) < (p.talking ?? 0) ? ` (fewer than before: ${u} has been taking up more of your attention)` : ''}; ${u} may be too.` : `You have stopped texting anyone else on Fling: ${u} has all your attention now, though nothing exclusive has been said; ${u} may still be texting others.`}
 ${p.my != null ? `How into you ${u} is right now: ${p.my}/100${p.myD ? ` — ${p.myD > 0 ? `up ${p.myD}` : `down ${-p.myD}`} since your last text: something just ${p.myD > 0 ? 'warmed' : 'cooled'} on their side, and it shows in how they text now` : ''}. You never see this number; you only pick it up from how they text, the way people do.\n` : ''}How much you like ${u} so far: ${p.like}/100 (0 = ${cfg().leave ? 'about to leave' : 'cold and barely bothering, though you stay'}, ${cfg().eventAt} = you want to meet in person, 100 = smitten).`;
 }
 // a man who is in the story reads its latest turns, so his texts follow what really happened when they met
@@ -1772,7 +1800,7 @@ The board is where Fling's users post without names: confessions, rants about ba
 ${boardVoice()} Comments under posts are mostly one-liners.
 ${BOARD_MIX}${first ? `
 The user is opening the board for the first time, but it is an old, busy board: these posts went up over the last day or so, a few of them already popular, and the regulars clearly know each other and the board's running jokes.` : ''}
-Men on Fling lately, whose cards everyone has been swiping on: ${list(hot)}. Only one or two posts are about one of them by name — gushing over a hot one, a date that went well or badly, a warning, a sighting around town, a fight in the comments over who saw him first — written by other users who matched or met him. All the other posts are about people who are not on that list at all (unnamed dates, exes, strangers, the writers themselves) and about life on the app in general. No post ever mentions ${u}.
+Men on Fling lately, whose cards everyone has been swiping on: ${list(hot)}.${ranking(d).length ? ` Fling's weekly popularity ranking, which the board loves to argue about (rigged, deserved, who they matched): ${ranking(d).slice(0, 5).map((x) => `#${x.n} ${x.en}`).join(', ')}.` : ''} Only one or two posts are about one of them by name — gushing over a hot one, a date that went well or badly, a warning, a sighting around town, a fight in the comments over who saw him first — written by other users who matched or met him. All the other posts are about people who are not on that list at all (unnamed dates, exes, strangers, the writers themselves) and about life on the app in general. No post ever mentions ${u}.
 At most one post, and often none, is written openly by one of those men himself, under his own name (bragging, venting, asking for advice, looking for someone): give it "by": his exact name; every other post has "by": null and an invented handle.
 ${mem.length ? `What has been on the board lately — everyone here has read it, best posts and team notices most of all (never repeat a post; some new posts and comments may follow up on these, quote them, argue about them, mock or defend their writers, post an update, or say what happened next):\n${boardMemN(mem)}` : 'The board was quiet until now.'}
 Regulars use every tool the board has, the way people on a real board do: ${mem.length ? `now and then a post quotes one of those earlier posts to answer, mock or build on it ("ref": {"p": its P-number, "kind": "quote"}), and now and then the writer of one of them comes back under the same handle with an update or a Part 2 ("ref": {"p": its P-number, "kind": "part"}); every other post has "ref": null. ` : ''}${all.length ? 'Now and then a post is an "Any tea?" asking whether anyone knows one of the men on Fling: "tag": "tea", "tea": his exact name (else "tea": null); comments under it that tell something about him carry "flag": "red" or "green". ' : ''}Comments point at earlier comments with >>number, quote a line back, tag someone with @handle, and now and then carry a photo ("photo": what it shows, else null).${cfg().jaduCmt ? ' Like attracts like: each post\'s comments come mostly from people it draws — fellow 자두 under a "jadu" post, people with their own dates under a review, the same grudge under a vent, the horny under a 19 post — plus a few outsiders who judge.' : ''}
@@ -2373,7 +2401,7 @@ function meetView(d) {
     const c = d.deck[0];
     if (!c) return `<div class="ft-empty">${HEARTS(false)}<h3>오늘은 누구랑 이어질까</h3><p>${d.app?.what ? esc(d.app.v ?? d.app.what) : '이 세계의 사람들을 만나 보세요'}</p>${d.judge ? `<button class="ft-cta wide" data-act="find">새 사람 찾기${findsLeft(d) ? '' : ` · ${ruby(COST.find)}`}</button><small class="ft-left">${findsLeft(d) ? `오늘 무료 ${findsLeft(d)}번 남음` : '오늘 무료 찾기를 다 썼어요'}</small>` : '<button class="ft-cta wide" data-act="need-judge">🧐 프로필 심사 받고 시작하기</button><small class="ft-left">심사를 받아야 새 사람을 찾을 수 있어요</small>'}<button class="ft-chip" data-act="bots">🎁 기부 캐릭터 둘러보기 · AI 호출 없음</button>${d.undo ? '<button class="ft-quiet" data-act="rewind">↩ 방금 넘긴 사람 다시 보기</button>' : ''}</div>`;
     const deal = ui.dealt; ui.dealt = false;
-    return `<div class="ft-deck">${d.deck[1] ? `<div class="ft-under">${pic(d.deck[1])}</div>` : ''}<div class="ft-card${ui.more ? ' more' : ''}${deal ? ' deal' : ''}" data-key="card-${esc(d.deck[0]?.id ?? '')}" data-act="more">${pic(c, false, false, phAt(c))}${phBar(c)}<span class="ft-flags">${c.shown ? '<em class="like">💗 나를 좋아해요</em>' : ''}${c.lucky ? '<em>✨ 운명</em>' : ''}${c.again ? '<em>🔁 또 만났어요</em>' : ''}</span><span class="ft-rank on-pic">${gemTag(c)}<em>💞 ${compatOf(c, d)}%</em>${oriTag(c, d)}</span><div class="ft-info"><b>${esc(nm(c))}${c.age ? `, <small>${esc(c.age)}</small>` : ''}</b><span>${esc(where(c))}</span>${crossTag(c)}${wishTag(c, d)}<p>${esc(shc(c, 'bio'))}</p>${tagRow(c, d)}</div></div></div>
+    return `<div class="ft-deck">${d.deck[1] ? `<div class="ft-under">${pic(d.deck[1])}</div>` : ''}<div class="ft-card${ui.more ? ' more' : ''}${deal ? ' deal' : ''}" data-key="card-${esc(d.deck[0]?.id ?? '')}" data-act="more">${pic(c, false, false, phAt(c))}${phBar(c)}<span class="ft-flags">${c.shown ? '<em class="like">💗 나를 좋아해요</em>' : ''}${c.lucky ? '<em>✨ 운명</em>' : ''}${c.again ? '<em>🔁 또 만났어요</em>' : ''}${rankFor(d, c) ? `<em class="rk" data-tip="플링 이번 주 인기 랭킹이에요. 인기가 많아서 쉽게 이어지지 않아요">🏆 인기 ${rankFor(d, c)}위</em>` : ''}</span><span class="ft-rank on-pic">${gemTag(c)}<em>💞 ${compatOf(c, d)}%</em>${oriTag(c, d)}</span><div class="ft-info"><b>${esc(nm(c))}${c.age ? `, <small>${esc(c.age)}</small>` : ''}</b><span>${esc(where(c))}</span>${crossTag(c)}${wishTag(c, d)}<p>${esc(shc(c, 'bio'))}</p>${tagRow(c, d)}</div></div></div>
 ${ui.zap ? `<form class="ft-send zap" data-act="zap-send"><button type="button" class="ft-plus on" data-act="zap" aria-label="취소">✕</button><input placeholder="⚡ 한마디 붙이기 (안 써도 돼요)" autocomplete="off"><button aria-label="슈퍼 라이크 보내기">⚡</button></form>` : ''}<div class="ft-btns${ui.zap ? ' hide' : ''}">${d.undo ? '<button data-act="rewind" aria-label="되돌리기" title="방금 넘긴 사람 다시 보기">↩</button>' : ''}<button class="no" data-act="pass" aria-label="넘기기">✕</button><button class="zap" data-act="zap" aria-label="슈퍼 라이크" title="슈퍼 라이크 · 루비 ${COST.zap} · 무조건 이어져요">⚡</button><button class="yes" data-act="heart" aria-label="좋아요">♥</button><button data-act="card-keep" data-k="${c.id}" aria-label="카드 저장" title="카드 저장 · 다른 챗에서도 불러올 수 있어요">💾</button><button data-act="cedit" data-k="${c.id}" aria-label="카드 수정" title="카드 · 사진 수정 · 다시 안 뜨게">✏️</button></div>${isWide() ? peek(c, d) : ''}`;
 }
 // on the card only a set label shows; the profile always says it
@@ -2592,6 +2620,11 @@ function bTabs(d, cur) {
     const n = Object.keys(d.notes ?? {}).length;
     return `<div class="ft-btabs">${t.map(([k, l, tip], i) => `<button class="${cur === k ? 'on' : ''}${i > 1 ? ' tip-r' : ''}" data-act="btab" data-k="${k}" data-tip="${tip}">${l}</button>`).join('')}<button class="tip-r${cur === 'inbox' ? ' on' : ''}" data-act="view" data-k="inbox" data-tip="쪽지함 · 블라인드 쪽지">✉️${n ? ` ${n}` : ''}${noteUnread(d) ? '<i class="ft-dot"></i>' : ''}</button></div>`;
 }
+// 🏆 this week's ranking: tap a name to see him
+function bRank(d) {
+    const l = ranking(d);
+    return `<div class="ft-bset"><p class="ft-label" data-tip="플링 시간으로 일주일마다 새로 뽑혀요. 랭킹 남자는 가끔 만나기에 섞여 나오고, 쉽게 이어지지 않아요">🏆 이번 주 인기 랭킹</p>${l.length ? l.map((x) => `<button class="ft-line" data-act="rank-open" data-k="${x.n}"><span><b class="ft-rkn">${x.n}</b> ${esc(x.name)}${x.age ? ` <small>${esc(x.age)}</small>` : ''}</span><i>›</i></button>`).join('') : '<p class="ft-sys">아직 랭킹이 없어요</p>'}</div>`;
+}
 // 🎛 the board's own settings, right on the board: its mood, the popular cut, 자두 comments
 function bSet(d) {
     const s = cfg();
@@ -2609,7 +2642,7 @@ function boardView(d) {
     const tabs = bTabs(d, tab);
     const hid = d.gemHide, me = { me: true };
     if (!handleSet(d)) ui.idEdit = true;
-    const idRow = `<div class="ft-bidrow"><button class="ft-bid" data-act="b-idset" data-tip="내 게시판 아이디 · 눌러서 바꾸거나 티어를 숨겨요">${boardGem(me, d)}<b class="ft-h" style="--h:${hue(myHandle(d))}">${esc(myHandle(d))}</b><small>★ ${karma(d)}</small></button><button class="ft-bsetb tip-r${ui.bset ? ' on' : ''}" data-act="bset" data-tip="커뮤 분위기 · 인기 컷 · 댓글">🎛</button>${ui.bset ? bSet(d) : ''}${ui.idEdit ? `<div class="ft-bidset"><label class="ft-field"><span data-tip="익명 글 · 댓글에 이 아이디가 붙어요">🪪 게시판 아이디</span><input data-handle value="${esc(ui.newH ?? myHandle(d))}" maxlength="20" autocomplete="off"></label><button class="ft-chip on" data-act="h-set" data-tip="${handleSet(d) ? '바꾸면 다들 새 사람으로 알아요. 예전 글은 예전 아이디로 남고, ★ 점수도 처음부터예요' : '처음 한 번은 무료예요. 나중에 바꾸려면 루비가 들어요'}">${handleSet(d) ? `바꾸기 · ${ruby(COST.handle)}` : '이 아이디로 시작'}</button><button class="ft-chip tip-r${hid ? '' : ' on'}" data-act="b-gemhide" data-tip="${hid ? '숨기면 다들 궁금해하고 「까 봐」 해요' : d.judge ? '티어 보석이 아이디 옆에 보여요' : '심사 전이라 회색 보석(탈락)이 붙어요'}">${hid ? '🔒 티어 숨김' : '💎 티어 보임'}</button></div>` : ''}</div>`;
+    const idRow = `<div class="ft-bidrow"><button class="ft-bid" data-act="b-idset" data-tip="내 게시판 아이디 · 눌러서 바꾸거나 티어를 숨겨요">${boardGem(me, d)}<b class="ft-h" style="--h:${hue(myHandle(d))}">${esc(myHandle(d))}</b><small>★ ${karma(d)}</small></button><button class="ft-bsetb rk tip-r${ui.brank ? ' on' : ''}" data-act="brank" data-tip="이번 주 인기 랭킹">🏆</button><button class="ft-bsetb tip-r${ui.bset ? ' on' : ''}" data-act="bset" data-tip="커뮤 분위기 · 인기 컷 · 댓글">🎛</button>${ui.brank ? bRank(d) : ''}${ui.bset ? bSet(d) : ''}${ui.idEdit ? `<div class="ft-bidset"><label class="ft-field"><span data-tip="익명 글 · 댓글에 이 아이디가 붙어요">🪪 게시판 아이디</span><input data-handle value="${esc(ui.newH ?? myHandle(d))}" maxlength="20" autocomplete="off"></label><button class="ft-chip on" data-act="h-set" data-tip="${handleSet(d) ? '바꾸면 다들 새 사람으로 알아요. 예전 글은 예전 아이디로 남고, ★ 점수도 처음부터예요' : '처음 한 번은 무료예요. 나중에 바꾸려면 루비가 들어요'}">${handleSet(d) ? `바꾸기 · ${ruby(COST.handle)}` : '이 아이디로 시작'}</button><button class="ft-chip tip-r${hid ? '' : ' on'}" data-act="b-gemhide" data-tip="${hid ? '숨기면 다들 궁금해하고 「까 봐」 해요' : d.judge ? '티어 보석이 아이디 옆에 보여요' : '심사 전이라 회색 보석(탈락)이 붙어요'}">${hid ? '🔒 티어 숨김' : '💎 티어 보임'}</button></div>` : ''}</div>`;
     if (tab === 'noti') { for (const n of d.bnoti ?? []) n.read = true; return { body: `${tabs}${idRow}${bNoti(d)}` }; }
     const pin = d.board.filter((p) => p.notice), rest = d.board.filter((p) => !p.notice);
     const list = tab === 'hot' ? [...pin, ...rest.filter((p) => heat(p, d) >= hotCut()).sort((a, b) => heat(b, d) - heat(a, d))] : tab === 'saved' ? rest.filter((p) => p.saved) : [...pin, ...rest.sort((a, b) => (b.at ?? 0) - (a.at ?? 0))];
@@ -2989,7 +3022,18 @@ function onClick(e) {
     else if (act === 'm-open') { ui.mOpen = !ui.mOpen; ui.menu = ui.myOpen = false; }
     else if (act === 'm-claim' || act === 'm-pass') { ui.menu = false; return missionClaim(k, act === 'm-pass'); }
     else if (act === 'date-yes' || act === 'date-no') return dateAnswer(ui.who, k, act === 'date-yes');
-    else if (act === 'bset') ui.bset = !ui.bset;
+    else if (act === 'bset') { ui.bset = !ui.bset; ui.brank = false; }
+    else if (act === 'brank') { ui.brank = !ui.brank; ui.bset = false; }
+    else if (act === 'rank-open') {
+        const x = ranking(d).find((y) => y.n === Number(k)); if (!x) return;
+        if (d.royal) return toast('로얄매칭 중이라 다른 사람 프로필은 못 열어요');
+        const live = Object.values(d.people).find((q) => q.status !== 'gone' && ((x.bot && q.botFile === x.bot) || (x.id && q.id === x.id)));
+        if (live) { ui.view = 'talk'; ui.who = live.id; ui.prof = true; ui.brank = false; return render(); }
+        let c = [...d.deck, ...(d.passed ?? [])].find((q) => (x.bot && q.botFile === x.bot) || (x.id && q.id === x.id));
+        if (!c && x.bot) c = rankCard(d, x);
+        if (!c) return toast('지금은 프로필을 볼 수 없어요');
+        d.deck = [c, ...d.deck.filter((q) => q.id !== c.id)]; d.passed = (d.passed ?? []).filter((q) => q.id !== c.id); ui.view = 'meet'; ui.more = true; ui.brank = false; save();
+    }
     else if (act === 'hide-date') { cfg().hideDate = k === '1'; saveCfg(); }
     else if (act === 'h-set') {
         const v = String(ui.newH ?? $('fate')?.querySelector('[data-handle]')?.value ?? '').replace(/\s+/g, '_').replace(/[<>"']/g, '').trim().slice(0, 20), first = !handleSet(d);
