@@ -1366,3 +1366,9 @@
 
 /* 🎉 a hard one, won */
 #fate .ft-hardwon { margin-top: -4px; font-size: .85em; font-weight: 800; color: var(--pink, #ff4f8b); }
+/* ⚡ 플링 세팅 */
+#fate .ft-setup { width: 100%; max-width: 380px; margin: 0 auto; align-items: stretch; text-align: left; }
+#fate .ft-setup h3, #fate .ft-setup > .ft-sys { text-align: center; }
+#fate .ft-setup .ft-label { margin: 6px 0 0; }
+#fate .ft-setup .ft-chips { justify-content: flex-start; }
+#fate .ft-setup > button { align-self: center; }

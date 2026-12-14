@@ -44,15 +44,16 @@ const wishOf = (k) => WISH.find((w) => w[0] === k);
 // 🤫 secret desires: chosen privately, shown only where both chose the same
 // 🏳️ whom he is into: set only when his profile or card says it outright; everyone else is left unset
 const ORIENT = [['straight', '이성애', 'straight, only into women'], ['gay', '동성애', 'gay, only into men'], ['bi', '양성애', 'bisexual, into women and men'], ['open', '미정', 'has never put a label on it']];
-const mySex = (d) => (d?.me?.sex === 'm' ? 'm' : 'f');
+const mySex = (d) => ((d?.me?.sex ?? cfg().sex) === 'm' ? 'm' : 'f');
+const myPos = (d) => d?.me?.pos ?? (cfg().pos || '');
 // 🛏 who leads in bed (왼 = top, 른 = bottom): set from the donor list or my profile, used only with orientations shown
 const POS = [['top', '왼', 'the top'], ['bottom', '른', 'the bottom'], ['switch', '리버스', 'a switch, happy either way']];
 const posOf = (x) => ({ 왼: 'top', 공: 'top', top: 'top', 른: 'bottom', 수: 'bottom', bottom: 'bottom', 리버스: 'switch', 리버시블: 'switch', switch: 'switch' })[String(x ?? '').trim().toLowerCase()] ?? '';
 // both wanting the same fixed side is a mismatch; a switch fits anyone
-const posClash = (c, d) => !!(c.pos && d.me.pos && c.pos !== 'switch' && d.me.pos !== 'switch' && c.pos === d.me.pos);
+const posClash = (c, d) => !!(c.pos && myPos(d) && c.pos !== 'switch' && myPos(d) !== 'switch' && c.pos === myPos(d));
 function posText(p, d) {
     if (!oriOn() || !p.pos) return '';
-    const u = myName(), me = POS.find((x) => x[0] === d.me.pos), o = POS.find((x) => x[0] === p.pos);
+    const u = myName(), me = POS.find((x) => x[0] === myPos(d)), o = POS.find((x) => x[0] === p.pos);
     if (posClash(p, d)) return `\nIn bed you are ${o[2]}, and ${u} wants to be ${me[2]} too. That does not fit, and you know it: it is a real sticking point you tease about, haggle over or balk at, as your nature would; it is not settled just because ${u} pushes.`;
     return `\nIn bed you are ${o[2]}.${me && me[0] !== 'switch' ? ` ${u} wants to be ${me[2]}, which suits you.` : ''}`;
 }
@@ -67,7 +68,7 @@ function orientText(p, d) {
     if (!oriOn()) return '';
     const u = myName(), me = mySex(d) === 'm' ? 'a man' : 'a woman', o = ORIENT.find((x) => x[0] === p.orient);
     if (!intoMe(p, d)) return `\nYou are ${o[2]}, and ${u} is ${me}, so romance with ${u} is off the table for you. You do not flirt. The first time it matters, say so plainly and kindly, with no disgust and no lecture; if ${u} is good company, you can still become friends.`;
-    if ((p.orient ?? 'open') === 'open') return mySex(d) === 'm' && d.me.sex ? `\nYou have never put a label on whom you are into, and ${u} is a man, which may be new for you: hesitate, get curious or simply go with it, as your nature would.` : '';
+    if ((p.orient ?? 'open') === 'open') return mySex(d) === 'm' && (d.me.sex ?? cfg().sex) ? `\nYou have never put a label on whom you are into, and ${u} is a man, which may be new for you: hesitate, get curious or simply go with it, as your nature would.` : '';
     return `\nYou are ${o[2]}.`;
 }
 const DESIRES = [['lead', '리드하기', 'taking the lead'], ['led', '리드당하기', 'being led'], ['tease', '애태우기', 'teasing the other slowly'], ['teased', '애태워지기', 'being teased slowly'], ['praising', '칭찬해주기', 'giving praise'], ['praise', '칭찬받기', 'being praised'], ['rough', '거칠게 하기', 'being rough with the other'], ['roughed', '거칠게 당하기', 'being handled roughly'], ['order', '명령하기', 'giving orders'], ['ordered', '명령받기', 'taking orders'], ['own', '소유하기', 'being possessive, claiming the other as theirs'], ['owned', '소유당하기', 'being claimed and possessed'], ['care', '돌봐주기', 'pampering and taking care of the other'], ['cared', '돌봄받기', 'being pampered and taken care of'], ['punish', '벌주기', 'handing out playful punishments'], ['punished', '벌받기', 'being playfully punished'], ['tie', '묶기', 'tying the other up'], ['tied', '묶이기', 'being tied up'], ['show', '보여주기', 'showing off, being watched'], ['watch', '지켜보기', 'watching'], ['begged', '애원하게 만들기', 'making the other beg'], ['beg', '애원하기', 'begging'], ['spoil', '선물 퍼주기', 'spoiling the other with gifts and money'], ['spoiled', '선물 받기', 'being spoiled with gifts and money'], ['roleplay', '상황극', 'roleplay'], ['risky', '아슬아슬한 곳', 'risky places'], ['talk', '야한 말', 'dirty talk'], ['touch', '스킨십', 'lots of touch and cuddling'], ['kiss', '긴 키스', 'long, slow kissing'], ['slow', '느리고 다정하게', 'slow and tender'], ['allnight', '밤새도록', 'going all night'], ['pics', '야한 사진 주고받기', 'trading racy photos'], ['names', '호칭 놀이', 'pet names and titles'], ['jealous', '질투 놀이', 'playing with jealousy'], ['secret', '몰래 하는 연애', 'keeping it a secret from everyone'], ['toys', '장난감', 'toys']];
@@ -561,7 +562,7 @@ const aliasNote = (d) => (aliasOn(d) ? `; "${d.me.name.trim()}" is marked by Fli
 // what the review scored: the profile as others see it, without the tier itself
 // only what I typed or picked counts: translations arriving later, photo recognition and date reviews do not make it "changed"
 const profSig = (d) => { const m = d.me ?? {}, t = JSON.stringify([m.bio, m.more, m.tags, m.wish, m.wealth, m.height, m.job, m.info, m.hobbies, (m.qa ?? []).map((x) => [x.q, x.a]), (m.pics ?? []).map((x) => x.img || x.look), m.hide, m.sex]); let h = 7; for (const ch of t) h = (h * 31 + ch.codePointAt(0)) % 1e9; return h; };
-const meLine = (d) => (oriOn() ? `${mySex(d) === 'm' ? 'a man' : 'a woman'}; ` : '') + (oriOn() && d.me.pos ? `in bed wants to be ${POS.find((x) => x[0] === d.me.pos)[2]}; ` : '') + meBase(d) + (!d.me.hide?.all && !hid(d, 'info') && cats(d).some((k) => k.mine) ? `; also on the profile: ${cats(d).filter((k) => k.mine).map((k) => `${k.nameEn}: ${k.mineEn || k.mine}`).join(', ')}` : '') + aliasNote(d);
+const meLine = (d) => (oriOn() ? `${mySex(d) === 'm' ? 'a man' : 'a woman'}; ` : '') + (oriOn() && myPos(d) ? `in bed wants to be ${POS.find((x) => x[0] === myPos(d))[2]}; ` : '') + meBase(d) + (!d.me.hide?.all && !hid(d, 'info') && cats(d).some((k) => k.mine) ? `; also on the profile: ${cats(d).filter((k) => k.mine).map((k) => `${k.nameEn}: ${k.mineEn || k.mine}`).join(', ')}` : '') + aliasNote(d);
 const meBase = (d) => (d.me.hide?.all ? `profile set to private: only the name shows, nothing else; they chose not to share anything about themselves yet${d.judge ? `; ${tierEn(d.judge.score, myName())}` : ''}` : meFull(d));
 const meFull = (d) => `${hid(d, 'about') ? 'profile line kept private' : d.me.bioEn || d.me.bio || 'no line written'}; traits: ${list(d.me.tags)}${wishOf(d.me.wish) ? `; on Fling for: ${wishOf(d.me.wish)[2]}` : ''}${d.me.wealth && !hid(d, 'info') ? `; means: ${d.me.wealth}` : ''}${d.judge ? `; ${tierEn(d.judge.score, myName())}` : `; ${myName()} has no Fling tier yet (never reviewed)`}${d.me.more && !hid(d, 'about') ? `; about: ${cut(d.me.moreEn || d.me.more, 600)}` : ''}${(d.me.qa ?? []).filter((x) => x.a).length && !hid(d, 'about') ? `; answers on the profile: ${d.me.qa.filter((x) => x.a).map((x) => `${QA.find((q) => q[0] === x.q)?.[2] ?? x.q} — ${cut(x.aEn || x.a, 200)}`).join(' / ')}` : ''}${(() => { const m = d.me, i = hid(d, 'info') ? {} : m.info ?? {}, bits = hid(d, 'info') && hid(d, 'hobby') ? [] : [!hid(d, 'info') && m.height ? `${m.height} cm` : '', ...INFO.map(([k, , o]) => o.find((x) => x[0] === i[k])?.[2] ?? ''), !hid(d, 'info') && m.job ? `works as ${m.jobEn || m.job}` : '', !hid(d, 'hobby') && (m.hobbies ?? []).length ? `into ${m.hobbies.map((k) => HOBBY.find((x) => x[0] === k)?.[2]).filter(Boolean).join(', ')}` : ''].filter(Boolean); return bits.length ? `; listed details: ${bits.join(', ')}` : ''; })()}${ratedMe(d).length ? `; men who met ${myName()} in person rated them ${ratedAvg(d)}/5 on Fling: ${ratedMe(d).slice(0, 3).map((r) => `"${cut(r.t, 100)}"`).join(' ')}` : ''}${(() => { const k = HIDE.slice(1).filter(([x]) => hid(d, x)).map(([x]) => ({ pics: 'photos', about: 'self-introduction', info: 'personal details', hobby: 'hobbies' })[x]); return k.length ? `; keeps private on purpose: ${k.join(', ')}` : ''; })()}${d.me.auto ? '; this profile was filled in automatically by Fling\'s ten-question personality quiz, so it says little that is personal: it reads a bit generic and leaves you curious, wanting to find out who they really are' : ''}${(d.me.pics ?? []).length && !hid(d, 'pics') ? `; main profile photo: ${photoEn(d.me.pics[0].seen, d.me.pics[0].lookEn || d.me.pics[0].look) || 'a photo with no caption'}${d.me.pics.length > 1 ? `; photo album on the profile: ${d.me.pics.slice(1).map((x, i) => `(${i + 1}) ${photoEn(x.seen, x.lookEn || x.look) || 'a photo with no caption'}`).join(' ')}` : ''}` : ''}`;
 // you = his own prompt; he = the story's note about him
@@ -712,7 +713,7 @@ async function mend() {
     const bots = new Map(pack.bots.map((b) => [b.file, b])), pics = new Set(pack.pics.map((x) => x.file)), was = JSON.stringify([d.deck, d.people, d.cold]);
     const fix = (c) => {
         if (!c) return true;
-        if (c.botFile) { const b = bots.get(c.botFile); if (!b) { if (!pack.okBots || !/^bots\//.test(c.botFile)) return true; delete c.img; return false; } const ed = c.ed ?? []; if (!ed.includes('name')) c.name = b.name; if (!ed.includes('img')) { if (botImg(b)) c.img = botImg(b); else delete c.img; } if (b.orient) c.orient = b.orient; if (b.pos) c.pos = b.pos; else delete c.pos; if (!c.full) { for (const k of ['height', 'likes', 'dislikes', 'appear', 'cardVit']) if (b[k] && !ed.includes(k)) c[k] = b[k]; } if (!c.tasted) { c.on = []; c.off = []; } if (b.ko && !c.full) c.v = { ...(c.v ?? {}), ...Object.fromEntries(Object.entries(b.ko).filter(([k]) => !ed.includes(k))) }; if (b.pics?.length) c.pics = b.pics.map(fileUrl); else delete c.pics; return true; }
+        if (c.botFile) { const b = bots.get(c.botFile); if (!b) { if (!pack.okBots || !/^bots\//.test(c.botFile)) return true; delete c.img; return false; } const ed = c.ed ?? []; if (!ed.includes('name')) c.name = b.name; if (!ed.includes('img')) { if (botImg(b)) c.img = botImg(b); else delete c.img; } if (b.orient) c.orient = b.orient; if (b.pos) c.pos = b.pos; else delete c.pos; if (!c.full) { for (const k of ['height', 'likes', 'dislikes', 'appear', 'cardVit']) if (b[k] && !ed.includes(k)) c[k] = b[k]; } if (!c.tasted) { c.on = []; c.off = []; } if (b.ko && !c.full) c.v = { ...(c.v ?? {}), ...Object.fromEntries(Object.entries(b.ko).filter(([k]) => !ed.includes(k) && !(c.quick && (k === 'job' || k === 'bio')))) }; applyQuick(c); if (b.pics?.length) c.pics = b.pics.map(fileUrl); else delete c.pics; return true; }
         const i = String(c.img ?? '').indexOf('/pack/'); if (i < 0) return true;
         let f = ''; try { f = decodeURIComponent(c.img.slice(i + 6)); } catch (e) { /* odd address */ }
         if (pics.has(f)) c.img = fileUrl(f); else if (pack.okPics) delete c.img;
@@ -967,45 +968,71 @@ JSON: {"world":"one English sentence naming the setting and era","app":{"what":"
         const dealt = (deal.map((b, i) => { const x = ranking(d).find((y) => y.bot === b.file); if (x) { const r = rankCard(d, x); if (r) return r; } const c = botCard(b, i); delete c.mine; return likeRoll(c, d); }));   // an ordinary card: passing him lets him come round again
         d.botsSeen = pack.bots.filter((b) => !b.lib).map((b) => b.file);
         for (const c of dealt) cards.splice(Math.floor(Math.random() * (cards.length + 1)), 0, c);
-        if (dealt.length) setTimeout(() => quickBots(dealt.map((c) => c.id)), 0);
     }
     for (const k of knocks) { d.people[k.id] = { ...k, like: clamp(12 + 3 * fitOf(k, d) + play().start, 6, 28), msgs: [{ t: k.opener || '…', ...(k.v?.opener ? { v: k.v.opener } : {}) }], status: 'knock', unread: 1, since: now(d), sinceTurn: turnNo() }; if (k.botFile) setTimeout(() => detail(k.id), 0); toast(`💌 ${nm(k)}님이 먼저 연락했어요`); }
     return cards;
 }
-// ⚡ the first time the donated men are dealt, one short call writes each a quick card from his own sheet;
-// until it answers (or with no AI at all) they show what their cards say, and the full sheet still comes after a few turns
-async function quickBots(ids) {
-    const d = data(false); if (!d) return;
-    const all = () => [...d.deck, ...(d.passed ?? []), ...Object.values(d.people)];
-    const cs = all().filter((c) => ids.includes(c.id) && c.botFile && !c.quick && !c.full); if (!cs.length) return;
-    const cid = here(), src = (c) => { const b = pack.bots.find((x) => x.file === c.botFile) ?? {}; return [b.brief, b.pers && `Personality: ${b.pers}`, b.likes && `Likes: ${b.likes}`, b.dislikes && `Dislikes: ${b.dislikes}`].filter(Boolean).join('\n'); };
+// ⚡ 플링 세팅: one call writes every donated man a short card from his own sheet; kept in the settings, so every chat uses it.
+// Without it (or with no AI at all) they show what their cards say; the full sheet still comes after a few turns either way.
+function applyQuick(c) {
+    const q = cfg().quick?.[c.botFile]; if (!q || c.full || c.quick) return c;
+    const ed = c.ed ?? [];
+    for (const k of ['job', 'bio']) if (q[k] && !ed.includes(k)) { c[k] = q[k]; c.v ??= {}; if (q.v?.[k]) c.v[k] = q.v[k]; else delete c.v[k]; }
+    if (q.tags?.length) c.tags = [...q.tags]; if (q.hobbies?.length) c.hobbies = [...q.hobbies]; if (q.wish) c.wish = q.wish;
+    if (q.on?.length) { c.on = [...q.on]; c.off = [...(q.off ?? [])]; c.tasted = true; }
+    c.quick = true; return c;
+}
+async function quickAll() {
+    await packReady();
+    const bots = pack.bots.filter((b) => !b.lib && okBot(b)); if (!bots.length || busy('setup')) return;
+    const job = begin('setup'); toast(`⚡ 기부 캐릭터 ${bots.length}명 프로필을 만드는 중이에요`);
+    const src = (b) => [b.brief, b.pers && `Personality: ${b.pers}`, b.likes && `Likes: ${b.likes}`, b.dislikes && `Dislikes: ${b.dislikes}`].filter(Boolean).join('\n');
     try {
-        const res = await ask('You write short dating-app cards for men who already exist. Answer with JSON only, no other text.', `[Story world]
-${worldText()}
-[/Story world]
+        const res = await ask('You write short dating-app cards for men who already exist. Answer with JSON only, no other text.', `Fling is a dating app. Each man below comes with notes from his own character sheet. His card is a faithful condensation of who he is there: keep his nature, voice and situation; nothing about {{user}} in the notes applies here.
 
-Each man below comes with notes from his own character sheet. His card is a faithful condensation of who he is there: keep his nature, voice and situation, change only what cannot exist in this world, and nothing about {{user}} in the notes applies here.
+${bots.map((b, i) => `#${i} ${b.name}${b.age ? `, ${b.age}` : ''}\n${src(b)}`).join('\n\n')}
 
-${cs.map((c, i) => `#${i} ${c.name}${c.age ? `, ${c.age}` : ''}\n${src(c)}`).join('\n\n')}
-
-JSON: {"cards":[{"i":the number,"job":"his job in a few words, in ${outLang()}","bio":"the line he would write on his own Fling profile, short and offhand, in his voice, in ${outLang()}","tags":[3 of: ${keys(TRAITS).join(', ')}],"on":[2 or 3 kinds of people he is drawn to, from the same list],"off":[1 or 2 that put him off, from the same list],"hobbies":[up to 4 of: ${keys(HOBBY).join(', ')}],"wish":"one of: ${WISH.map((w) => w[0]).join(', ')}"}]}`);
-        if (here() !== cid) return;
-        const o = jsonOf(res); if (!Array.isArray(o?.cards)) return;
-        for (const x of o.cards) {
-            const c0 = cs[Number(x?.i)]; if (!c0) continue;
-            const c = all().find((y) => y.id === c0.id); if (!c || c.full || c.quick) continue;
-            const n = norm({ name: c.name, ...x }, 0), ed = c.ed ?? [];
-            for (const k of ['job', 'bio']) if (n[k] && !ed.includes(k)) { c[k] = n[k]; if (c.v) delete c.v[k]; }
-            if (n.tags.length) c.tags = n.tags; if (n.hobbies.length) c.hobbies = n.hobbies; if (n.wish) c.wish = n.wish;
-            if (n.on.length) { c.on = n.on; c.off = n.off; c.tasted = true; }
-            c.quick = true;
+Keep every card short. JSON: {"cards":[{"i":the number,"job":"his job in a few words, in ${outLang()}","bio":"the line he would write on his own Fling profile, short and offhand, in his voice, in ${outLang()}","tags":[3 of: ${keys(TRAITS).join(', ')}],"on":[2 or 3 kinds of people he is drawn to, from the same list],"off":[1 or 2 that put him off, from the same list],"hobbies":[up to 4 of: ${keys(HOBBY).join(', ')}],"wish":"one of: ${WISH.map((w) => w[0]).join(', ')}"}]}`);
+        // a long answer cut short by the preset still gives the cards that made it through
+        let list = jsonOf(res)?.cards;
+        if (!Array.isArray(list)) list = [...String(res ?? '').matchAll(/\{[^{}]*"i"\s*:\s*\d+[^{}]*\}/g)].map((m) => { try { return JSON.parse(m[0].replace(/,\s*\}/, '}')); } catch (e) { return null; } }).filter(Boolean);
+        const q = {};
+        for (const x of list) {
+            const b = bots[Number(x?.i)]; if (!b) continue;
+            const n = norm({ name: b.name, ...x }, 0), [vj, vb] = await dispAll([n.job, n.bio]);
+            q[b.file] = { job: n.job, bio: n.bio, tags: n.tags, on: n.on, off: n.off, hobbies: n.hobbies, wish: n.wish, ...(vj || vb ? { v: { ...(vj ? { job: vj } : {}), ...(vb ? { bio: vb } : {}) } } : {}) };
         }
-        await showCards(cs.filter((c) => c.quick).map((c) => all().find((y) => y.id === c.id)).filter(Boolean));
-        save(); if (ui.open) render();
-    } catch (e) { /* they keep what their cards say */ }
+        if (!Object.keys(q).length) throw new Error('empty');
+        cfg().quick = { ...(cfg().quick ?? {}), ...q }; saveCfg();
+        await mend(); toast(`⚡ ${Object.keys(q).length}명 프로필이 준비됐어요`);
+    } catch (e) { toast('⚡ 프로필을 못 만들었어요. 설정의 「플링 세팅」에서 다시 할 수 있어요'); }
+    done('setup', job); if (ui.open) render();
+}
+// ⚡ 플링 세팅: four taps set the defaults for every chat; one optional call readies the donated men
+const SPICE = { mild: ['순한맛', { tone: 'mild', heat: 3, flaw: 'few', surfy: 'mild' }], normal: ['기본', { tone: 'normal', heat: 5, flaw: 'some', surfy: 'normal' }], hot: ['매운맛', { tone: 'hot', heat: 8, flaw: 'many', surfy: 'wild' }] };
+const SPEED = { serious: ['천천히', 'serious'], normal: ['보통', 'normal'], fun: ['빠르게', 'fun'] };
+function setupView(d) {
+    const s = cfg(), su = (ui.su ??= { world: s.worldPicked ? (s.solo ? 'solo' : 'story') : 'solo', sex: s.sex ?? mySex(d), pos: s.pos || 'any', spice: Object.keys(SPICE).find((k) => SPICE[k][1].tone === s.tone) ?? 'normal', speed: Object.keys(SPEED).find((k) => SPEED[k][1] === s.play) ?? 'normal' });
+    const q = (t, act, pool) => `<p class="ft-label">${t}</p>${chips(act, pool, (k) => su[act.slice(3)] === k)}`;
+    const n = pack.bots.filter((b) => !b.lib).length;
+    return { head: `<span class="ft-logo">fling</span>`, body: `<div class="ft-empty ft-first ft-setup"><h3>⚡ 플링 세팅</h3><p class="ft-sys">고르기만 하면 돼요. 나중에 설정 맨 위에서 다시 할 수 있어요</p>
+${q('🌍 어떤 세계의 사람들을 만날까요?', 'su-world', [['story', '📖 지금 이야기의 세계'], ['solo', '🔌 본챗과 상관없이']])}
+${q('🙋 나는', 'su-sex', [['f', '여자'], ['m', '남자']])}
+${su.sex === 'm' ? q('🛏 포지션', 'su-pos', [['top', '왼'], ['bottom', '른'], ['switch', '리버스'], ['any', '상관없음']]) : ''}
+${q('🌶 맵기', 'su-spice', Object.entries(SPICE).map(([k, v]) => [k, v[0]]))}
+${q('⏱ 속도', 'su-speed', Object.entries(SPEED).map(([k, v]) => [k, v[0]]))}
+${n ? `<button class="ft-cta wide" data-act="su-go">⚡ 세팅하고 시작</button><small class="ft-sys">기부 캐릭터 ${n}명 프로필을 한 번에 만들어요 (호출 1번)</small>` : ''}
+<button class="${n ? 'ft-quiet' : 'ft-cta wide'}" data-act="su-skip">${s.worldPicked ? '저장하고 닫기' : '바로 시작'}</button></div>` };
+}
+function setupSave() {
+    const s = cfg(), su = ui.su ?? {};
+    s.solo = su.world === 'solo'; s.sex = su.sex === 'm' ? 'm' : 'f';
+    if (s.sex === 'm') { s.orient = true; s.pos = su.pos && su.pos !== 'any' ? su.pos : ''; } else s.pos = '';
+    Object.assign(s, SPICE[su.spice]?.[1] ?? {}); s.play = SPEED[su.speed]?.[1] ?? s.play;
+    s.worldPicked = true; ui.setup = false; ui.su = null; saveCfg(); setStory();
 }
 // test view: the donated characters straight from their card files, no AI involved
-const botCard = (b, i) => Object.assign(norm({ name: b.name, age: b.age, job: b.job, height: b.height, likes: b.likes, dislikes: b.dislikes, km: 1 + Math.floor(Math.random() * 9), bio: b.notes || b.pers, core: b.brief }, i), b.appear ? { appear: b.appear } : {}, b.cardVit?.length ? { cardVit: b.cardVit } : {}, { on: [], off: [], ...(botImg(b) ? { img: botImg(b) } : {}), botFile: b.file, ...(b.orient ? { orient: b.orient } : {}), ...(b.pos ? { pos: b.pos } : {}), ...(b.ko ? { v: { ...b.ko } } : {}), ...(b.pics?.length ? { pics: b.pics.map(fileUrl) } : {}), mine: true, ...(b.by ? { by: b.by } : {}), ...(b.link ? { link: b.link } : {}) });
+const botCard = (b, i) => applyQuick(Object.assign(norm({ name: b.name, age: b.age, job: b.job, height: b.height, likes: b.likes, dislikes: b.dislikes, km: 1 + Math.floor(Math.random() * 9), bio: b.notes || b.pers, core: b.brief }, i), b.appear ? { appear: b.appear } : {}, b.cardVit?.length ? { cardVit: b.cardVit } : {}, { on: [], off: [], ...(botImg(b) ? { img: botImg(b) } : {}), botFile: b.file, ...(b.orient ? { orient: b.orient } : {}), ...(b.pos ? { pos: b.pos } : {}), ...(b.ko ? { v: { ...b.ko } } : {}), ...(b.pics?.length ? { pics: b.pics.map(fileUrl) } : {}), mine: true, ...(b.by ? { by: b.by } : {}), ...(b.link ? { link: b.link } : {}) }));
 // 🏆 Fling's weekly popularity ranking: no AI call, just a fresh random draw each Fling week from the donated men and the best-rated men on Fling.
 // Ranked men turn up now and then among new cards; they are hard to get (the lower my tier, the harder), and they know they are ranked.
 const weekOf = (d) => Math.floor(now(d) / (7 * DAY));
@@ -2936,7 +2963,7 @@ ${d.bible ? '<button class="ft-chip" data-act="bible-save">지금 설정집 저�
 ${(s.bibleSaved ?? []).map((x, i) => `<div class="ft-line static"><b>${esc(x.label)}</b><button class="ft-chip" data-act="bible-load" data-k="${i}">불러오기</button><button class="ft-mini" data-act="bible-rm" data-k="${i}" aria-label="지우기">✕</button></div>`).join('') || '<p class="ft-sys">아직 저장한 설정집이 없어요</p>'}` };
     if (ui.edit === 'ban') { const b = bans(), row = (f, t, i) => `<div class="ft-line static"><img class="ft-thumb" src="${esc(fileUrl(pack.bots.find((x) => x.file === f)?.face || f))}" alt=""><b>${esc(t === 'b' ? f.split('/').pop().replace(/\.\w+$/, '') : '그림')}</b><button class="ft-chip" data-act="unban" data-k="${t}:${i}">풀기</button></div>`; return { body: `<div class="ft-sub"><button class="ft-back" data-act="edit" data-k="set" aria-label="뒤로">‹</button><b>🚫 안 뜨게 한 것</b><small>${b.pics.length + b.bots.length}개</small></div>${b.bots.map((f, i) => row(f, 'b', i)).join('')}${b.pics.map((f, i) => row(f, 'p', i)).join('')}` }; }
     if (ui.edit === 'set') return { body: `${top('설정')}
-<label class="ft-field"><span data-tip="상관없이: 카드 · 본챗 · 로어북을 안 읽어요. 설정집에 적어 둔 배경이 있으면 그걸, 없으면 현대 도시로 해요">세계관</span><select data-cfg="solo"><option value="0"${s.solo ? '' : ' selected'}>본챗 세계관대로</option><option value="1"${s.solo ? ' selected' : ''}>본챗과 상관없이</option></select></label>
+<button class="ft-line" data-act="setup-open"><span>⚡ 플링 세팅</span><b>${busy('setup') ? '만드는 중…' : '다시 하기'}</b><i>›</i></button><label class="ft-field"><span data-tip="상관없이: 카드 · 본챗 · 로어북을 안 읽어요. 설정집에 적어 둔 배경이 있으면 그걸, 없으면 현대 도시로 해요">세계관</span><select data-cfg="solo"><option value="0"${s.solo ? '' : ' selected'}>본챗 세계관대로</option><option value="1"${s.solo ? ' selected' : ''}>본챗과 상관없이</option></select></label>
 <label class="ft-field"><span data-tip="플링만 다른 연결 프로필로 돌려요. 답 길이는 그 프리셋을 따라요">AI 연결</span><select data-cfg="aux"><option value="">본편과 같은 연결</option>${profiles().map((p) => `<option value="${esc(p.id)}"${p.id === s.aux ? ' selected' : ''}>${esc(nm(p))}</option>`).join('')}</select></label>
 <label class="ft-field"><span data-tip="플링 시계는 행동할 때마다 몇 분씩 흘러요">시간 흐름</span><select data-cfg="clock">${[['app', '플링 시계'], ['real', '현실 시간']].map(([k, l]) => `<option value="${k}"${s.clock === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
 <label class="ft-field"><span data-tip="남자들이 문자를 쓰는 언어">대화 언어</span><input data-cfg="lang" value="${esc(s.lang)}"></label>
@@ -2967,7 +2994,7 @@ ${line('saved', '💾 저장한 프로필', (cfg().meSaved ?? []).length ? `${cf
 ${line('cards', '💾 저장한 카드', (cfg().cardSaved ?? []).length ? `${cfg().cardSaved.length}명` : '저장 · 불러오기', '마음에 든 사람 카드를 저장해 두면 다른 챗에서도 만날 수 있어요')}
 <label class="ft-field"><span>플링 이름</span><input data-me="name" value="${esc(d.me.name ?? '')}" placeholder="${d.me.alias ? '가명 · 별명을 적어 주세요' : esc(c.name1)}"></label>
 <button class="ft-line" data-act="alias" data-tip="진짜 이름은 전달되지 않고 가명만 보여요. 상대도 가명인 걸 알아서 좋아요와 호감이 조금 줄 수 있어요"><span>🎭 가명으로 쓰기</span><b>${d.me.alias ? '켬' : '끔'}</b><i class="ft-sw${d.me.alias ? ' on' : ''}"></i></button>
-${oriOn() ? `<div class="ft-line static wishes" data-tip="상대가 이성애 · 동성애로 정해져 있으면 이어질지가 달라져요"><span>내 성별</span>${chips('mysex', [['f', '여'], ['m', '남']], (k) => mySex(d) === k)}</div><div class="ft-line static wishes" data-tip="상대 포지션이 정해져 있으면 같은 쪽끼리는 잘 안 맞아요. 다시 누르면 상관없음"><span>내 포지션</span>${chips('mypos', POS.map((x) => [x[0], x[1]]), (k) => d.me.pos === k)}</div>` : ''}
+${oriOn() ? `<div class="ft-line static wishes" data-tip="상대가 이성애 · 동성애로 정해져 있으면 이어질지가 달라져요"><span>내 성별</span>${chips('mysex', [['f', '여'], ['m', '남']], (k) => mySex(d) === k)}</div><div class="ft-line static wishes" data-tip="상대 포지션이 정해져 있으면 같은 쪽끼리는 잘 안 맞아요. 다시 누르면 상관없음"><span>내 포지션</span>${chips('mypos', POS.map((x) => [x[0], x[1]]), (k) => myPos(d) === k)}</div>` : ''}
 <div class="ft-line static wishes"><span>위시</span>${chips('wish', WISH, (k) => d.me.wish === k)}</div>
 <label class="ft-field col"><span>한 줄 소개</span><input data-me="bio" value="${esc(d.me.bio)}" placeholder="프로필에 보일 한 줄"></label>
 <p class="ft-label" data-tip="첫 장이 대표 사진, 나머지는 앨범이에요. 진짜 사진 · 그린 사진 · 글로만 된 사진 다 돼요. 묘사를 달면 상대가 그걸 보고 얘기해요">📷 내 사진 · 대표 + 앨범 ${(d.me.pics ?? []).length}/${MY_PICS}${hid(d, 'pics') ? ' · 🙈 비공개' : ''}</p>
@@ -3033,8 +3060,8 @@ function render() {
     // big screen: the talk tab opens on the latest conversation instead of an empty half
     if (wide && ui.view === 'talk' && !ui.who) ui.who = Object.values(d.people).filter((p) => p.status !== 'gone').sort((x, y) => (y.at ?? 0) - (x.at ?? 0))[0]?.id ?? '';
     const ce = ui.cedit ? cardsOf(d, ui.cedit)[0] : null; if (!ce) ui.cedit = '';
-    const first = !cfg().worldPicked;
-    let v0 = first ? { head: '<span class="ft-logo">fling</span>', body: '<div class="ft-empty ft-first"><h3>어떤 세계의 사람들을 만날까요?</h3><button class="ft-quizcard" data-act="pick-world" data-k="0"><b>📖 지금 이야기의 세계</b><small>본챗 카드와 이야기를 읽고, 그 세계에 사는 사람들이 나와요</small></button><button class="ft-quizcard" data-act="pick-world" data-k="1"><b>🔌 본챗과 상관없이</b><small>카드 · 본챗 · 로어북을 안 읽어요. 현대 도시의 평범한 소개팅 앱이에요</small></button><p class="ft-sys">나중에 설정 맨 위 「세계관」에서 바꿀 수 있어요</p></div>' } : ce ? cardEditView(ce, d) : ui.view === 'talk' ? talkView(d) : ui.view === 'surf' ? surfView(d) : ui.view === 'note' ? noteView(d) : ui.view === 'inbox' ? inboxView(d) : ui.view === 'board' ? boardView(d) : ui.view === 'me' ? meView(d) : { body: ui.view === 'ruby' ? rubyView(d) : ui.view === 'likes' ? likesView(d) : meetView(d) };
+    const first = !cfg().worldPicked || !!ui.setup;
+    let v0 = first ? setupView(d) : ce ? cardEditView(ce, d) : ui.view === 'talk' ? talkView(d) : ui.view === 'surf' ? surfView(d) : ui.view === 'note' ? noteView(d) : ui.view === 'inbox' ? inboxView(d) : ui.view === 'board' ? boardView(d) : ui.view === 'me' ? meView(d) : { body: ui.view === 'ruby' ? rubyView(d) : ui.view === 'likes' ? likesView(d) : meetView(d) };
     // big screen: the chat list and the open room side by side
     if (wide && ui.view === 'talk' && !ce && !first) {
         const room = ui.who && d.people[ui.who] ? v0 : null, who = ui.who; ui.who = ''; const list = talkView(d); ui.who = who;
@@ -3365,6 +3392,9 @@ function onClick(e) {
     else if (act === 'me-del') { const s = cfg(); if (s.meSaved?.[Number(k)] && sure('저장한 프로필을 지울까요?')) { s.meSaved.splice(Number(k), 1); saveCfg(); } }
     else if (act === 'card-keep') { ui.menu = false; keepCard(k); }
     else if (act === 'pick-world') { cfg().solo = k === '1'; cfg().worldPicked = true; saveCfg(); }
+    else if (act === 'setup-open') { ui.setup = true; ui.su = null; }
+    else if (act === 'su-go' || act === 'su-skip') { setupSave(); if (act === 'su-go') quickAll(); }
+    else if (/^su-(world|sex|pos|spice|speed)$/.test(act)) { ui.su ??= {}; ui.su[act.slice(3)] = k; }
     else if (act === 'cedit') { ui.menu = false; ui.cedit = k; }
     else if (act === 'cedit-x') ui.cedit = '';
     else if (act === 'cpic-x') return cardPic(ui.cedit, '');
@@ -3375,7 +3405,7 @@ function onClick(e) {
     else if (act === 'card-del') { const s = cfg(); if (s.cardSaved?.[Number(k)] && sure('저장한 카드를 지울까요?')) { s.cardSaved.splice(Number(k), 1); saveCfg(); } }
     else if (act === 'own-now') makeOwn(k);
     else if (act === 'mysex') { d.me.sex = k; save(); setStory(); }
-    else if (act === 'mypos') { if (d.me.pos === k) delete d.me.pos; else d.me.pos = k; save(); setStory(); }
+    else if (act === 'mypos') { if (myPos(d) === k) d.me.pos = ''; else d.me.pos = k; save(); setStory(); }
     else if (act === 'wish') { d.me.wish = d.me.wish === k ? '' : k; delete d.me.auto; save(); }
     else if (act === 'on') { toggleIn(d.want.on, k, 5); d.want.off = d.want.off.filter((x) => x !== k); delete d.me.auto; save(); }
     else if (act === 'off') { toggleIn(d.want.off, k, 3); d.want.on = d.want.on.filter((x) => x !== k); delete d.me.auto; save(); }
