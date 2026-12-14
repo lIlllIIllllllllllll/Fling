@@ -1791,6 +1791,7 @@ JSON: {"notice":null or {"text":"","comments":[{"who":"","by":null,"open":null,"
         if (askable && typeof o?.ask === 'string' && o.ask.trim() && o.ask.toLowerCase() !== 'null') { const q = await seen(o.ask.slice(0, 400)); bnote(d, '❓ 익명 질문이 왔어요', { ask: q.t, ...(q.v ? { v: q.v } : {}) }); toast('❓ 익명 질문함에 질문이 왔어요'); }
     } catch (e) { toast(`못 불러왔어요: ${e?.message ?? e}`); }
     secNow = null; preSeen.clear(); done('board', job); if (here() === cid) save(); render();
+    if (!cfg().cmtOpen && here() === cid) { const w = d.board.filter((p) => p.mine && stale(p, d) && !busy(`c:${p.id}`)).sort((a, b) => (a.act ?? a.at ?? 0) - (b.act ?? b.at ?? 0))[0]; if (w) boardFollow(w.id); }
 }
 // my own post: anonymous under my board ID, or open under my Fling name; likes and comments pay a few rubies
 // o: { tag, poll: [options], tea: a man's name, ref: { pid, kind }, ask: notification id of a question I am answering }
@@ -1873,6 +1874,8 @@ JSON: {"comments":[{"who":"","by":null,"sex":"m|f","tier":"","text":"","photo":n
     } catch (e) { /* the count stays, so opening it again tries again */ }
     done(`c:${pid}`, job); if (here() === cid) save(); render();
 }
+// a kept post (mine, saved or best) that has sat a while: time for the thread to move on
+const stale = (p, d) => !p.notice && (p.mine || p.saved || p.best) && now(d) - (p.act ?? p.at ?? 0) >= 40 * MIN;
 async function boardFollow(pid) {
     const d = data(), p = d?.board?.find((x) => x.id === pid); if (!p || busy(`c:${pid}`)) return;
     const job = begin(`c:${pid}`), cid = here(); p.act = now(d); render();
@@ -2910,7 +2913,7 @@ function onClick(e) {
         const p = d.board.find((x) => x.id === k); if (!p) return toast('지나간 글이라 화면에서 내려갔어요'); delete p.unread;
         if (!ui.post && !ui.bc) ui.bY = $('fate')?.querySelector('.ft-body')?.scrollTop ?? 0;
         ui.post = k; ui.reTo = null; ui.bmenu = ''; ui.bc = false; ui.view = 'board'; if (p.tag === '19') (ui.see19 ??= []).push(k);
-        if (cnt(p) > p.comments.length) boardFill(k); else if (!p.notice && (p.mine || p.saved || p.best) && now(d) - (p.act ?? p.at ?? 0) >= 40 * MIN && !busy(`c:${k}`)) boardFollow(k);
+        if (cfg().cmtOpen) { if (cnt(p) > p.comments.length) boardFill(k); else if (stale(p, d) && !busy(`c:${k}`)) boardFollow(k); }
     }
     else if (act === 'b-close') { ui.post = ''; ui.reTo = null; ui.cPh = false; ui.cPic = ''; ui.cLook = ''; }
     else if (act === 'b-re') ui.reTo = ui.reTo === k ? null : k;
@@ -3112,7 +3115,7 @@ function onClick(e) {
         else if (k === 'meet') { d.deck = []; d.passed = []; d.undo = null; d.cold = null; d.taste = {}; delete d.botsSeen; const held = new Set(Object.values(d.people).map((x) => packFile(x.img)).filter(Boolean)); d.usedPics = (d.usedPics ?? []).filter((f) => held.has(f)); }
         else if (k === 'talk') { d.people = {}; d.royal = ''; ui.who = ''; ui.match = ''; }
         else if (k === 'surf') d.surf = null;
-        else if (k === 'board') { d.board = []; d.posts = []; d.notes = {}; }
+        else if (k === 'board') { d.board = []; d.posts = []; d.notes = {}; d.boardLog = []; d.bnoti = []; d.hg = {}; d.midWho = []; delete d.ev; delete d.midDay; for (const c of [...d.deck, ...(d.passed ?? []), ...Object.values(d.people)]) { delete c.alt; delete c.mid; delete c.midT; } ui.post = ''; ui.note = ''; ui.bc = false; ui.nsel = null; ui.btab = 'new'; }
         else if (k === 'me') { d.me = { bio: '', tags: [], wealth: '' }; d.want = { ages: [], on: [], off: [] }; delete d.judge; }
         save(); setStory(); toast(`${w[1]} 비웠어요`);
     }
