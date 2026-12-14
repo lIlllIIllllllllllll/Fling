@@ -157,7 +157,9 @@ function applyQuiz(d, picks) {
     let wish = '';
     picks.forEach((k, i) => { const a = QUIZ[i]?.[1]?.[k]?.[1]; if (!a) return; tags.push(...(a.tags ?? [])); on.push(...(a.on ?? [])); off.push(...(a.off ?? [])); hob.push(...(a.hobbies ?? [])); Object.assign(info, a.info ?? {}); if (a.wish) wish = a.wish; if (a.bio) bio.push(one(a.bio)); });
     const uniq = (a) => [...new Set(a)];
-    d.me.tags = uniq(tags).slice(0, 5); d.want.on = uniq(on).slice(0, 5); d.want.off = uniq(off).filter((k) => !d.want.on.includes(k)).slice(0, 3);
+    // the quiz asks nothing about looks: the 👀 looks already picked (my own and the ones I go for) stay
+    const look = (a) => (a ?? []).filter((k) => LOOKS.some((x) => x[0] === k));
+    d.me.tags = uniq([...uniq(tags).slice(0, 5), ...look(d.me.tags)]).slice(0, 8); d.want.on = uniq([...on, ...look(d.want.on)]); d.want.off = uniq([...off, ...look(d.want.off)]).filter((k) => !d.want.on.includes(k));
     d.me.hobbies = uniq(hob).slice(0, 8); d.me.info = { ...(d.me.info ?? {}), ...info }; if (wish) d.me.wish = wish;
     d.me.bio = bio.slice(0, 3).join('. ').slice(0, 200); d.me.auto = true;
     const line = d.me.bio; d.me.bioEn = ''; toEn(line).then((en) => { if (en && d.me.bio === line) { d.me.bioEn = en; save(); } });
@@ -537,11 +539,11 @@ async function meFromBook() {
         const o = jsonOf(await ask('You write one person\'s dating-app profile from story notes. Answer with JSON only, no other text.', `[Notes]\n${t.slice(0, 60000)}\n[/Notes]${persona ? `\n[Persona of ${u}]\n${cut(persona, 3000)}\n[/Persona]` : ''}
 
 ${u} is joining Fling, a dating app, and fills in a profile. Write it from what the notes say about ${u}; ignore what is about other people or the plot. It is what ${u} would put on a public dating profile: looks, work, tastes, manner. Leave out secrets, hidden identities, private history, wounds and anything ${u} would not tell a stranger. Where the notes say nothing, pick what fits ${u} or leave it empty.
-JSON: {"bio_ko":"one short, offhand profile line in Korean","bio_en":"the same line in English","more_ko":"two or three sentences of self-introduction in Korean: age, work, looks, what they like","more_en":"the same in English","job_ko":"job in a few Korean words","job_en":"the same in English","height":cm as a number or null,"tags":[up to five of: ${keys(TRAITS).join(', ')}],"wealth":"${keys(WEALTH).join('|')} or empty","hobbies":[up to six of: ${keys(HOBBY).join(', ')}],"info":{${INFO.map(([k, , opts]) => `"${k}":"${keys(opts).join('|')} or empty"`).join(',')}}}`));
+JSON: {"bio_ko":"one short, offhand profile line in Korean","bio_en":"the same line in English","more_ko":"two or three sentences of self-introduction in Korean: age, work, looks, what they like","more_en":"the same in English","job_ko":"job in a few Korean words","job_en":"the same in English","height":cm as a number or null,"tags":[up to five of: ${keys(TRAITS).join(', ')}],"looks":[only what the notes say outright about their looks, up to three of: ${keys(LOOKS).join(', ')}],"wealth":"${keys(WEALTH).join('|')} or empty","hobbies":[up to six of: ${keys(HOBBY).join(', ')}],"info":{${INFO.map(([k, , opts]) => `"${k}":"${keys(opts).join('|')} or empty"`).join(',')}}}`));
         still(cid); if (!o) throw new Error('답을 못 읽었어요');
         const pick = (v, pool, n) => (Array.isArray(v) ? v : []).map((x) => String(x).toLowerCase().trim()).filter((x, i, a) => pool.includes(x) && a.indexOf(x) === i).slice(0, n), low = (v) => String(v ?? '').toLowerCase().trim(), m = d.me;
         m.bio = line1(o.bio_ko || o.bio_en).slice(0, 200); m.bioEn = line1(o.bio_en).slice(0, 300); m.more = String(o.more_ko || o.more_en || '').trim().slice(0, 1000); m.moreEn = String(o.more_en ?? '').trim().slice(0, 1500); m.job = line1(o.job_ko || o.job_en).slice(0, 200); m.jobEn = line1(o.job_en).slice(0, 200);
-        m.height = clamp(Math.round(Number(o.height)) || 0, 0, 230) || 0; m.tags = pick(o.tags, keys(TRAITS), 5); m.wealth = keys(WEALTH).includes(low(o.wealth)) ? low(o.wealth) : ''; m.hobbies = pick(o.hobbies, keys(HOBBY), 8);
+        m.height = clamp(Math.round(Number(o.height)) || 0, 0, 230) || 0; m.tags = [...pick(o.tags, keys(TRAITS), 5), ...pick(o.looks, keys(LOOKS), 3)]; m.wealth = keys(WEALTH).includes(low(o.wealth)) ? low(o.wealth) : ''; m.hobbies = pick(o.hobbies, keys(HOBBY), 8);
         m.info = Object.fromEntries(INFO.map(([k, , opts]) => [k, keys(opts).includes(low(o.info?.[k])) ? low(o.info[k]) : '']).filter(([, v]) => v)); delete m.auto;
         ui.edit = ''; toast('📚 로어북으로 프로필을 채웠어요. 고칠 곳은 직접 고쳐 주세요');
     } catch (e) { toast(`못 만들었어요: ${e?.message ?? e}`); }
@@ -722,7 +724,7 @@ async function packReady() {
         // no 직업 · 소개 written in 봇 목록.txt: the job and note the card itself has are shown translated, nothing added
         const listKo = b.ko, m = memo[b.file];
         if (!m.ko) m.ko = await koFacts({ job: m.job, bio: m.notes || m.pers, likes: m.likes, dislikes: m.dislikes, appear: m.appear, ...Object.fromEntries((m.vit ?? []).map((x, i) => [`vit${i}`, x[1]])) });
-        Object.assign(b, m); b.cardVit = (m.vit ?? []).map((x, i) => [x[0], m.ko?.[`vit${i}`] || x[1]]); b.ko = Object.fromEntries(Object.entries({ ...(m.ko ?? {}), ...(listKo ?? {}) }).filter(([k]) => !/^vit\d/.test(k))); if (!Object.keys(b.ko).length) delete b.ko; b.cardName = b.name; b.name = b.file.split('/').pop().replace(/\.\w+$/, ''); if (b.cardName && b.cardName !== b.name) b.brief = `(his sheet calls him ${b.cardName}) ${memo[b.file].brief}`;
+        Object.assign(b, m); b.own = listKo ? { ...listKo } : null; b.cardVit = (m.vit ?? []).map((x, i) => [x[0], m.ko?.[`vit${i}`] || x[1]]); b.ko = Object.fromEntries(Object.entries({ ...(m.ko ?? {}), ...(listKo ?? {}) }).filter(([k]) => !/^vit\d/.test(k))); if (!Object.keys(b.ko).length) delete b.ko; b.cardName = b.name; b.name = b.file.split('/').pop().replace(/\.\w+$/, ''); if (b.cardName && b.cardName !== b.name) b.brief = `(his sheet calls him ${b.cardName}) ${memo[b.file].brief}`;
     }
     pack.bots = pack.bots.filter((b) => b.name);
     try { localStorage.setItem('fate_pack6', JSON.stringify(memo)); } catch (e) { /* no storage */ }
@@ -736,7 +738,8 @@ async function mend() {
     const bots = new Map(pack.bots.map((b) => [b.file, b])), pics = new Set(pack.pics.map((x) => x.file)), was = JSON.stringify([d.deck, d.people, d.cold]);
     const fix = (c) => {
         if (!c) return true;
-        if (c.botFile) { const b = bots.get(c.botFile); if (!b) { if (!pack.okBots || !/^bots\//.test(c.botFile)) return true; delete c.img; return false; } const ed = c.ed ?? []; if (!ed.includes('name')) c.name = b.name; if (!ed.includes('img')) { if (botImg(b)) c.img = botImg(b); else delete c.img; } if (b.orient) c.orient = b.orient; if (b.pos) c.pos = b.pos; else delete c.pos; if (!c.full) { for (const k of ['height', 'likes', 'dislikes', 'appear', 'cardVit']) if (b[k] && !ed.includes(k)) c[k] = b[k]; } if (!c.tasted) { c.on = []; c.off = []; } if (b.ko && !c.full) c.v = { ...(c.v ?? {}), ...Object.fromEntries(Object.entries(b.ko).filter(([k]) => !ed.includes(k) && !(c.quick && (k === 'job' || k === 'bio')))) }; applyQuick(c); if (b.pics?.length) c.pics = b.pics.map(fileUrl); else delete c.pics; return true; }
+        if (c.botFile) { const b = bots.get(c.botFile); if (!b) { if (!pack.okBots || !/^bots\//.test(c.botFile)) return true; delete c.img; return false; } const ed = c.ed ?? []; if (!ed.includes('name')) c.name = b.name; if (!ed.includes('img')) { if (botImg(b)) c.img = botImg(b); else delete c.img; } if (b.orient) c.orient = b.orient; if (b.pos) c.pos = b.pos; else delete c.pos; if (!c.full) { for (const k of ['height', 'likes', 'dislikes', 'appear', 'cardVit']) if (b[k] && !ed.includes(k)) c[k] = b[k]; } if (!c.tasted) { c.on = []; c.off = []; } if (b.ko && !c.full) c.v = { ...(c.v ?? {}), ...Object.fromEntries(Object.entries(b.ko).filter(([k]) => !ed.includes(k) && !(c.quick && (k === 'job' || k === 'bio') && !b.own?.[k]))) };
+            if (c.full && b.own) for (const k of ['job', 'bio']) if (b.own[k] && !ed.includes(k)) (c.v ??= {})[k] = b.own[k]; applyQuick(c); if (b.pics?.length) c.pics = b.pics.map(fileUrl); else delete c.pics; return true; }
         const i = String(c.img ?? '').indexOf('/pack/'); if (i < 0) return true;
         let f = ''; try { f = decodeURIComponent(c.img.slice(i + 6)); } catch (e) { /* odd address */ }
         if (pics.has(f)) c.img = fileUrl(f); else if (pack.okPics) delete c.img;
@@ -959,11 +962,11 @@ const hobbyFit = (c, d) => Math.min(2, (c.hobbies ?? []).filter((k) => !hid(d, '
 const compatOf = (c, d) => clamp((oriOn() && posClash(c, d) ? 44 : 62) + 4 * clamp(lookFit(c, d), -2, 3) + Math.round(wishFit(c, d) * 130) + 4 * hobbyFit(c, d) + 10 * (c.on.filter((k) => d.me.tags.includes(k)).length - c.off.filter((k) => d.me.tags.includes(k)).length) + [...String(c.id)].reduce((n, ch) => n + ch.charCodeAt(0), 0) % 13, 31, 99);
 // (never reviewed counts as the grey fail gem, 3.0, not as no gem at all)
 // 🎲 does he like me back: decided once when his card is dealt, with no AI call — a weighted die from how well we fit, our tiers, my profile and what men who met me said
-const likeOdds = (c, d) => clamp((.15 + (['now', 'hot'].includes(c.wish) ? .07 : c.wish === 'slow' ? -.06 : 0) + (buzz(d) ? .05 : 0)) * play().odds + .14 * fitOf(c, d) + wishFit(c, d) + .03 * hobbyFit(c, d) + (() => { const sc = d.judge?.score ?? 3.0; return (sc >= PASS ? .03 : -.06) + clamp((sc - (Number(c.rating) || handleScore(c.name))) * .22, -.3, .2); })() + .12 * fullness(d) - (aliasOn(d) ? .05 : 0) + (ratedMe(d).length ? (ratedAvg(d) - 3) * .04 : 0), .05, .85);
+const likeOdds = (c, d) => clamp((.15 + (['now', 'hot'].includes(c.wish) ? .07 : c.wish === 'slow' ? -.06 : 0) + (buzz(d) ? .05 : 0)) * play().odds - (oriOn() && posClash(c, d) ? .1 : 0) + .14 * fitOf(c, d) + wishFit(c, d) + .03 * hobbyFit(c, d) + (() => { const sc = d.judge?.score ?? 3.0; return (sc >= PASS ? .03 : -.06) + clamp((sc - (Number(c.rating) || handleScore(c.name))) * .22, -.3, .2); })() + .12 * fullness(d) - (aliasOn(d) ? .05 : 0) + (ratedMe(d).length ? (ratedAvg(d) - 3) * .04 : 0), .05, .85);
 // 🔥 my post made best: for a day, more men notice me
 const buzz = (d) => (d?.buzz ?? 0) > now(d);
 // the odds for any card, a ranked man's included
-const oddsOf = (c, d) => (c.rank ? clamp(((RANK_LIKE[myTier(d)] ?? .05) + .08 * Math.max(0, fitOf(c, d)) + (buzz(d) ? .03 : 0)) * play().odds, .02, .5) : likeOdds(c, d));
+const oddsOf = (c, d) => (c.rank ? clamp(((RANK_LIKE[myTier(d)] ?? .05) + .08 * Math.max(0, fitOf(c, d)) + (buzz(d) ? .03 : 0)) * play().odds * (oriOn() && posClash(c, d) ? .6 : 1), .02, .5) : likeOdds(c, d));
 function likeRoll(c, d, plus = 0) {
     c.odds0 = clamp(oddsOf(c, d) + plus, c.rank ? .02 : .05, .9); c.liked = intoMe(c, d) && Math.random() < c.odds0; c.shown = c.liked && Math.random() < .6;
     if (!c.shown && Math.random() < (c.liked ? .45 : .08 + VIEW_PULL[myTier(d)])) c.viewed = now(d);
@@ -979,7 +982,8 @@ async function gen(n, knock, force = null) {
     if (d.botsDealt === undefined && d.botsSeen) d.botsDealt = !d.deck.some((c) => c.browse);
     // browse cards are about to be replaced by this search, so they do not count as already here
     const here0 = new Set([...d.deck.filter((c) => !c.browse), ...(d.passed ?? []), ...Object.values(d.people)].map((c) => c.botFile).filter(Boolean));
-    const dealNow = n > 1 && !force && !d.botsDealt, deal = dealNow ? pack.bots.filter((b) => !b.lib && okBot(b) && !here0.has(b.file)) : [];
+    const dealNow = n > 1 && !force && !d.botsDealt, deal = dealNow ? pack.bots.filter((b) => !b.lib && okBot(b) && !here0.has(b.file) && !blockedBy(d, { botFile: b.file, name: b.name })) : [];
+    taken.push(...(d.blocks ?? []).map((x) => x.name).filter(Boolean));
     taken.push(...deal.map((b) => b.name));
     // what I put in myself waits here until the AI writes his profile once; then he turns up as a card
     const tk = new Set(taken.map((x) => String(x ?? '').trim()));
@@ -1017,15 +1021,18 @@ JSON: {"world":"one English sentence naming the setting and era","app":{"what":"
 // ⚡ 플링 세팅: one call writes every donated man a short card from his own sheet; kept in the settings, so every chat uses it.
 // Without it (or with no AI at all) they show what their cards say; the full sheet still comes after a few turns either way.
 function applyQuick(c) {
-    const q = cfg().quick?.[c.botFile]; if (!q || c.full || c.quick) return c;
-    const ed = c.ed ?? [];
-    for (const k of ['job', 'bio']) if (q[k] && !ed.includes(k)) { c[k] = q[k]; c.v ??= {}; if (q.v?.[k]) c.v[k] = q.v[k]; else delete c.v[k]; }
+    // a card made by an earlier 플링 세팅 takes the new one, unless we are already talking
+    const q = cfg().quick?.[c.botFile], st = q?.at ?? 1; if (!q || c.full || c.quick === st || (c.quick && c.msgs?.length)) return c;
+    const ed = c.ed ?? [], own = pack.bots.find((b) => b.file === c.botFile)?.own ?? {};
+    for (const k of ['job', 'bio']) if (q[k] && !ed.includes(k) && !own[k]) { c[k] = q[k]; c.v ??= {}; if (q.v?.[k]) c.v[k] = q.v[k]; else delete c.v[k]; }
     if (q.tags?.length) c.tags = [...q.tags]; if (q.hobbies?.length) c.hobbies = [...q.hobbies]; if (q.wish) c.wish = q.wish;
     if (q.on?.length) { c.on = [...q.on]; c.off = [...(q.off ?? [])]; c.tasted = true; }
-    c.quick = true; return c;
+    c.quick = st; return c;
 }
-// the first board page 플링 세팅 made, kept in the settings: every chat whose board is still empty starts from it, in the same language and world mode
-const seedKey = () => `${cfg().lang ?? ''}|${trOn() ? 1 : 0}|${cfg().solo ? 'solo' : 'story'}`;
+// the first board page 플링 세팅 made, kept in the settings: every chat whose board is still empty starts from it, in the same language and world
+// (본챗과 상관없이: every chat; 이야기의 세계: chats of the same character card; another world writes its own first page)
+const seedWorld = () => { const c = ctx(), d = data(false), t = `${cfg().solo ? '' : (c.characters?.[c.characterId]?.avatar ?? c.groupId ?? '')}|${d?.bible ?? ''}`; let h = 7; for (const ch of t) h = (h * 31 + ch.codePointAt(0)) % 1e9; return h; };
+const seedKey = () => `${cfg().lang ?? ''}|${trOn() ? 1 : 0}|${cfg().solo ? 'solo' : 'story'}|${seedWorld()}`;
 const seedFor = () => { const x = cfg().seedBoard; return x?.o?.posts?.length && x.key === seedKey() ? x : null; };
 // ⚡ 플링 세팅's one call: a short card for every donated man and the board's first page, both kept for every chat
 // board: false makes only the cards (for the men who still have none); the board page is left as it is
@@ -1044,7 +1051,7 @@ PART 2 — the donated men. Each man below comes with notes from his own charact
 ${bots.map((b, i) => `#${i} ${b.name}${b.age ? `, ${b.age}` : ''}\n${src(b)}`).join('\n\n')}
 
 Keep every card short. Card format: {"i":the number,"job":"his job in a few words, in ${outLang()}","bio":"the line he would write on his own Fling profile, short and offhand, in his voice, in ${outLang()}","tags":[3 of: ${keys(TRAITS).join(', ')}],"on":[2 or 3 kinds of people he is drawn to, from the same list],"off":[1 or 2 that put him off, from the same list],"hobbies":[up to 4 of: ${keys(HOBBY).join(', ')}],"wish":"one of: ${WISH.map((w) => w[0]).join(', ')}"}` : '';
-    let got = 0, page = false;
+    let got = 0, page = false; const key0 = seedKey();
     try {
         const res = board ? await ask(`${BOARD_SYS}${bots.length ? ' You also write short dating-app cards for men who already exist.' : ''}`, `PART 1 — the board's first page.\n${bp.text}${cardsAsk}\n\nJSON: {"board":${bp.json}${bots.length ? ',"cards":[one card per man, in the card format]' : ''}}`, noteFor('board'))
             : await ask('You write short dating-app cards for men who already exist. Answer with JSON only, no other text.', `Fling is a dating app.${cardsAsk.replace('PART 2 — the donated men. ', '')}\n\nJSON: {"cards":[one card per man, in the card format]}`);
@@ -1054,7 +1061,7 @@ Keep every card short. Card format: {"i":the number,"job":"his job in a few word
         if (Array.isArray(bo?.posts) && bo.posts.some((x) => x?.text)) {
             const before = new Set(preSeen.keys()); await preTranslate(bo);
             const tr = [...preSeen.values()].filter((g) => !before.has(g.t) && g.v).map((g) => [g.t, g.v]);
-            cfg().seedBoard = { o: bo, ev, tr, key: seedKey() }; page = true;
+            cfg().seedBoard = { o: bo, ev, tr, key: key0 }; page = true;
         }
         preSeen.clear();
         // a long answer cut short by the preset still gives the cards that made it through
@@ -1064,7 +1071,7 @@ Keep every card short. Card format: {"i":the number,"job":"his job in a few word
         for (const x of list) {
             const b = bots[Number(x?.i)]; if (!b) continue;
             const n = norm({ name: b.name, ...x }, 0), [vj, vb] = await dispAll([n.job, n.bio]);
-            q[b.file] = { job: n.job, bio: n.bio, tags: n.tags, on: n.on, off: n.off, hobbies: n.hobbies, wish: n.wish, ...(vj || vb ? { v: { ...(vj ? { job: vj } : {}), ...(vb ? { bio: vb } : {}) } } : {}) };
+            q[b.file] = { at: Date.now(), job: n.job, bio: n.bio, tags: n.tags, on: n.on, off: n.off, hobbies: n.hobbies, wish: n.wish, ...(vj || vb ? { v: { ...(vj ? { job: vj } : {}), ...(vb ? { bio: vb } : {}) } } : {}) };
         }
         got = Object.keys(q).length;
         if (got) cfg().quick = { ...(cfg().quick ?? {}), ...q };
@@ -1102,11 +1109,12 @@ function setupSave() {
     // the first time every answer counts; later only what I changed, so fine settings made since are kept
     const s = cfg(), su = ui.su ?? {}, all = !s.worldPicked, did = (k) => all || (su.touched ?? []).includes(k);
     if (did('world')) s.solo = su.world === 'solo';
-    if (did('sex')) s.sex = su.sex === 'm' ? 'm' : 'f';
-    if (did('ori') || did('pos')) { s.orient = su.ori === 'on'; s.pos = s.orient && su.pos && su.pos !== 'any' ? su.pos : ''; }
+    const d = data(false);   // the open chat follows what was just picked; other chats keep their own choice
+    if (did('sex')) { s.sex = su.sex === 'm' ? 'm' : 'f'; if (d?.me) delete d.me.sex; }
+    if (did('ori') || did('pos')) { s.orient = su.ori === 'on'; s.pos = s.orient && su.pos && su.pos !== 'any' ? su.pos : ''; if (d?.me) delete d.me.pos; }
     if (did('spice')) Object.assign(s, SPICE[su.spice]?.[1] ?? {});
     if (did('speed')) s.play = SPEED[su.speed]?.[1] ?? s.play;
-    s.worldPicked = true; s.setupDone = true; ui.setup = false; ui.su = null; saveCfg(); try { setStory(); } catch (e) { /* no chat yet */ }
+    s.worldPicked = true; s.setupDone = true; ui.setup = false; ui.su = null; saveCfg(); if (d) save(); try { setStory(); } catch (e) { /* no chat yet */ }
 }
 // test view: the donated characters straight from their card files, no AI involved
 const botCard = (b, i) => applyQuick(Object.assign(norm({ name: b.name, age: b.age, job: b.job, height: b.height, likes: b.likes, dislikes: b.dislikes, km: 1 + Math.floor(Math.random() * 9), bio: b.notes || b.pers, core: b.brief }, i), b.appear ? { appear: b.appear } : {}, b.cardVit?.length ? { cardVit: b.cardVit } : {}, { on: [], off: [], ...(botImg(b) ? { img: botImg(b) } : {}), botFile: b.file, ...(b.orient ? { orient: b.orient } : {}), ...(b.pos ? { pos: b.pos } : {}), ...(b.ko ? { v: { ...b.ko } } : {}), ...(b.pics?.length ? { pics: b.pics.map(fileUrl) } : {}), mine: true, ...(b.by ? { by: b.by } : {}), ...(b.link ? { link: b.link } : {}) }));
@@ -1139,7 +1147,9 @@ function pushLine(p, d) {
     return bits.length ? `What you notice: ${bits.join('; ')}. React to it as you would${p.like < 30 ? ' — it reads as pushy' : ''}.` : '';
 }
 // 🚫 a man who blocked me stays gone: no new card, no reaching out, no rematch from the ranking or the board
-const blockedBy = (d, c) => Object.values(d?.people ?? {}).some((p) => p.blocked && ((c.id && p.id === c.id) || (c.botFile && p.botFile === c.botFile) || (c.name && p.name === c.name)));
+const blockedBy = (d, c) => [...Object.values(d?.people ?? {}).filter((p) => p.blocked), ...(d?.blocks ?? [])].some((p) => (c.id && p.id === c.id) || (c.botFile && p.botFile === c.botFile) || (c.name && p.name === c.name));
+// remembered apart from the room, so leaving it does not lift the block; undone when his answer is taken back or deleted
+const unblock = (d, p) => { delete p.blocked; d.blocks = (d.blocks ?? []).filter((x) => x.id !== p.id); };
 // 📌 one pinned man comes back now and then among new cards, and decides about me afresh
 function pinDrop(d) {
     if (d.royal || !(d.pins ?? []).length || Math.random() > .35) return;
@@ -1170,13 +1180,13 @@ async function showBots(d) {
     await packReady();
     const have = new Set(Object.values(d.people).map((p) => p.botFile));
     // the newest donations first; looking through them without the AI knows nothing of the ranking
-    d.deck = pack.bots.filter((b) => !b.lib && okBot(b) && !have.has(b.file)).reverse().map((b, i) => Object.assign(likeRoll(botCard(b, i), d), { browse: true }));
+    d.deck = pack.bots.filter((b) => !b.lib && okBot(b) && !have.has(b.file) && !blockedBy(d, { botFile: b.file, name: b.name })).reverse().map((b, i) => Object.assign(likeRoll(botCard(b, i), d), { browse: true }));
     d.botsSeen = pack.bots.filter((b) => !b.lib).map((b) => b.file);
     if (!d.deck.length) toast('보여 줄 봇카드가 없어요');
 }
 // now and then one of the men I passed on shows up among the new ones
 function comeBack(d) {
-    const pool = (d.passed ?? []).filter((x) => !Object.values(d.people).some((p) => p.name === x.name)); if (!pool.length || Math.random() > .4) return;
+    const pool = (d.passed ?? []).filter((x) => !Object.values(d.people).some((p) => p.name === x.name) && !blockedBy(d, x)); if (!pool.length || Math.random() > .4) return;
     const c = pool[Math.floor(Math.random() * pool.length)]; d.passed = d.passed.filter((x) => x !== c);
     const c2 = { ...c, again: true }; if (!c2.liked) likeRoll(c2, d); d.deck.splice(1 + Math.floor(Math.random() * d.deck.length), 0, c2);
 }
@@ -1232,7 +1242,7 @@ function matchWith(c, d, cold = false, boost = 0) {
     // 🎉 a man who rarely likes back (ranked, far above my tier, or slim odds) and who said yes anyway
     const hard = !!c.rank || (c.odds0 != null && c.odds0 < .2);
     d.people[c.id] = { ...c, like: cold ? clamp(6 + play().start, 3, 12) : clamp(9 + 3 * fit + boost + play().start - (aliasOn(d) ? 2 : 0), 5, 28), msgs: [], status: 'match', unread: 0, at: Date.now(), since: now(d), sinceTurn: turnNo(), ...(cold ? { cold: true } : {}), ...(hard ? { hardWon: true } : {}) };
-    d.pins = (d.pins ?? []).filter((x) => x.id !== c.id);
+    d.pins = (d.pins ?? []).filter((x) => x.id !== c.id); delete d.people[c.id].browse; delete d.people[c.id].pinned;
     if (!cold && c.opener && (c.shown || Math.random() < .5)) { d.people[c.id].msgs.push({ t: c.opener, ...(c.v?.opener ? { v: c.v.opener } : {}) }); d.people[c.id].unread = 1; }
     ui.match = c.id;
 }
@@ -1308,7 +1318,8 @@ JSON: ${p.botFile ? `{"job":"his job in a few words, in ${outLang()}","bio":"the
         const n = norm({ name: p.name, ...o }, 0), got = { private: (Array.isArray(o.private) ? o.private : []).map((x) => String(x).toLowerCase().trim()).filter((x) => ['vitals', 'prompts', 'likes', 'ideal'].includes(x)).slice(0, 2), vitals: n.vitals, prompts: n.prompts, poll: n.poll, friend: n.friend, ideal: n.ideal, likes: n.likes, dislikes: n.dislikes, info: n.info, exes: n.exes, ...(p.botFile && n.job && !p.ed?.includes('job') ? { job: n.job } : {}), ...(p.botFile && n.bio && !p.ed?.includes('bio') ? { bio: n.bio } : {}) };
         if (p.botFile && n.wish) p.wish = n.wish;
         if (p.botFile && n.on.length) { p.on = n.on; p.off = n.off; p.tasted = true; }
-        if (p.botFile && p.v) for (const k of ['job', 'bio', 'likes', 'dislikes']) if (got[k]) delete p.v[k];
+        const own = pack.bots.find((b) => b.file === p.botFile)?.own ?? {};
+        if (p.botFile && p.v) for (const k of ['job', 'bio', 'likes', 'dislikes']) if (got[k] && !own[k]) delete p.v[k];
         // a donated man's orientation comes only from 봇 목록.txt, never guessed from his card
         p.cx = { ...n.cx, ...(p.cx ?? {}) };
         p.desires = n.desires;
@@ -1482,7 +1493,7 @@ JSON: {"say":["one chat bubble each"],"heart":false,"like":0,"block":false,"gift
         if (!nudge) {
             const dl = clamp(Math.round(Number(o?.like)) || 0, -8, Math.max(1, likeCap() - (p.hardWon ? 1 : 0))) - fine, l0 = p.like; p.like = clamp(p.like + dl, 0, intoMe(p, d) ? 100 : Math.min(40, evAt() - 1)); p.last = dl;
             if (p.like !== l0 && p.msgs[before]) p.msgs[before].dl = p.like - l0;
-            if (o?.block === true && cfg().block !== false && !nudge) { p.was = p.status; p.status = 'gone'; p.blocked = true; if (d.royal === id) d.royal = ''; d.pins = (d.pins ?? []).filter((x) => x.id !== id); p.msgs.push({ sys: true, t: `🚫 ${nm(p)}님이 나를 차단했어요` }); toast(`🚫 ${nm(p)}님이 나를 차단했어요`); }
+            if (o?.block === true && cfg().block !== false && !nudge) { p.was = p.status; p.status = 'gone'; p.blocked = true; d.blocks = [...(d.blocks ?? []).filter((x) => x.id !== id), { id, name: p.name, ...(p.botFile ? { botFile: p.botFile } : {}) }]; if (d.royal === id) d.royal = ''; d.pins = (d.pins ?? []).filter((x) => x.id !== id); p.msgs.push({ sys: true, blk: true, t: `🚫 ${nm(p)}님이 나를 차단했어요` }); toast(`🚫 ${nm(p)}님이 나를 차단했어요`); }
             else if (p.like <= 0 && cfg().leave) { p.was = p.status; p.status = 'gone'; if (d.royal === id) d.royal = ''; p.msgs.push({ sys: true, t: `${nm(p)}님이 대화방을 나갔어요` }); }
             else if (p.like >= evAt() && p.status === 'match' && !p.asked) { p.asked = true; p.ask = true; }
             if (onlyMe(p, d) && d.royal !== id && !p.focusTold) { p.focusTold = true; p.msgs.push({ sys: true, t: `🎯 ${nm(p)}님이 다른 사람과의 연락을 정리했어요. 이제 나에게만 집중해요` }); }
@@ -1508,7 +1519,7 @@ function reroll(id) {
     const d = data(), p = d?.people?.[id], r = p?.redo; if (!r || busy(id)) return;
     if (p.msgs.length !== r.len) { delete p.redo; save(); return render(); }
     p.msgs.splice(p.msgs.length - r.n, r.n);
-    Object.assign(p, { like: r.like, last: r.last, mission: r.mission, status: r.status, asked: r.asked, ask: r.ask, unread: r.unread }); if (r.blocked) p.blocked = true; else delete p.blocked;
+    Object.assign(p, { like: r.like, last: r.last, mission: r.mission, status: r.status, asked: r.asked, ask: r.ask, unread: r.unread }); if (r.blocked) p.blocked = true; else if (p.blocked) unblock(d, p);
     if (r.date) p.date = r.date; else delete p.date;
     if (r.myD) p.myD = r.myD;
     for (const k of ['afterDate', 'focusTold', 'sharedTold']) if (r[k]) p[k] = true; else delete p[k];
@@ -1625,8 +1636,10 @@ function delRange(id) {
     if (p.memoAt) { const ord = p.msgs.slice(0, r[0]).filter((m) => !m.sys).length; p.memoAt = Math.max(0, p.memoAt - cutMsgs.filter((m) => !m.sys).filter((_, k) => ord + k < p.memoAt).length); }
     p.msgs.splice(r[0], cutMsgs.length);
     p.like = clamp(p.like - sum, 0, 100); delete p.redo; if (toEnd) p.last = 0;
+    // the block was in the deleted stretch: it is lifted
+    if (p.blocked && cutMsgs.some((m) => m.blk || (m.sys && /차단했어요$/.test(m.t ?? '')))) unblock(d, p);
     // he had walked out inside the deleted stretch: he is back
-    if (p.status === 'gone' && toEnd && p.like > 0) { p.status = p.was === 'story' ? 'story' : 'match'; delete p.was; }
+    if (p.status === 'gone' && toEnd && !p.blocked && p.like > 0) { p.status = p.was === 'story' ? 'story' : 'match'; delete p.was; }
     // the wish to meet came from liking that is gone again
     if (p.status === 'match' && p.like < evAt() && !p.date?.when) { p.ask = false; p.asked = false; }
     if (!p.msgs.some((m) => !m.sys)) p.unread = 0;
@@ -2956,7 +2969,7 @@ function boardView(d) {
     const pin = d.board.filter((p) => p.notice), rest = d.board.filter((p) => !p.notice);
     const list = tab === 'hot' ? [...pin, ...rest.filter((p) => heat(p, d) >= hotCut()).sort((a, b) => heat(b, d) - heat(a, d))] : tab === 'saved' ? rest.filter((p) => p.saved) : [...pin, ...rest.sort((a, b) => (b.at ?? 0) - (a.at ?? 0))];
     // ⚡ an empty board opens on the first page 플링 세팅 made: no call
-    if (!d.board.length && !(d.boardLog ?? []).length && seedFor() && !busy('board')) setTimeout(boardMore, 0);
+    if (!d.board.length && !(d.boardLog ?? []).length && seedFor() && !busy('board') && ui.seeded !== here()) { ui.seeded = here(); setTimeout(boardMore, 0); }
     const lim = ui.bLim ?? 15, shown = list.slice(0, lim);
     const pill = tab === 'saved' ? '' : `<button class="ft-bnew" data-act="board-more" data-tip="새 글을 한 번에 불러와요 · 🔖 저장 · 내 글 · 베스트 · 공지는 남아요">${busy('board') ? '새 글 불러오는 중…' : '↑ 새 글 보기'}</button>`;
     const empty = tab === 'saved' ? '<div class="ft-empty"><p>🔖 저장한 글이 없어요</p></div>' : `<div class="ft-empty"><h3>게시판</h3><p>${busy('board') ? '글을 불러오는 중이에요' : '「새 글 보기」를 눌러 보세요'}</p></div>`;
@@ -3522,7 +3535,7 @@ function onClick(e) {
     else if (act === 'wipe') {
         const w = WIPE.find((x) => x[0] === k); if (!w || !sure(`이 챗의 ${w[2]} 지울까요? 되돌릴 수 없어요`)) return;
         if (k === 'all') { delete ctx().chatMetadata[KEY]; ui.edit = ''; ui.view = 'meet'; }
-        else if (k === 'meet') { d.deck = []; d.passed = []; d.undo = null; d.cold = null; d.taste = {}; delete d.botsSeen; delete d.botsDealt; const held = new Set(Object.values(d.people).map((x) => packFile(x.img)).filter(Boolean)); d.usedPics = (d.usedPics ?? []).filter((f) => held.has(f)); }
+        else if (k === 'meet') { d.deck = []; d.passed = []; d.undo = null; d.cold = null; d.taste = {}; d.pins = []; for (const x of ['botsSeen', 'botsDealt', 'zaps', 'picTaste']) delete d[x]; const held = new Set(Object.values(d.people).map((x) => packFile(x.img)).filter(Boolean)); d.usedPics = (d.usedPics ?? []).filter((f) => held.has(f)); }
         else if (k === 'talk') { d.people = {}; d.royal = ''; ui.who = ''; ui.match = ''; }
         else if (k === 'surf') d.surf = null;
         else if (k === 'board') { d.board = []; d.posts = []; d.notes = {}; d.boardLog = []; d.bnoti = []; d.hg = {}; d.midWho = []; delete d.ev; delete d.midDay; for (const c of [...d.deck, ...(d.passed ?? []), ...Object.values(d.people)]) { delete c.alt; delete c.mid; delete c.midT; } ui.post = ''; ui.note = ''; ui.bc = false; ui.nsel = null; ui.btab = 'new'; }
