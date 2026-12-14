@@ -961,7 +961,7 @@ JSON: {"world":"one English sentence naming the setting and era","app":{"what":"
     if (lucky && cards.length) d.lucky = false;
     for (const c of cards) { if (c.mine) { c.liked = intoMe(c, d); c.shown = c.liked && Math.random() < .6; } else likeRoll(c, d, c.lucky ? .3 : 0); }
     if (deal.length || (n > 1 && !force && !d.botsSeen)) {
-        const dealt = await showCards(deal.map((b, i) => { const x = ranking(d).find((y) => y.bot === b.file); if (x) { const r = rankCard(d, x); if (r) return r; } const c = botCard(b, i); delete c.mine; return likeRoll(c, d); }));   // an ordinary card: passing him lets him come round again
+        const dealt = (deal.map((b, i) => { const x = ranking(d).find((y) => y.bot === b.file); if (x) { const r = rankCard(d, x); if (r) return r; } const c = botCard(b, i); delete c.mine; return likeRoll(c, d); }));   // an ordinary card: passing him lets him come round again
         d.botsSeen = pack.bots.filter((b) => !b.lib).map((b) => b.file);
         for (const c of dealt) cards.splice(Math.floor(Math.random() * (cards.length + 1)), 0, c);
     }
@@ -1023,7 +1023,7 @@ async function freshBots(d) {
     const fresh = pack.bots.filter((b) => !b.lib && okBot(b) && !seen.has(b.file) && !met.has(b.file)).map((b, i) => likeRoll(botCard(b, i), d));
     d.botsSeen = [...seen, ...fresh.map((c) => c.botFile)];
     if (!fresh.length) return false;
-    await showCards(fresh); d.deck.unshift(...fresh); toast(`🎁 새 기부 캐릭터 ${fresh.length}명이 들어왔어요`);
+    d.deck.unshift(...fresh); toast(`🎁 새 기부 캐릭터 ${fresh.length}명이 들어왔어요`);
     return true;
 }
 async function showBots(d) {
@@ -1032,7 +1032,6 @@ async function showBots(d) {
     // the newest donations first; this week's ranked men among them stay hard to get even here
     d.deck = pack.bots.filter((b) => !b.lib && okBot(b) && !have.has(b.file)).reverse().map((b, i) => { const x = ranking(d).find((y) => y.bot === b.file); return (x && rankCard(d, x)) || likeRoll(botCard(b, i), d); });
     d.botsSeen = pack.bots.filter((b) => !b.lib).map((b) => b.file);
-    await showCards(d.deck);
     if (!d.deck.length) toast('보여 줄 봇카드가 없어요');
 }
 // now and then one of the men I passed on shows up among the new ones
@@ -2462,7 +2461,7 @@ function peek(c, d) {
 <span class="ft-rank">${rank(c)}<em>💞 ${compatOf(c, d)}%</em>${oriTag(c, d, true)}${checks(c)}</span>${wishTag(c, d)}${crossTag(c)}
 ${shc(c, 'bio') ? `<blockquote>${esc(shc(c, 'bio'))}</blockquote>` : ''}
 ${c.type || c.tags.length ? `<p class="ft-label">특성</p>${tagRow(c, d)}` : ''}${c.vitals && !(c.private ?? []).includes('vitals') ? `<p class="ft-label">신상</p><div class="ft-peekv">${shc(c, 'vitals').split('\n').slice(0, 8).map((x) => { const i = x.indexOf(':'); return i > 0 ? `<span><small>${esc(x.slice(0, i))}</small>${esc(x.slice(i + 1).trim())}</span>` : ''; }).join('')}</div>` : ''}${c.ideal && !(c.private ?? []).includes('ideal') ? `<p class="ft-label">희망 상대</p><p class="ft-peek-job">${esc(shc(c, 'ideal'))}</p>` : ''}
-${c.on.length ? `<p class="ft-label">이런 사람에게 끌려요</p><span class="ft-tags">${chip(c.on)}</span>` : ''}${c.off.length ? `<p class="ft-label">이런 건 별로예요</p><span class="ft-tags">${chip(c.off)}</span>` : ''}
+${c.on.length && !c.botFile ? `<p class="ft-label">이런 사람에게 끌려요</p><span class="ft-tags">${chip(c.on)}</span>` : ''}${c.off.length && !c.botFile ? `<p class="ft-label">이런 건 별로예요</p><span class="ft-tags">${chip(c.off)}</span>` : ''}
 ${c.link ? `<a class="ft-line" href="${esc(c.link)}" target="_blank" rel="noopener noreferrer"><span>원본 봇카드</span><b>보러 가기</b><i>›</i></a>` : ''}<p class="ft-sys">♥를 누르면 ${c.shown ? '바로 이어져요' : '상대도 나를 좋아할 때 이어져요'}</p></aside>`;
 }
 function tagRow(c, d) { return `<span class="ft-tags">${c.type ? `<em class="type${d.want.on.includes(c.type) ? ' hit' : d.want.off.includes(c.type) ? ' miss' : ''}">${esc(ko(c.type))}</em>` : ''}${c.tags.map((k) => `<em class="${d.want.on.includes(k) ? 'hit' : d.want.off.includes(k) ? 'miss' : ''}">${esc(ko(k))}</em>`).join('')}</span>`; }
@@ -3540,7 +3539,7 @@ function toggle(on = !ui.open) { ui.open = on; render(); if (on) seeMyPics(); if
 (function init() {
     const { eventSource, event_types } = ctx();
     eventSource.on(event_types.APP_READY, () => {
-        mount(); setStory(); badge(); ready = loadPack(); try { localStorage.removeItem('fate_pack3'); } catch (e) { /* no storage */ }
+        mount(); setStory(); badge(); ready = loadPack(); ready.then(() => packReady()).catch(() => { /* read again when needed */ }); try { localStorage.removeItem('fate_pack3'); localStorage.removeItem('fate_pack4'); } catch (e) { /* no storage */ }
         try { const { SlashCommandParser, SlashCommand } = ctx(); for (const name of ['fling', 'fate']) SlashCommandParser.addCommandObject(SlashCommand.fromProps({ name, callback: () => { toggle(); return ''; }, helpString: '플링(소개팅 앱)을 열거나 닫아요.' })); } catch (e) { /* no slash commands */ }
     });
     eventSource.on(event_types.CHAT_CHANGED, () => { ui.bc = false; ui.bmenu = ''; ui.idEdit = false; ui.bcRef = null; ui.bcAsk = null; ui.bcT = ''; ui.bcTitle = ''; ui.bcTag = ''; ui.bcPoll = null; ui.bcTea = null; ui.bLim = 15; ui.bY = 0; ui.see19 = []; ui.cPh = false; ui.cPic = ''; ui.cLook = ''; ui.nsel = null; ui.note = ''; ui.post = ''; ui.reTo = null; ui.quote = ''; ui.who = ''; ui.prof = false; ui.album = false; ui.attPic = ''; ui.menu = ui.plus = ui.mOpen = ui.myOpen = false; ui.attach = ''; ui.match = ''; ui.edit = ''; ui.cedit = ''; ui.del = null; jobs.clear(); setStory(); clearPeek(); render(); badge(); if (ui.open) mend().then((c) => c && render()).then(koCatchUp).then((c) => c && render()).catch(() => {}); });
