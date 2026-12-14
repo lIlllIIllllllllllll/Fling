@@ -1164,12 +1164,12 @@ Thread so far (oldest first):
 ${thread(p.msgs, p.name, 20) || '(nothing yet)'}
 
 Write the rest of his sheet: specific, lived-in details that belong to this world. Vitals, prompts, ideal, likes, dislikes and the secret texts in ${outLang()}; the sheet block in English.
-JSON: ${p.botFile ? `{"job":"his job in a few words, in ${outLang()}","bio":"the line he would write on his own Fling profile, one or two sentences in his voice, in ${outLang()}","wish":"what he is on Fling for, one of: ${WISH.map((w) => `${w[0]} (${w[2]})`).join(', ')}",${oriOn() ? `"orient":"${keys(ORIENT).join('|')} — straight, gay or bi only if the source sheet says outright whom he is attracted to (past partners alone do not count); otherwise open",` : ''}${detailJson.slice(1)}` : detailJson}${cats(d).some((k) => !p.cx?.[k.id]) ? `\nAlso add${catJson(d).slice(1)} — keep any he already has: ${catLine(p, d) || 'none yet'}.` : ''}`, noteFor('talk', p));
+JSON: ${p.botFile ? `{"job":"his job in a few words, in ${outLang()}","bio":"the line he would write on his own Fling profile, one or two sentences in his voice, in ${outLang()}","wish":"what he is on Fling for, one of: ${WISH.map((w) => `${w[0]} (${w[2]})`).join(', ')}",${detailJson.slice(1)}` : detailJson}${cats(d).some((k) => !p.cx?.[k.id]) ? `\nAlso add${catJson(d).slice(1)} — keep any he already has: ${catLine(p, d) || 'none yet'}.` : ''}`, noteFor('talk', p));
         still(cid); stillHim(d, p); const o = jsonOf(res); if (!o) throw new Error('empty');
         const n = norm({ name: p.name, ...o }, 0), got = { private: (Array.isArray(o.private) ? o.private : []).map((x) => String(x).toLowerCase().trim()).filter((x) => ['vitals', 'prompts', 'likes', 'ideal'].includes(x)).slice(0, 2), vitals: n.vitals, prompts: n.prompts, poll: n.poll, friend: n.friend, ideal: n.ideal, likes: n.likes, dislikes: n.dislikes, info: n.info, exes: n.exes, ...(p.botFile && n.job && !p.ed?.includes('job') ? { job: n.job } : {}), ...(p.botFile && n.bio && !p.ed?.includes('bio') ? { bio: n.bio } : {}) };
         if (p.botFile && n.wish) p.wish = n.wish;
         if (p.botFile && p.v) for (const k of ['job', 'bio', 'likes', 'dislikes']) if (got[k]) delete p.v[k];
-        if (p.botFile && o.orient && !pack.bots.find((b) => b.file === p.botFile)?.orient) p.orient = n.orient;
+        // a donated man's orientation comes only from 봇 목록.txt, never guessed from his card
         p.cx = { ...n.cx, ...(p.cx ?? {}) };
         p.desires = n.desires;
         if (shared(p, d).length && !p.sharedTold) { p.sharedTold = true; p.msgs.push({ sys: true, t: `🤫 서로 통하는 게 있어요 · ${sharedKo(p, d)}` }); }
