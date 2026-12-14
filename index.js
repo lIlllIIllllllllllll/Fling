@@ -1081,13 +1081,14 @@ function quickMissing() {
 const SPICE = { mild: ['순한맛', { tone: 'mild', heat: 3, flaw: 'few', surfy: 'mild' }], normal: ['기본', { tone: 'normal', heat: 5, flaw: 'some', surfy: 'normal' }], hot: ['매운맛', { tone: 'hot', heat: 8, flaw: 'many', surfy: 'wild' }] };
 const SPEED = { serious: ['천천히', 'serious'], normal: ['보통', 'normal'], fun: ['빠르게', 'fun'] };
 function setupView(d) {
-    const s = cfg(), su = (ui.su ??= { world: s.worldPicked ? (s.solo ? 'solo' : 'story') : 'solo', sex: s.sex ?? mySex(d), pos: s.pos || 'any', spice: Object.keys(SPICE).find((k) => SPICE[k][1].tone === s.tone) ?? 'normal', speed: Object.keys(SPEED).find((k) => SPEED[k][1] === s.play) ?? 'normal' });
+    const s = cfg(), su = (ui.su ??= { world: s.worldPicked ? (s.solo ? 'solo' : 'story') : 'solo', sex: s.sex ?? mySex(d), ori: s.orient ? 'on' : 'off', pos: s.pos || 'any', spice: Object.keys(SPICE).find((k) => SPICE[k][1].tone === s.tone) ?? 'normal', speed: Object.keys(SPEED).find((k) => SPEED[k][1] === s.play) ?? 'normal' });
     const q = (t, act, pool) => `<p class="ft-label">${t}</p>${chips(act, pool, (k) => su[act.slice(3)] === k)}`;
     const n = pack.bots.filter((b) => !b.lib && okBot(b)).length, once = !!s.setupDone;
     return { head: `<span class="ft-logo">fling</span>`, body: `<div class="ft-empty ft-first ft-setup"><h3>⚡ 플링 세팅</h3><p class="ft-sys">${once ? '바꿀 것만 고르면 돼요' : '처음 한 번만 하면 모든 챗에 그대로 남아요'}</p>
 ${q('🌍 어떤 세계의 사람들을 만날까요?', 'su-world', [['story', '📖 지금 이야기의 세계'], ['solo', '🔌 본챗과 상관없이']])}
 ${q('🙋 나는', 'su-sex', [['f', '여자'], ['m', '남자']])}
-${su.sex === 'm' ? q('🛏 포지션', 'su-pos', [['top', '왼'], ['bottom', '른'], ['switch', '리버스'], ['any', '상관없음']]) : ''}
+${q('🏳️ 지향 · 포지션 표시', 'su-ori', [['off', '안 함'], ['on', '표시']])}
+${su.ori === 'on' ? q('🛏 내 포지션', 'su-pos', [['top', '왼'], ['bottom', '른'], ['switch', '리버스'], ['any', '상관없음']]) : ''}
 ${q('🌶 맵기', 'su-spice', Object.entries(SPICE).map(([k, v]) => [k, v[0]]))}
 ${q('⏱ 속도', 'su-speed', Object.entries(SPEED).map(([k, v]) => [k, v[0]]))}
 <button class="ft-cta wide" data-act="su-go">${busy('setup') ? '만드는 중…' : once ? '⚡ 다시 만들기' : '⚡ 세팅하고 시작'}</button><small class="ft-sys">게시판 첫 글${n ? `과 기부 캐릭터 ${n}명 간단 프로필` : ''}을 한 번에 만들어요 (호출 1번 · 모든 챗 공통)</small>
@@ -1097,7 +1098,8 @@ function setupSave() {
     // the first time every answer counts; later only what I changed, so fine settings made since are kept
     const s = cfg(), su = ui.su ?? {}, all = !s.worldPicked, did = (k) => all || (su.touched ?? []).includes(k);
     if (did('world')) s.solo = su.world === 'solo';
-    if (did('sex') || did('pos')) { s.sex = su.sex === 'm' ? 'm' : 'f'; if (s.sex === 'm') { s.orient = true; s.pos = su.pos && su.pos !== 'any' ? su.pos : ''; } else s.pos = ''; }
+    if (did('sex')) s.sex = su.sex === 'm' ? 'm' : 'f';
+    if (did('ori') || did('pos')) { s.orient = su.ori === 'on'; s.pos = s.orient && su.pos && su.pos !== 'any' ? su.pos : ''; }
     if (did('spice')) Object.assign(s, SPICE[su.spice]?.[1] ?? {});
     if (did('speed')) s.play = SPEED[su.speed]?.[1] ?? s.play;
     s.worldPicked = true; s.setupDone = true; ui.setup = false; ui.su = null; saveCfg(); try { setStory(); } catch (e) { /* no chat yet */ }
@@ -3002,7 +3004,7 @@ ${mode === 'apart' && r.has ? `<div class="ft-relrow"><b data-tip="데이트 후
     return { body: `${top('💔 본편과의 관계', '', '본편 이야기에 내 상대가 있으면, 플링 일이 그 사람에게 어떻게 닿을지 정해요')}${who}${status}${modes}${people}${r.has ? '' : '<p class="ft-sys">본편에 연인 · 배우자가 있으면 「있음」을 골라 주세요. 의심 · 흔적 · 들킴이 생겨요</p>'}${fine}` };
 }
 function meView(d) {
-    const s = cfg(), c = ctx(), top = (t, sub = '', tip = '') => `<div class="ft-sub"><button class="ft-back" data-act="edit" data-k="" aria-label="뒤로">‹</button><b${tip ? ` data-tip="${esc(tip)}"` : ''}>${t}</b><small>${sub}</small></div>`;
+    const s = cfg(), c = ctx(), top = (t, sub = '', tip = '') => `<div class="ft-sub"><button class="ft-back" data-act="edit" data-k="${['mood', 'rel', 'bible', 'lib', 'cards', 'ban'].includes(ui.edit) ? 'set' : ''}" aria-label="뒤로">‹</button><b${tip ? ` data-tip="${esc(tip)}"` : ''}>${t}</b><small>${sub}</small></div>`;
     if (ui.edit === 'rel') return relView(d, top);
     if (ui.edit === 'tags') return { body: `${top('내 특성', `${d.me.tags.length}/8`)}${groupChips('mytag', [...TRAIT_GROUPS, ...LOOK_GROUPS], (k) => d.me.tags.includes(k))}<p class="ft-label">재산</p>${chips('wealth', WEALTH, (k) => d.me.wealth === k)}` };
     if (ui.edit === 'on' || ui.edit === 'off' || ui.edit === 'want') return { body: `${top('💘 이끌림', `♥ ${d.want.on.length} · ✕ ${d.want.off.length}`, '한 번 누르면 ♥ 좋아요, 두 번 누르면 ✕ 싫어요, 한 번 더 누르면 지워져요. 싫어요만 골라도 돼요. 많이 고르면 매번 그중 몇 개씩 섞어서 써요')}${ATTR_GROUPS.map(([l, pool]) => `<p class="ft-label ft-glabel">${l}</p><div class="ft-chips">${pool.map(([k, t]) => { const st = d.want.on.includes(k) ? 'on' : d.want.off.includes(k) ? 'no' : ''; return `<button class="ft-chip${st ? ` ${st}` : ''}" data-act="want" data-k="${k}">${st === 'on' ? '♥ ' : st === 'no' ? '✕ ' : ''}${esc(t)}</button>`; }).join('')}</div>`).join('')}` };
@@ -3053,7 +3055,7 @@ ${d.bible ? '<button class="ft-chip" data-act="bible-save">지금 설정집 저�
 ${(s.bibleSaved ?? []).map((x, i) => `<div class="ft-line static"><b>${esc(x.label)}</b><button class="ft-chip" data-act="bible-load" data-k="${i}">불러오기</button><button class="ft-mini" data-act="bible-rm" data-k="${i}" aria-label="지우기">✕</button></div>`).join('') || '<p class="ft-sys">아직 저장한 설정집이 없어요</p>'}` };
     if (ui.edit === 'ban') { const b = bans(), row = (f, t, i) => `<div class="ft-line static"><img class="ft-thumb" src="${esc(fileUrl(pack.bots.find((x) => x.file === f)?.face || f))}" alt=""><b>${esc(t === 'b' ? f.split('/').pop().replace(/\.\w+$/, '') : '그림')}</b><button class="ft-chip" data-act="unban" data-k="${t}:${i}">풀기</button></div>`; return { body: `<div class="ft-sub"><button class="ft-back" data-act="edit" data-k="set" aria-label="뒤로">‹</button><b>🚫 안 뜨게 한 것</b><small>${b.pics.length + b.bots.length}개</small></div>${b.bots.map((f, i) => row(f, 'b', i)).join('')}${b.pics.map((f, i) => row(f, 'p', i)).join('')}` }; }
     if (ui.edit === 'set') return { body: `${top('설정')}
-<button class="ft-line" data-act="setup-open"><span>⚡ 플링 세팅</span><b>${busy('setup') ? '만드는 중…' : '다시 하기'}</b><i>›</i></button><label class="ft-field"><span data-tip="상관없이: 카드 · 본챗 · 로어북을 안 읽어요. 설정집에 적어 둔 배경이 있으면 그걸, 없으면 현대 도시로 해요">세계관</span><select data-cfg="solo"><option value="0"${s.solo ? '' : ' selected'}>본챗 세계관대로</option><option value="1"${s.solo ? ' selected' : ''}>본챗과 상관없이</option></select></label>
+<button class="ft-line" data-act="setup-open"><span>⚡ 플링 세팅</span><b>${busy('setup') ? '만드는 중…' : '다시 하기'}</b><i>›</i></button>${(() => { const ln = (k, label, val, tip = '') => `<button class="ft-line" data-act="edit" data-k="${k}"${tip ? ` data-tip="${esc(tip)}"` : ''}><span>${label}</span><b>${esc(val)}</b><i>›</i></button>`; return `${ln('mood', '🎚 분위기', `${(TONES[s.tone] ?? TONES.normal)[0]} · 🔥 ${s.heat}`, '순한맛~미친맛, 말투 · 적극성 · 답장 길이')}${ln('rel', '💔 본편과의 관계', !relOn(d) ? '본편 상대 없음' : `${relWho(d)} · ${REL_MODE.find((x) => x[0] === d.rel.mode)?.[1] ?? ''}${sneaking(d) ? ` · ${d.rel.open ? '들킴' : stageOf(d.rel.sus ?? 0)[1]}` : ''}`, '본편에 연인 · 배우자가 있으면 플링 일이 어떻게 닿을지 정해요')}${ln('bible', '📖 설정집', d.bible ? '있음' : '카드 참고 중', '플링이 아는 세계 정리')}${ln('lib', '🧸 캐릭터 넣기', (lib().pics.length + lib().bots.length + d.mine.length) ? `${lib().pics.length + lib().bots.length + d.mine.length}개` : '그림 · 봇카드 · 설명', '넣어 두면 사람을 찾을 때 AI가 한 번 프로필로 만들어 카드로 띄워요')}${ln('cards', '💾 저장한 카드', (cfg().cardSaved ?? []).length ? `${cfg().cardSaved.length}명` : '저장 · 불러오기', '마음에 든 사람 카드를 저장해 두면 다른 챗에서도 만날 수 있어요')}`; })()}<label class="ft-field"><span data-tip="상관없이: 카드 · 본챗 · 로어북을 안 읽어요. 설정집에 적어 둔 배경이 있으면 그걸, 없으면 현대 도시로 해요">세계관</span><select data-cfg="solo"><option value="0"${s.solo ? '' : ' selected'}>본챗 세계관대로</option><option value="1"${s.solo ? ' selected' : ''}>본챗과 상관없이</option></select></label>
 <label class="ft-field"><span data-tip="플링만 다른 연결 프로필로 돌려요. 답 길이는 그 프리셋을 따라요">AI 연결</span><select data-cfg="aux"><option value="">본편과 같은 연결</option>${profiles().map((p) => `<option value="${esc(p.id)}"${p.id === s.aux ? ' selected' : ''}>${esc(nm(p))}</option>`).join('')}</select></label>
 <label class="ft-field"><span data-tip="플링 시계는 행동할 때마다 몇 분씩 흘러요">시간 흐름</span><select data-cfg="clock">${[['app', '플링 시계'], ['real', '현실 시간']].map(([k, l]) => `<option value="${k}"${s.clock === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
 <label class="ft-field"><span data-tip="남자들이 문자를 쓰는 언어">대화 언어</span><input data-cfg="lang" value="${esc(s.lang)}"></label>
@@ -3079,12 +3081,12 @@ ${bans().pics.length + bans().bots.length ? `<button class="ft-line" data-act="e
     const full = Math.round(fullness(d) * 100), rv = ratedMe(d);
     const quizCard = !d.me.auto && full < 30 ? '<button class="ft-quizcard" data-act="quiz-start"><b>🎲 1분 성향 검사로 자동 작성</b><small>질문 10개에 답하면 프로필이 채워져요</small></button>' : '';
     return { body: `${d.judge ? line('judge', '🧐 프로필 심사', `${gradeText(d.judge)} · ${rankOf(d.judge.score)}${d.judge.lv && d.judge.lv !== 'normal' ? ` · ${JUDGE_LV[d.judge.lv]?.[0] ?? ''}` : ''}${d.judge.sig != null && d.judge.sig !== profSig(d) ? ' · ✏️ 프로필 바뀜' : ''}`, d.judge.sig != null && d.judge.sig !== profSig(d) ? '심사 뒤로 프로필이 바뀌었어요. 등급은 예전 프로필 기준이라, 다시 받으면 지금 프로필로 매겨져요' : '회원들이 점수를 매겨요. 등급이 높을수록 루비를 크게 받아요') : '<button class="ft-quizcard" data-act="edit" data-k="judge"><b>🧐 프로필 심사 받기</b><small>심사를 받아야 새 사람을 찾을 수 있어요. 등급이 높을수록 루비를 크게 받아요</small></button>'}${quizCard}<div class="ft-full" data-tip="많이 채울수록 좋아요를 더 받아요"><b>프로필 완성도 ${full}%${d.me.auto ? ' <em class="ft-auto">🎲 자동 작성</em>' : ''}${d.me.hide?.all ? ' <em class="ft-auto">🙈 비공개</em>' : ''}</b><span><i style="width:${full}%"></i></span></div>
-${line('rel', '💔 본편과의 관계', !relOn(d) ? '본편 상대 없음' : `${esc(relWho(d))} · ${REL_MODE.find((x) => x[0] === d.rel.mode)?.[1] ?? ''}${sneaking(d) ? ` · ${d.rel.open ? '들킴' : stageOf(d.rel.sus ?? 0)[1]}` : ''}`, '본편에 연인 · 배우자가 있으면 플링 일이 어떻게 닿을지 정해요')}
 ${line('saved', '💾 저장한 프로필', (cfg().meSaved ?? []).length ? `${cfg().meSaved.length}개` : '저장 · 불러오기', '지금 프로필을 저장해 두면 다른 챗에서 그대로 불러올 수 있어요')}
-${line('cards', '💾 저장한 카드', (cfg().cardSaved ?? []).length ? `${cfg().cardSaved.length}명` : '저장 · 불러오기', '마음에 든 사람 카드를 저장해 두면 다른 챗에서도 만날 수 있어요')}
 <label class="ft-field"><span>플링 이름</span><input data-me="name" value="${esc(d.me.name ?? '')}" placeholder="${d.me.alias ? '가명 · 별명을 적어 주세요' : esc(c.name1)}"></label>
 <button class="ft-line" data-act="alias" data-tip="진짜 이름은 전달되지 않고 가명만 보여요. 상대도 가명인 걸 알아서 좋아요와 호감이 조금 줄 수 있어요"><span>🎭 가명으로 쓰기</span><b>${d.me.alias ? '켬' : '끔'}</b><i class="ft-sw${d.me.alias ? ' on' : ''}"></i></button>
-${oriOn() ? `<div class="ft-line static wishes" data-tip="상대가 이성애 · 동성애로 정해져 있으면 이어질지가 달라져요"><span>내 성별</span>${chips('mysex', [['f', '여'], ['m', '남']], (k) => mySex(d) === k)}</div><div class="ft-line static wishes" data-tip="상대 포지션이 정해져 있으면 같은 쪽끼리는 잘 안 맞아요. 다시 누르면 상관없음"><span>내 포지션</span>${chips('mypos', POS.map((x) => [x[0], x[1]]), (k) => myPos(d) === k)}</div>` : ''}
+<div class="ft-line static wishes"><span>내 성별</span>${chips('mysex', [['f', '여'], ['m', '남']], (k) => mySex(d) === k)}</div>
+<button class="ft-line" data-act="ori-sw" data-tip="켜면 상대에게 이성애 · 동성애 · 양성애 · 미정과 포지션이 붙고, 지향이 안 맞으면 이어지지 않아요"><span>🏳️ 지향 · 포지션 표시</span><b>${oriOn() ? '켬' : '끔'}</b><i class="ft-sw${oriOn() ? ' on' : ''}"></i></button>
+${oriOn() ? `<div class="ft-line static wishes" data-tip="상대 포지션이 정해져 있으면 같은 쪽끼리는 잘 안 맞아요. 다시 누르면 상관없음"><span>내 포지션</span>${chips('mypos', POS.map((x) => [x[0], x[1]]), (k) => myPos(d) === k)}</div>` : ''}
 <div class="ft-line static wishes"><span>위시</span>${chips('wish', WISH, (k) => d.me.wish === k)}</div>
 <label class="ft-field col"><span>한 줄 소개</span><input data-me="bio" value="${esc(d.me.bio)}" placeholder="프로필에 보일 한 줄"></label>
 <p class="ft-label" data-tip="첫 장이 대표 사진, 나머지는 앨범이에요. 진짜 사진 · 그린 사진 · 글로만 된 사진 다 돼요. 묘사를 달면 상대가 그걸 보고 얘기해요">📷 내 사진 · 대표 + 앨범 ${(d.me.pics ?? []).length}/${MY_PICS}${hid(d, 'pics') ? ' · 🙈 비공개' : ''}</p>
@@ -3103,7 +3105,7 @@ ${line('want', '좋아요 · 싫어요', [d.want.on.length ? `♥ ${d.want.on.sl
 <div class="ft-line static"><span>나이</span>${chips('age', AGES, (k) => d.want.ages.includes(Number(k)))}</div>
 ${t.up.length ? `<p class="ft-label">요즘 취향</p><p class="ft-taste">${t.up.map((k) => `<em>${esc(ko(k))}</em>`).join('')}</p>` : ''}
 <p class="ft-label">더 보기</p>
-${line('secret', '🤫 몰래 원하는 것', (d.me.secret ?? []).length ? (d.me.secret ?? []).map((k) => DESIRES.find((x) => x[0] === k)?.[1]).join(' · ') : '골라 보기', '서로 맞물릴 때만 「서로 통해요」로 보여요')}${line('mood', '🎚 분위기', `${(TONES[s.tone] ?? TONES.normal)[0]} · 🔥 ${s.heat}`, '순한맛~미친맛, 말투 · 적극성 · 답장 길이')}${line('bible', '📖 설정집', d.bible ? '있음' : '카드 참고 중', '플링이 아는 세계 정리')}${line('quiz', '🎲 성향 검사', d.me.auto ? '다시 하기' : '자동 작성', '질문 10개로 프로필을 자동으로 채워요')}${line('mybook', '📚 로어북으로 내 프로필', '자동 작성', '로어북에 적힌 내 설정으로 프로필을 채워요')}${line('hide', '🙈 비공개', HIDE.filter(([k]) => d.me.hide?.[k]).map(([, l]) => l).join(' · ') || '없음', '보여 주기 싫은 부분을 숨겨요. 점수는 내려가요')}${line('lib', '🧸 캐릭터 넣기', (lib().pics.length + lib().bots.length + d.mine.length) ? `${lib().pics.length + lib().bots.length + d.mine.length}개` : '그림 · 봇카드 · 설명', '넣어 두면 사람을 찾을 때 AI가 한 번 프로필로 만들어 카드로 띄워요')}${line('set', '⚙️ 설정', '')}` };
+${line('secret', '🤫 몰래 원하는 것', (d.me.secret ?? []).length ? (d.me.secret ?? []).map((k) => DESIRES.find((x) => x[0] === k)?.[1]).join(' · ') : '골라 보기', '서로 맞물릴 때만 「서로 통해요」로 보여요')}${line('quiz', '🎲 성향 검사', d.me.auto ? '다시 하기' : '자동 작성', '질문 10개로 프로필을 자동으로 채워요')}${line('mybook', '📚 로어북으로 내 프로필', '자동 작성', '로어북에 적힌 내 설정으로 프로필을 채워요')}${line('hide', '🙈 비공개', HIDE.filter(([k]) => d.me.hide?.[k]).map(([, l]) => l).join(' · ') || '없음', '보여 주기 싫은 부분을 숨겨요. 점수는 내려가요')}${line('set', '⚙️ 설정', '')}` };
 }
 // ⚡ a redraw changes only what changed: the same posts, bubbles and pictures stay on screen untouched (no reload, no flicker,
 // no animation replayed); only new or different parts are swapped in. Keyed rows (a post, a bubble, a chat) are matched by key
@@ -3239,7 +3241,7 @@ function onClick(e) {
     if (act === 'tr') { const m = trList[Number(k)]; if (m && !b.disabled) reTr(m, b); return; }
     if (act === 'close') { ui.open = false; if (cfg().setupDone) { ui.setup = false; ui.su = null; } }
     else if (act === 'su-go' || act === 'su-skip') { if (act === 'su-go' && busy('setup')) return; setupSave(); if (act === 'su-go') setupRun(); return render(); }
-    else if (/^su-(world|sex|pos|spice|speed)$/.test(act)) { ui.su ??= {}; ui.su[act.slice(3)] = k; (ui.su.touched ??= []).push(act.slice(3)); return render(); }
+    else if (/^su-(world|sex|ori|pos|spice|speed)$/.test(act)) { ui.su ??= {}; ui.su[act.slice(3)] = k; (ui.su.touched ??= []).push(act.slice(3)); if (act === 'su-sex' && k === 'm' && !ui.su.touched.includes('ori')) { ui.su.ori = 'on'; ui.su.touched.push('ori'); } return render(); }
     else if (act === 'view') { ui.nBack = ''; if (k === 'board') { ui.post = ''; ui.bc = false; ui.bmenu = ''; } if (k === 'meet' && d && d.judge && d.midDay !== dayOf(d)) later0(midCard); ui.nsel = null; ui.inote = ''; ui.cedit = ''; ui.del = null; ui.view = k; ui.who = ''; ui.prof = false; ui.album = false; ui.attPic = ''; ui.edit = ''; ui.match = ''; ui.drawn = ''; ui.zap = false; ui.review = ''; ui.menu = ui.plus = ui.mOpen = ui.myOpen = false; ui.attach = ''; if (k === 'board' && d && !d.board.length && !(d.boardLog ?? []).length && !d.boardSeen) { d.boardSeen = true; save(); boardMore(); } }
     else if (!d) return;
     if (d && act !== 'close' && act !== 'room') activeMe(d);
@@ -3496,6 +3498,7 @@ function onClick(e) {
     else if (act === 'card-del') { const s = cfg(); if (s.cardSaved?.[Number(k)] && sure('저장한 카드를 지울까요?')) { s.cardSaved.splice(Number(k), 1); saveCfg(); } }
     else if (act === 'own-now') makeOwn(k);
     else if (act === 'mysex') { d.me.sex = k; save(); setStory(); }
+    else if (act === 'ori-sw') { cfg().orient = !oriOn(); saveCfg(); setStory(); }
     else if (act === 'mypos') { if (myPos(d) === k) d.me.pos = ''; else d.me.pos = k; save(); setStory(); }
     else if (act === 'wish') { d.me.wish = d.me.wish === k ? '' : k; delete d.me.auto; save(); }
     else if (act === 'want') { if (d.want.on.includes(k)) { d.want.on = d.want.on.filter((x) => x !== k); d.want.off.push(k); } else if (d.want.off.includes(k)) d.want.off = d.want.off.filter((x) => x !== k); else d.want.on.push(k); delete d.me.auto; save(); }
