@@ -1560,14 +1560,15 @@ const KO_NET = 'natural Korean the way people really type on a Korean online com
 async function aiTr(list) {
     const mine = ctx().extensionSettings?.translate?.target_language, lang = mine && mine !== 'en' ? mine : 'ko', ko = /^ko/i.test(lang), out = [];
     for (let i = 0; i < list.length;) {
-        let j = i, len = 0; while (j < list.length && (j === i || len + list[j].length < 3000)) len += list[j++].length + 6;
+        let j = i, len = 0; while (j < list.length && (j === i || len + list[j].length < 9000)) len += list[j++].length + 6;
         const part = list.slice(i, j); i = j;
         const res = await ask('You translate posts from an online forum. Answer with JSON only, no other text.', `Translate each of these ${part.length} texts from the anonymous board of a dating app into ${ko ? KO_NET : `natural, casual ${lang} the way people type online, never stiff or word-for-word`}. Keep each one's meaning, tone, rudeness, jokes and length; keep names, handles, places, numbers, emojis and line breaks as they are.
-JSON: {"out":[exactly ${part.length} strings, in the same order]}
+JSON: {"out":[{"i": the text's number, "t": its translation}, … one for each text]}
 Texts:
-${JSON.stringify(part)}`);
+${part.map((t, k) => `${k}: ${JSON.stringify(t)}`).join('\n')}`);
+        // matched by number, so a reply cut short by the preset still keeps the ones it finished; the rest go to the free translator
         const o = jsonOf(res), arr = Array.isArray(o?.out) ? o.out : [];
-        if (arr.length === part.length) part.forEach((t, k) => { const v = String(arr[k] ?? '').trim(); if (v) out.push({ t, v }); });
+        for (const x of arr) { const k = Number(x?.i), v = String(x?.t ?? (typeof x === 'string' ? x : '')).trim(); if (Number.isInteger(k) && part[k] != null && v) out.push({ t: part[k], v }); }
     }
     return out;
 }
