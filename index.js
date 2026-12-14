@@ -245,6 +245,19 @@ const durKo = (ms) => { const m = Math.round(ms / MIN); return m < 1 ? '방금' 
 // 🕒 every AI call knows what time it is on Fling, so a 3 a.m. text reads like one
 const partEn = (h) => (h < 5 ? 'the middle of the night' : h < 9 ? 'early morning' : h < 12 ? 'morning' : h < 14 ? 'around lunch' : h < 18 ? 'afternoon' : h < 22 ? 'evening' : 'late at night');
 const timeLine = () => { const x = new Date(now(data(false))), h = x.getHours(); return `The time right now on Fling: ${h % 12 || 12}:${String(x.getMinutes()).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}, ${partEn(h)}. People text, sleep, work and go out by it, and say so when it matters (a late-night text reads differently from a lunch-break one); never mention the time for no reason.`; };
+const agoKo = (ms) => { const t = durKo(ms); return t === '방금' ? t : `${t} 전`; };
+const dayKo = (t) => { const x = new Date(t); return `${x.getMonth() + 1}월 ${x.getDate()}일 ${'일월화수목금토'[x.getDay()]}요일`; };
+const sameDay = (a, b) => new Date(a).toDateString() === new Date(b).toDateString();
+// 💬 a few texts in a row land one by one, as if he were typing them, instead of all at once
+const stag = {};
+function stagger(job, from, msgs) {
+    if (msgs.length - from < 2) return;
+    const at = []; let t = 0;
+    for (let i = from; i < msgs.length; i++) { at.push(t); const m = msgs[i]; t += m.sys ? 350 : clamp(450 + String(sh(m)).length * 30, 650, 2200); }
+    const me = stag[job] = { from, t0: Date.now(), at };
+    at.forEach((ms, i) => { if (i) setTimeout(() => { if (stag[job] === me && ui.open) render(); }, ms + 30); });
+    setTimeout(() => { if (stag[job] === me) { delete stag[job]; if (ui.open) render(); } }, t + 60);
+}
 const clockKo = (t) => { const x = new Date(t), h = x.getHours(); return `${h < 12 ? '오전' : '오후'} ${h % 12 || 12}:${String(x.getMinutes()).padStart(2, '0')}`; };
 // when he was last on Fling, as his status line shows it
 function seenKo(p, d) {
@@ -974,7 +987,8 @@ const apFind = (d, aid) => [...Object.values(d.people ?? {}), ...Object.values(d
 const myDraw = (o, en) => { if (!apHas() || !en) return o; o.art = { scene: tagText(en), him: '' }; o.aid = Math.random().toString(36).slice(2, 10); return o; };
 
 // ---------- 💬 texting ----------
-const thread = (msgs, him, n) => msgs.filter((m) => !m.sys).slice(-n).map((m) => `${m.me ? myName() : him}: ${m.t}`).join('\n');
+const rxEn = (m, me, him) => (!m.me && m.react ? ` [${me} ♥-reacted to this]` : m.me && m.heart ? ` [${him} ♥-reacted to this]` : '');
+const thread = (msgs, him, n) => msgs.filter((m) => !m.sys).slice(-n).map((m) => `${m.me ? myName() : him}: ${m.t}${rxEn(m, myName(), him)}`).join('\n');
 // 🎨 interests both of us list: shown on his profile, and he sees them too
 const sharedHob = (p, d) => (hid(d, 'hobby') ? [] : (p.hobbies ?? []).filter((k) => (d.me.hobbies ?? []).includes(k)));
 const hobEn = (ks) => (ks ?? []).map((k) => HOBBY.find((x) => x[0] === k)?.[2]).filter(Boolean);
@@ -1015,7 +1029,8 @@ ${nudge ? 'Set like to 0.' : quiet(p) ? `Then judge how their silence moved your
 gift = rubies you send ${u} to win them over: 0 most turns, but you send some now and then as a sweetener (2 to 5), more when you are keen or delighted (up to 10).
 mission = a dare or favour you put up for ${u} with a ruby reward (3 to 30), ${p.mission && !claim ? 'null while yours is still open' : wantMission ? 'required this time' : 'fairly often, as part of courting them; otherwise null'}: something ${u} can do in this chat or in their day that you would pay to see or get — flirty, cheeky, bold, shameless if that is who you are, and in your own voice.
 send = something you attach to this reply, or null: a photo or video of yours (say what it shows), a location (the place)${canDate(p) ? ', a date — a proposal to meet, written as "when @ where" —' : ''} or an album photo: a private photo from your locked album meant only for ${u}, only when you like them 60 or more and trust them (say what it shows). ${canDate(p) ? '' : `You do not propose meeting in person yet, in "send" or in your texts: you two have not talked enough, and you would rather know ${u} better first. If ${u} pushes to meet, you are flattered but say it is a little soon. `}How often you send anything, and what, follows who you are — your traits, type and the way you text decide it, not a wish to keep ${u} entertained. An outgoing, playful, affectionate or show-off man sends photos of himself easily. A blunt, stoic, shy, proud, serious or private man almost never sends a photo of himself unasked: at most a plain shot of what is in front of him (his desk, the road, his food, the sky), a location, or one stiff picture when ${u} asks and he already likes them a lot. When it would not be like you, "send" is null, and that is the usual answer for such a man.${(p.pics ?? []).length ? ` You have ${p.pics.length + 1} real photos of yourself: when you send a photo or album photo of yourself, set "pic" to one of 1-${p.pics.length + 1} so the real picture goes with it (describe it loosely: your face, your look); for any other photo, "pic":null.` : ''}${apOn() ? ` ${ART_RULE} Here the man is you.${(p.pics ?? []).length ? ' With "pic" set to a number, "art" is null.' : ''}` : ''}${asked ? `\n${u} has proposed to meet: ${asked.when} @ ${asked.where}. Answer it in your texts and set "date" to "accept" or "decline". You accept only if you like ${u} enough and it suits you${canDate(p) ? '' : `; right now it is too soon for you (you like them ${p.like}/100), so you decline kindly and keep texting`}.` : ''}${claim ? `\n${u} says your mission "${claim.t}" is done. Read the thread: was it really done, here or as they describe? Set "mission_ok" to true or false. If they are claiming the reward without doing it, you notice, and you think less of them.` : ''}
-${nudge && p.afterDate ? `rate_me = how ${u} was as a date, the way people leave reviews for each other on Fling: {"stars":1-5,"text":"one honest line in ${outLang()}, as other members would read it"}.\n` : ''}JSON: {"say":["one chat bubble each"],"like":0,"gift":0,${nudge && p.afterDate ? '"rate_me":{"stars":0,"text":""},' : ''}"mission":null or {"text":"in ${outLang()}","ruby":0},"send":null or {"kind":"photo|video|location|${canDate(p) ? 'date|' : ''}album","text":"in ${outLang()}"${(p.pics ?? []).length ? ',"pic":null' : ''}${apOn() ? `,"art":null or ${ART_JSON}` : ''}}${asked ? ',"date":"accept|decline"' : ''}${claim ? ',"mission_ok":true' : ''}}`, noteFor('talk', p));
+${nudge && p.afterDate ? `rate_me = how ${u} was as a date, the way people leave reviews for each other on Fling: {"stars":1-5,"text":"one honest line in ${outLang()}, as other members would read it"}.\n` : ''}heart = true to ♥-react to ${u}'s latest text, the way people tap a heart on a text they really like; not every time.
+JSON: {"say":["one chat bubble each"],"heart":false,"like":0,"gift":0,${nudge && p.afterDate ? '"rate_me":{"stars":0,"text":""},' : ''}"mission":null or {"text":"in ${outLang()}","ruby":0},"send":null or {"kind":"photo|video|location|${canDate(p) ? 'date|' : ''}album","text":"in ${outLang()}"${(p.pics ?? []).length ? ',"pic":null' : ''}${apOn() ? `,"art":null or ${ART_JSON}` : ''}}${asked ? ',"date":"accept|decline"' : ''}${claim ? ',"mission_ok":true' : ''}}`, noteFor('talk', p));
         still(cid); stillHim(d, p);
         const o = jsonOf(res), say = (Array.isArray(o?.say) ? o.say : o?.say ? [o.say] : o ? [] : sayOf(res).length ? sayOf(res) : looksJson(res) ? [] : [String(res ?? '')]).map((x) => String(x ?? '').trim()).filter(Boolean).slice(0, 12);
         if (!say.length) throw new Error(o || !looksJson(res) ? '빈 답장' : '답이 중간에 잘렸어요');
@@ -1034,6 +1049,7 @@ ${nudge && p.afterDate ? `rate_me = how ${u} was as a date, the way people leave
         // no clear answer leaves the proposal open for the next turn
         const ans = String(o?.date ?? '').toLowerCase().trim();
         if (asked && (ans === 'accept' || ans === 'decline')) { const yes = ans === 'accept'; asked.st = yes ? 'ok' : 'no'; if (yes) { p.date = { when: asked.when, where: asked.where, plan: '' }; p.msgs.push({ sys: true, t: `📅 약속이 잡혔어요 · ${asked.v}` }); if (p.status === 'match') p.ask = true; } }
+        if (o?.heart === true && !nudge) { const mm = p.msgs.findLast((x) => x.me && !x.sys && x.kind !== 'skip'); if (mm) mm.heart = true; }
         const gift = clamp(Math.round(Number(o?.gift)) || 0, 0, 10);
         if (gift) { d.rubies += gift; p.msgs.push({ sys: true, t: `◆ ${nm(p)}님이 루비 ${gift}개를 선물했어요` }); }
         let fine = 0;
@@ -1055,6 +1071,7 @@ ${nudge && p.afterDate ? `rate_me = how ${u} was as a date, the way people leave
         if (nudge && p.afterDate && o?.rate_me?.text) { const rt = String(o.rate_me.text).slice(0, 300); p.rated = { n: clamp(Math.round(Number(o.rate_me.stars)) || 3, 1, 5), ...(await seen(rt)), at: Date.now() }; toast(`⭐ ${nm(p)}님이 후기를 남겼어요`); }
         if (nudge) delete p.afterDate;
         delete p.myD;   // he has felt the change; the next one counts from here
+        if (open) stagger(id, p.msgs.length - added, p.msgs);
         p.redo = { ...was, n: added, len: p.msgs.length, gain: d.rubies - rub, back, st: ast, nudge, wantMission };
     } catch (e) { oops('답장을 못 받았어요: ', e); }
     done(id, job); if (here() !== cid || d.people[id] !== p) return render();
@@ -1104,13 +1121,13 @@ async function push(m) {
     if (ui.view === 'surf' || ui.view === 'note') {
         const key = ui.view === 'surf' ? 'surf' : ui.note, b = blindOf(d, key); if (!b || b.gone) return;
         if (busy(blindJob(key)) || busy(`u:${key}`)) return toast('답을 기다리는 중이에요');
-        tick(d, 1, 3); b.msgs.push(m); ui.attach = ''; ui.plus = false; save(); render(); return blindReply(key);
+        tick(d, 1, 3); delete stag[blindJob(key)]; ui.jump = true; b.msgs.push(m); ui.attach = ''; ui.plus = false; save(); render(); return blindReply(key);
     }
     const p = d.people[ui.who]; if (!p || p.status === 'gone' || locked(d, p.id)) return;
     if (busy(p.id)) return toast('답장을 기다리는 중이에요');
     if (p.status === 'knock') p.status = 'match';
     tick(d, 1, 3); delete p.readAt;
-    p.msgs.push(m); p.at = Date.now(); ui.attach = ''; ui.plus = false; save(); render(); reply(ui.who);
+    delete stag[p.id]; ui.jump = true; p.msgs.push(m); p.at = Date.now(); ui.attach = ''; ui.plus = false; save(); render(); reply(ui.who);
 }
 // the profile answer I quote, as the AI wrote it: the screen may be showing its translation
 function quoteAi(p, q) {
@@ -1229,7 +1246,7 @@ No two people sound alike, and nobody sounds like a helpful assistant or a polit
 const bC = () => clamp(Math.round(Number(cfg().boardC ?? 6)), 0, 15);
 const BOARD_RAW = `The board is raw and unfiltered, like an anonymous forum where people say what they would never say with their name on it: crude, petty, jealous, horny, mean, trolling, swearing freely (in Korean: ㅅㅂ, ㅈㄴ, 개-, ㅋㅋㅋㅋ), roasting each other, half-reading posts and replying anyway. Some comments are just a laugh, an emoji-less one-word reaction or an off-topic jab.`;
 const blindJob = (key) => (key === 'surf' ? 'surf' : `n:${key}`);
-const blindThread = (b, me, him) => b.msgs.filter((m) => !m.sys).slice(-30).map((m) => `${m.me ? me : him}: ${m.t}`).join('\n');
+const blindThread = (b, me, him) => b.msgs.filter((m) => !m.sys).slice(-30).map((m) => `${m.me ? me : him}: ${m.t}${rxEn(m, me, him)}`).join('\n');
 const blindLive = (b) => b.msgs.filter((m) => !m.sys).length;
 async function blindReply(key) {
     const d = data(), b = blindOf(d, key); if (!b || b.gone) return;
@@ -1249,12 +1266,13 @@ ${['emoji', 'swear'].map(moodLine).filter(Boolean).join(' ')}
 Reply with ${moodLine('len')} in ${outLang()}${surf ? ', or none if you just leave' : ''}.
 Fling lets either side offer to reveal profiles; once both agree, each sees the other's real profile and the chat moves to a normal room. ${b.ask === 'him' ? 'You have offered to reveal profiles and are waiting for their answer; do not offer again. ' : ''}${b.ask === 'me' ? 'The stranger has just offered to reveal profiles. Decide as you really would: accept only if you are curious enough to want to see who they are. Set "reveal" to "accept" or "decline" and react in your texts.' : 'If, after a real back-and-forth, you are curious enough to want to see who they are, you may offer it yourself: "reveal":"offer" (rarely, never in your first few texts). Otherwise "reveal":null.'}
 interest = how much you want to know who they are, 0 to 100.
-JSON: {${b.core ? '' : '"core":"two English sentences: who you really are, and what you want from this chat",'}"say":["..."],"photo":null or "what a photo you attach shows — now and then, when it fits the moment (a selfie, a body shot, what you are doing right now), in ${outLang()}",${apOn() ? `"art":null or ${ART_JSON},` : ''}"leave":false,"reveal":null,"interest":0,"gift":0${surf || b.him ? '' : ',"show":false'}}${surf || b.him ? '' : '\nshow = true only if you decide, on your own, to show them your real Fling profile now while they stay anonymous — to prove you are real, because you like them, or to make a move. Rarely, never in your first couple of notes, and only once.'}${b.him ? `\nYou already chose to show them your real Fling profile, so they know who you are: ${b.him.name}${b.him.age ? `, ${b.him.age}` : ''}${b.him.job ? `, ${b.him.job}` : ''} — "${cut(b.him.bio ?? '', 200)}". They are still anonymous to you unless they show theirs.` : ''}${'\nRubies are Fling\'s currency. gift = rubies you send them: 0 almost always; a few (1 to 10) only when you really want to — to thank them for rubies they sent, to sweeten an ask, or because they delighted you.'}${apOn() ? `\n${ART_RULE}` : ''}`, noteFor(surf ? 'surf' : 'board'));
+JSON: {${b.core ? '' : '"core":"two English sentences: who you really are, and what you want from this chat",'}"say":["..."],"photo":null or "what a photo you attach shows — now and then, when it fits the moment (a selfie, a body shot, what you are doing right now), in ${outLang()}",${apOn() ? `"art":null or ${ART_JSON},` : ''}"leave":false,"heart":false,"reveal":null,"interest":0,"gift":0${surf || b.him ? '' : ',"show":false'}}${surf || b.him ? '' : '\nshow = true only if you decide, on your own, to show them your real Fling profile now while they stay anonymous — to prove you are real, because you like them, or to make a move. Rarely, never in your first couple of notes, and only once.'}${b.him ? `\nYou already chose to show them your real Fling profile, so they know who you are: ${b.him.name}${b.him.age ? `, ${b.him.age}` : ''}${b.him.job ? `, ${b.him.job}` : ''} — "${cut(b.him.bio ?? '', 200)}". They are still anonymous to you unless they show theirs.` : ''}${'\nheart = true to ♥-react to their latest note when you really like it; not every time.\nRubies are Fling\'s currency. gift = rubies you send them: 0 almost always; a few (1 to 10) only when you really want to — to thank them for rubies they sent, to sweeten an ask, or because they delighted you.'}${apOn() ? `\n${ART_RULE}` : ''}`, noteFor(surf ? 'surf' : 'board'));
         still(cid); const o = jsonOf(res), say = (Array.isArray(o?.say) ? o.say : o?.say ? [o.say] : sayOf(res)).map((x) => String(x ?? '').trim()).filter(Boolean).slice(0, 12);
         if (!o && !say.length) throw new Error('답을 못 읽었어요');
         if (!say.length && !surf && !o?.leave && !o?.reveal && !String(o?.photo ?? '').trim()) throw new Error('빈 답장');
         if (!b.core && o?.core) b.core = String(o.core).slice(0, 400);
-        tick(d, .5, 3); stamp(d);
+        tick(d, .5, 3); stamp(d); const len0 = b.msgs.length, here0 = () => ui.open && ((surf && ui.view === 'surf') || (ui.view === 'note' && ui.note === key));
+        if (o?.heart === true) { const mm = b.msgs.findLast((x) => x.me && !x.sys); if (mm) mm.heart = true; }
         b.msgs.push(...await Promise.all(say.map((t) => seen(t.slice(0, 6000)))));
         const bph = String(o?.photo ?? '').trim(); if (bph && bph.toLowerCase() !== 'null') { b.msgs.push(snap({ kind: 'photo', t: aiText('photo', bph.slice(0, 600)), v: (await tr(bph)) || bph }, o.art)); if (!(ui.open && ((surf && ui.view === 'surf') || (ui.view === 'note' && ui.note === key)))) b.unread = (b.unread ?? 0) + 1; }
         const bg = clamp(Math.round(Number(o?.gift)) || 0, 0, 10); if (bg) { d.rubies += bg; b.msgs.push({ sys: true, t: `◆ 상대가 루비 ${bg}개를 보냈어요` }); }
@@ -1266,9 +1284,11 @@ JSON: {${b.core ? '' : '"core":"two English sentences: who you really are, and w
         if (b.ask === 'me' && rv !== 'accept' && rv !== 'decline' && (b.askN = (b.askN ?? 0) + 1) >= 2) { b.ask = ''; b.askN = 0; b.msgs.push({ sys: true, t: '🤝 상대가 대답을 안 했어요' }); }
         if (b.ask === 'me' && rv === 'decline') { b.ask = ''; b.msgs.push({ sys: true, t: '🤝 상대가 프로필 공개를 거절했어요' }); }
         else if (!b.ask && rv === 'offer' && blindLive(b) >= 4 && !d.royal) b.ask = 'him';
+        if (here0()) stagger(blindJob(key), len0, b.msgs);
         if ((o?.leave && surf) || (surf && !say.length)) { b.gone = true; b.msgs.push({ sys: true, t: '상대가 나갔어요' }); }
         else if (o?.leave) { b.gone = true; b.msgs.push({ sys: true, t: '상대가 쪽지를 그만 보냈어요' }); }
     } catch (e) { toast(`답장을 못 받았어요: ${e?.message ?? e}`); }
+    if (b.msgs.length > 200) b.msgs = b.msgs.slice(-200);
     done(blindJob(key), job); if (here() === cid) save(); render(); badge();
 }
 // 🤝 I offer, he decides; he offers, I decide
@@ -1422,7 +1442,8 @@ JSON: {"posts":[{"who":"","by":null,"sex":"m|f","text":"","photo":null,"likes":0
             const man = x.by && all.find((m) => m.name === String(x.by).trim()) ? String(x.by).trim() : '';
             return { who: man || String(x.who ?? '익명').slice(0, 24), sex: man ? 'm' : sx(x.sex), ...(man ? { pub: true, man } : {}), ...(await seen(String(x.text ?? '').slice(0, 6000))), ...(await (async () => { const ph = String(x.photo ?? '').trim(); return ph && ph.toLowerCase() !== 'null' ? { lookEn: ph.slice(0, 400), look: (await tr(ph.slice(0, 400))) || ph.slice(0, 400) } : {}; })()), likes: clamp(Math.round(Number(x.likes)) || 0, 0, 99), comments: cs };
         }));
-        made.forEach((x, i) => fresh.push({ id: `${Date.now().toString(36)}${i}`, ...x }));
+        // the new posts went up over the last while, newest first
+        let age = 0; made.forEach((x, i) => { age += rnd(2, 40); fresh.push({ id: `${Date.now().toString(36)}${i}`, at: now(d) - Math.round(age * MIN), ...x }); });
         if (!fresh.length) throw new Error('새 글이 없어요');
         // new posts come in; of the old ones only what I hearted (and my own) stays
         d.board = [...fresh, ...d.board.filter((b) => b.liked || b.mine)].slice(0, 60);
@@ -1449,7 +1470,7 @@ JSON: {"likes":0-40,"comments":[{"who":"an invented handle","by":null,"sex":"m|f
         still(cid); const o = jsonOf(res), likes = clamp(Math.round(Number(o?.likes)) || 0, 0, 40), cs = [];
         const men = menOnFling(d); cs.push(...await Promise.all((Array.isArray(o?.comments) ? o.comments : []).filter((c) => c?.text || c?.photo).slice(0, myC).map((c) => boardLine(c, men))));
         const got = Math.min(15, Math.floor(likes / 5) + cs.length);
-        const bp = { id: `${Date.now().toString(36)}m`, who: pub ? myName() : '익명', sex: mySex(d), ...(pub ? { pub: true } : {}), t: m.t, v: m.v, ...(hasPh ? { look, lookEn, ...(img ? { img } : {}) } : {}), likes, comments: cs, mine: true, ruby: got }; if (draw) myDraw(bp, capEn || look); d.board.unshift(bp); if (draw) apGo(bp); ui.bPic = ''; ui.bLook = ''; ui.bPh = false; ui.bDraw = false; d.board = d.board.slice(0, 40); d.rubies += got;
+        const bp = { id: `${Date.now().toString(36)}m`, at: now(d), who: pub ? myName() : '익명', sex: mySex(d), ...(pub ? { pub: true } : {}), t: m.t, v: m.v, ...(hasPh ? { look, lookEn, ...(img ? { img } : {}) } : {}), likes, comments: cs, mine: true, ruby: got }; if (draw) myDraw(bp, capEn || look); d.board.unshift(bp); if (draw) apGo(bp); ui.bPic = ''; ui.bLook = ''; ui.bPh = false; ui.bDraw = false; d.board = d.board.slice(0, 40); d.rubies += got;
         if (got) toast(`◆ 루비 ${got}개가 들어왔어요`);
         const ns = (Array.isArray(o?.notes) ? o.notes : o?.note ? [o.note] : []).filter((x) => x?.text).slice(0, cap);
         notesIn(d, ns, `${m.t}${hasPh ? ` [photo: ${lookEn}]` : ''}`, pub); await notesFill(d);
@@ -1703,14 +1724,20 @@ function bubbles(msgs, p, job = p ? p.id : 'surf') {
     let out = '';
     let w = 0;
     const pickOn = !!ui.del && !!p && ui.who === p.id, span = pickOn ? delSpan() : null;
+    const st = pickOn ? null : stag[job], upto = st ? st.from + st.at.filter((x) => Date.now() - st.t0 >= x).length : Infinity;
     msgs.forEach((m, i) => {
-        if (m.w && w && m.w - w >= HOUR) out += `<p class="ft-time">${durKo(m.w - w)} 뒤</p>`; if (m.w) w = m.w;
+        if (i >= upto) return;
+        // a new day gets a date line, the way messengers do; a long pause on the same day says how long
+        if (m.w && w && !sameDay(m.w, w)) out += `<p class="ft-time ft-day">${dayKo(m.w)}</p>`; else if (m.w && w && m.w - w >= HOUR) out += `<p class="ft-time">${durKo(m.w - w)} 뒤</p>`; if (m.w) w = m.w;
         const sel = pickOn ? ` data-del="${i}"` : '', on = span && i >= span[0] && i <= span[1] ? ' pick' : '';
         if (m.sys || m.kind === 'skip') { out += `<p class="ft-sys${on}"${sel}>${esc(m.sys ? m.t : sh(m))}</p>`; return; }
-        const nx = msgs[i + 1], last = !nx || nx.sys || nx.kind === 'skip' || !!nx.me !== !!m.me;
-        const tm = last && m.w ? `<small class="ft-time">${clockKo(m.w)}</small>` : '';
-        out += `<div class="ft-msg${m.me ? ' me' : ''}${last ? ' last' : ''}${on}"${sel}>${m.me ? tm : last ? `<span class="ft-av sm">${p ? pic(p, true) : anon}</span>` : '<span class="ft-av-gap"></span>'}${body(m, p, i)}${m.me ? '' : tm}</div>`;
+        const nx = i + 1 < upto ? msgs[i + 1] : null, last = !nx || nx.sys || nx.kind === 'skip' || !!nx.me !== !!m.me;
+        const tm = last && m.w ? `<small class="ft-mt">${clockKo(m.w)}</small>` : '';
+        // ♥ on a bubble: mine on his text (double-tap it), his on mine
+        const rx = (m.me ? m.heart : m.react) ? '<i class="ft-rx">♥</i>' : '';
+        out += `<div class="ft-msg${m.me ? ' me' : ''}${last ? ' last' : ''}${on}${rx ? ' rxd' : ''}"${sel}${!m.me && !pickOn ? ` data-rx="${i}"` : ''}>${m.me ? tm : last ? `<span class="ft-av sm">${p ? pic(p, true) : anon}</span>` : '<span class="ft-av-gap"></span>'}${body(m, p, i)}${rx}${m.me ? '' : tm}</div>`;
     });
+    if (upto < msgs.length) return `${out}${typing}`;
     const lm = msgs.filter((m) => !m.sys).at(-1);
     return lm?.me && lm.kind !== 'skip' ? `${out}<p class="ft-read">${busy(job) ? '읽음' : '전송됨'}</p>` : out;
 }
@@ -1825,7 +1852,7 @@ function surfView(d) {
 }
 function inboxView(d) {
     const list = Object.values(d.notes ?? {}).sort((a, b) => (b.unread ? 1 : 0) - (a.unread ? 1 : 0) || (b.at ?? 0) - (a.at ?? 0)), sel = ui.nsel;
-    const row = (n) => `<button class="ft-row note${sel?.includes(n.id) ? ' on' : ''}" data-act="${sel ? 'n-pick' : 'note-open'}" data-k="${n.id}">${sel ? `<i class="ft-tick">${sel.includes(n.id) ? '✓' : ''}</i>` : ''}<span class="ft-av">${n.him ? pic(n.him, true) : anon}</span><span class="ft-row-t"><b>${esc(n.him ? nm(n.him) : n.who)}</b><small>${esc(cut(sh(n.msgs.filter((m) => !m.sys).at(-1)) || '쪽지를 보내 보세요', 34))}</small></span>${n.unread ? `<i class="ft-dot"></i>` : ''}</button>`;
+    const row = (n) => `<button class="ft-row note${sel?.includes(n.id) ? ' on' : ''}" data-act="${sel ? 'n-pick' : 'note-open'}" data-k="${n.id}">${sel ? `<i class="ft-tick">${sel.includes(n.id) ? '✓' : ''}</i>` : ''}<span class="ft-av">${n.him ? pic(n.him, true) : anon}</span><span class="ft-row-t"><b>${esc(n.him ? nm(n.him) : n.who)}</b><small>${esc(cut(sh(n.msgs.filter((m) => !m.sys).at(-1)) || '쪽지를 보내 보세요', 34))}</small></span>${(() => { const w = n.msgs.findLast((m) => m.w)?.w; return w && !sel ? `<small class="ft-rtime">${agoKo(now(d) - w)}</small>` : ''; })()}${n.unread ? `<i class="ft-dot"></i>` : ''}</button>`;
     return { head: `<button class="ft-back" data-act="view" data-k="board" aria-label="뒤로">‹</button><b class="ft-name">✉️ 쪽지함</b>${list.length ? `<button class="ft-quiet" data-act="n-sel">${sel ? '완료' : '고르기'}</button>` : ''}`,
         body: list.length ? list.map(row).join('') : '<div class="ft-empty"><p>아직 쪽지가 없어요<br>게시판에 글이나 사진을 올려 보세요</p></div>',
         ...(sel && list.length ? { foot: `<div class="ft-two"><button class="ft-quiet" data-act="n-all">${sel.length === list.length ? '선택 해제' : '전체 선택'}</button><button class="ft-cta" data-act="n-del"${sel.length ? '' : ' disabled'}>${sel.length ? `${sel.length}개 지우기` : '지울 쪽지를 골라요'}</button></div>` } : {}) };
@@ -1856,7 +1883,7 @@ const cNoteBtn = (x, pid, ci, ri) => (x.me || x.man || x.sex === 'f' ? '' : ` <b
 const manBtn = (x) => (x.man ? ` <button class="ft-reb" data-act="man" data-k="${esc(x.man)}">👤 프로필</button>` : '');
 function boardView(d) {
     const sx = (x) => (x.sex ? `<i class="ft-sx ${x.sex}">${x.sex === 'm' ? '남' : '여'}</i>` : '');
-    const one = (p) => `<div class="ft-post${p.pub ? ' pub' : ''}"><small>${sx(p)}${boardGem(p, d, p)}${p.pub ? '<i class="ft-pubtag">공개</i>' : ''}${esc(p.who)}${p.mine ? ' · 내 글' : ''}</small>${p.img ? `<figure class="ft-postpic"><img src="${esc(p.img)}" alt="" loading="lazy">${p.look ? `<figcaption>📷 ${esc(p.look)}</figcaption>` : ''}</figure>` : p.look ? `<p class="ft-postph"${p.art ? ` data-act="snap" data-k="${esc(p.aid)}"` : ''}>${p.art ? `<b>${apBusy.has(p.aid) ? '⏳ 사진 받는 중…' : '↻ 눌러서 사진 받기'}</b>` : ''}📷 ${esc(p.look)}</p>` : ''}${sh(p) ? `<p>${esc(sh(p))}${trBtn(p)}</p>` : ''}<span class="ft-yn"><button class="${p.liked ? '' : 'off'}" data-act="b-like" data-k="${p.id}">${p.liked ? '♥' : '♡'} ${p.likes + (p.liked ? 1 : 0)}</button><button class="off" data-act="b-open" data-k="${p.id}">💬 ${p.comments.length}</button>${!p.mine && p.pub && p.man ? `<button class="off" data-act="b-man" data-k="${p.id}">👤 프로필</button>` : !p.mine && p.sex !== 'f' ? `<button class="off" data-act="note" data-k="${p.id}">✉️ 쪽지</button>` : ''}${p.ruby ? `<em>${ruby(`+${p.ruby}`)}</em>` : ''}<button class="off ft-bdel" data-act="b-del" data-k="${p.id}" aria-label="글 지우기">🗑</button></span>${ui.post === p.id ? `${p.comments.map((x, ci) => `<div class="ft-cmt${x.me ? ' me' : ''}"><p>${sx(x)}${boardGem(x, d)}${pubTag(x)}<b>${esc(x.who)}</b> ${esc(sh(x))}${trBtn(x)}${cPhoto(x)}${manBtn(x)}${cNoteBtn(x, p.id, ci)}<button class="ft-cdel" data-act="c-del" data-k="${p.id}:${ci}" aria-label="댓글 지우기">✕</button></p>${(x.re ?? []).map((r, ri) => `<p class="ft-re${r.me ? ' me' : ''}">↳ ${sx(r)}${boardGem(r, d)}${pubTag(r)}<b>${esc(r.who)}</b> ${esc(sh(r))}${trBtn(r)}${cPhoto(r)}${manBtn(r)}${cNoteBtn(r, p.id, ci, ri)}<button class="ft-cdel" data-act="c-del" data-k="${p.id}:${ci}:${ri}" aria-label="답글 지우기">✕</button></p>`).join('')}<button class="ft-reb${ui.reTo === ci ? ' on' : ''}" data-act="b-re" data-k="${ci}">↳ 답글</button></div>`).join('')}${busy(`c:${p.id}`) ? '<p class="ft-sys left">답글이 달리는 중…</p>' : ''}${ui.cPh || ui.cPic ? `<div class="ft-quote ph">${ui.cPic ? `<img class="ft-thumb" src="${esc(ui.cPic)}" alt="">` : busy('cmpic') ? '<span>사진 올리는 중…</span>' : '<label class="ft-pic"><span>🖼 사진 올리기</span><input type="file" accept="image/*" data-cmpic hidden></label>'}<input data-clook value="${esc(ui.cLook ?? '')}" placeholder="${ui.cPic ? (seeOn() ? '사진 한마디 (안 적어도 돼요)' : '어떤 사진인지 (다들 이 글로 봐요)') : '어떤 사진인지 (글로만 올려도 돼요)'}" autocomplete="off"><button data-act="cmpic-x" aria-label="사진 빼기">✕</button></div>` : ''}<form class="ft-form row" data-act="b-comment"><button type="button" class="ft-chip${ui.cpub ? ' on' : ''}" data-act="cpub" title="${ui.cpub ? '내 플링 프로필로 달려요' : '이름 없이 달려요'}">${ui.cpub ? '공개' : '익명'}</button><input placeholder="${ui.reTo != null && p.comments[ui.reTo] ? `↳ ${esc(p.comments[ui.reTo].who)}에게 ${ui.cpub ? '공개' : '익명'} 답글` : ui.cpub ? '내 이름으로 댓글' : '익명으로 댓글'}" autocomplete="off"><button type="button" class="ft-chip${ui.cPh || ui.cPic ? ' on' : ''}" data-act="cph" aria-label="사진 넣기">📷</button><button class="ft-chip on">달기</button></form>` : ''}</div>`;
+    const one = (p) => `<div class="ft-post${p.pub ? ' pub' : ''}"><small>${sx(p)}${boardGem(p, d, p)}${p.pub ? '<i class="ft-pubtag">공개</i>' : ''}${esc(p.who)}${p.mine ? ' · 내 글' : ''}${p.at ? `<i class="ft-ago"> · ${agoKo(now(d) - p.at)}</i>` : ''}</small>${p.img ? `<figure class="ft-postpic"><img src="${esc(p.img)}" alt="" loading="lazy">${p.look ? `<figcaption>📷 ${esc(p.look)}</figcaption>` : ''}</figure>` : p.look ? `<p class="ft-postph"${p.art ? ` data-act="snap" data-k="${esc(p.aid)}"` : ''}>${p.art ? `<b>${apBusy.has(p.aid) ? '⏳ 사진 받는 중…' : '↻ 눌러서 사진 받기'}</b>` : ''}📷 ${esc(p.look)}</p>` : ''}${sh(p) ? `<p>${esc(sh(p))}${trBtn(p)}</p>` : ''}<span class="ft-yn"><button class="${p.liked ? '' : 'off'}" data-act="b-like" data-k="${p.id}">${p.liked ? '♥' : '♡'} ${p.likes + (p.liked ? 1 : 0)}</button><button class="off" data-act="b-open" data-k="${p.id}">💬 ${p.comments.length}</button>${!p.mine && p.pub && p.man ? `<button class="off" data-act="b-man" data-k="${p.id}">👤 프로필</button>` : !p.mine && p.sex !== 'f' ? `<button class="off" data-act="note" data-k="${p.id}">✉️ 쪽지</button>` : ''}${p.ruby ? `<em>${ruby(`+${p.ruby}`)}</em>` : ''}<button class="off ft-bdel" data-act="b-del" data-k="${p.id}" aria-label="글 지우기">🗑</button></span>${ui.post === p.id ? `${p.comments.map((x, ci) => `<div class="ft-cmt${x.me ? ' me' : ''}"><p>${sx(x)}${boardGem(x, d)}${pubTag(x)}<b>${esc(x.who)}</b> ${esc(sh(x))}${trBtn(x)}${cPhoto(x)}${manBtn(x)}${cNoteBtn(x, p.id, ci)}<button class="ft-cdel" data-act="c-del" data-k="${p.id}:${ci}" aria-label="댓글 지우기">✕</button></p>${(x.re ?? []).map((r, ri) => `<p class="ft-re${r.me ? ' me' : ''}">↳ ${sx(r)}${boardGem(r, d)}${pubTag(r)}<b>${esc(r.who)}</b> ${esc(sh(r))}${trBtn(r)}${cPhoto(r)}${manBtn(r)}${cNoteBtn(r, p.id, ci, ri)}<button class="ft-cdel" data-act="c-del" data-k="${p.id}:${ci}:${ri}" aria-label="답글 지우기">✕</button></p>`).join('')}<button class="ft-reb${ui.reTo === ci ? ' on' : ''}" data-act="b-re" data-k="${ci}">↳ 답글</button></div>`).join('')}${busy(`c:${p.id}`) ? '<p class="ft-sys left">답글이 달리는 중…</p>' : ''}${ui.cPh || ui.cPic ? `<div class="ft-quote ph">${ui.cPic ? `<img class="ft-thumb" src="${esc(ui.cPic)}" alt="">` : busy('cmpic') ? '<span>사진 올리는 중…</span>' : '<label class="ft-pic"><span>🖼 사진 올리기</span><input type="file" accept="image/*" data-cmpic hidden></label>'}<input data-clook value="${esc(ui.cLook ?? '')}" placeholder="${ui.cPic ? (seeOn() ? '사진 한마디 (안 적어도 돼요)' : '어떤 사진인지 (다들 이 글로 봐요)') : '어떤 사진인지 (글로만 올려도 돼요)'}" autocomplete="off"><button data-act="cmpic-x" aria-label="사진 빼기">✕</button></div>` : ''}<form class="ft-form row" data-act="b-comment"><button type="button" class="ft-chip${ui.cpub ? ' on' : ''}" data-act="cpub" title="${ui.cpub ? '내 플링 프로필로 달려요' : '이름 없이 달려요'}">${ui.cpub ? '공개' : '익명'}</button><input placeholder="${ui.reTo != null && p.comments[ui.reTo] ? `↳ ${esc(p.comments[ui.reTo].who)}에게 ${ui.cpub ? '공개' : '익명'} 답글` : ui.cpub ? '내 이름으로 댓글' : '익명으로 댓글'}" autocomplete="off"><button type="button" class="ft-chip${ui.cPh || ui.cPic ? ' on' : ''}" data-act="cph" aria-label="사진 넣기">📷</button><button class="ft-chip on">달기</button></form>` : ''}</div>`;
     const nn = Object.keys(d.notes ?? {}).length, inbox = nn ? `<button class="ft-chip ft-inbox" data-act="view" data-k="inbox">✉️ 쪽지함 ${nn}${noteUnread(d) ? `<i class="ft-dot"></i>` : ''}</button>` : '';
     return { body: `${inbox}<button class="ft-chip" data-act="board-more">${busy('board') ? '불러오는 중…' : '새 글 보기'}</button>${d.board.length ? '<p class="ft-sys">♡ 누른 글만 남고, 플링 사람들이 기억해요</p>' : ''}${busy('post') ? '<p class="ft-sys">반응을 기다리는 중이에요</p>' : busy('see') ? '<p class="ft-sys">사진을 보는 중이에요</p>' : ''}${d.board.map(one).join('') || '<div class="ft-empty"><h3>게시판</h3><p>이름을 걸고도, 숨기고도 글이 올라와요<br>「새 글 보기」를 눌러 보세요</p></div>'}`,
         foot: `${ui.bPic || ui.bPh || busy('bpic') ? `<div class="ft-quote ph">${ui.bPic ? `<img class="ft-thumb" src="${esc(ui.bPic)}" alt="">` : busy('bpic') ? '<span>사진 올리는 중…</span>' : `<label class="ft-pic"><span>🖼 사진 올리기</span><input type="file" accept="image/*" data-bpic hidden></label>${apHas() ? `<button class="ft-pic${ui.bDraw ? ' on' : ''}" data-act="bdraw">🎨 그려서 올리기</button>` : ''}`}<input data-blook value="${esc(ui.bLook ?? '')}" placeholder="${ui.bPic ? (seeOn() ? '사진 한마디 (안 적어도 돼요)' : '어떤 사진인지 (다들 이 글로 봐요)') : ui.bDraw ? '어떤 사진을 그릴지' : '어떤 사진인지 (글로만 올려도 돼요)'}" autocomplete="off"><button data-act="bpic-x" aria-label="사진 빼기">✕</button></div>` : ''}<form class="ft-send" data-act="post"><button type="button" class="ft-plus${ui.pub ? ' on' : ''}" data-act="pub" data-tip="${ui.pub ? '내 플링 프로필로 올라가요' : '이름 없이 올라가요'}" aria-label="공개 · 익명 바꾸기"><small class="ft-pubsw">${ui.pub ? '공개' : '익명'}</small></button><button type="button" class="ft-plus ft-cam${ui.bPh || ui.bPic ? ' on' : ''}" data-act="bph" aria-label="사진 넣기">📷</button><input placeholder="${ui.pub ? '내 이름으로 글 쓰기' : '익명으로 글 쓰기'}" autocomplete="off" aria-label="글 쓰기"><button aria-label="올리기">↑</button></form>` };
@@ -2010,6 +2037,11 @@ function render() {
     const inote = np || nk ? `<div class="ft-inote"><b>✎ ${np ? `${esc(nm(np))}님에게` : `${NOTE_TAB[nk]} 탭`} 추가 지시</b><small>AI에게만 전해져요. 비워 두면 안 붙어요</small><textarea data-inote rows="4" placeholder="${np ? '예: 반말로, 질투가 많게, 회사 얘기는 피하기' : '예: 다들 좀 더 적극적으로, 대학생이 많게'}">${esc(np ? np.noteT ?? '' : cfg().notes?.[nk]?.t ?? '')}</textarea><div><button class="ft-cta" data-act="inote-save">저장</button><button class="ft-quiet" data-act="inote-x">닫기</button></div></div>` : '';
     const main = `<header>${head}<button class="ft-x" data-act="close" aria-label="닫기">✕</button></header>${inote}<div class="ft-body ft-v-${first ? 'first' : ce ? 'cedit' : ui.view}">${v.body}</div>${v.foot ?? ''}`;
     const keepY = ui.del ? box.querySelector('.ft-thread')?.parentElement?.scrollTop ?? null : null;
+    // 📝 a half-written message stays with its own room when I hop to another one, like a messenger's drafts
+    const room = [ui.view, ui.who, ui.note, ui.post].join('|'), oldRoom = box.dataset.room;
+    if (oldRoom && oldRoom !== room) { const dv = draftOf()?.value?.trim(); ui.drafts ??= {}; if (dv) ui.drafts[oldRoom] = draftOf().value; else delete ui.drafts[oldRoom]; }
+    // reading back up through the thread: a redraw (his next text, a timer) does not yank me to the bottom
+    const th0 = box.querySelector('.ft-thread')?.parentElement, h0 = th0?.scrollHeight ?? 0, up = !!th0 && !ui.jump && th0.scrollHeight - th0.scrollTop - th0.clientHeight > 140;
     // the same page redrawn (a button, a toggle, an answer arriving) stays where it was scrolled to
     const SCROLLERS = ['.ft-body', '.ft-list', '.ft-pcol', '.ft-rscroll'], page = [ui.view, ui.who, ui.note, ui.edit, ui.cedit, ui.prof, ui.album, ui.match, first, wide].join('|');   // opening a post's comments, an attachment or a note box is still the same page
     const ys = box.dataset.page === page ? SCROLLERS.map((q) => box.querySelector(q)?.scrollTop ?? 0) : null;
@@ -2018,7 +2050,15 @@ function render() {
     if (ys) SCROLLERS.forEach((q, i) => { const el = box.querySelector(q); if (el && ys[i]) el.scrollTop = ys[i]; });
     box.classList.toggle('full', !wide && !!box.querySelector('.ft-v-meet > .ft-deck'));
     if (wide && ui.who) box.querySelector(`.ft-list .ft-row[data-k="${CSS.escape(ui.who)}"]`)?.classList.add('sel');
-    const th = box.querySelector('.ft-thread'); if (th) th.parentElement.scrollTop = keepY ?? th.parentElement.scrollHeight;
+    const th = box.querySelector('.ft-thread'), samePage = ys != null;
+    if (th) {
+        const sc = th.parentElement;
+        if (keepY != null) sc.scrollTop = keepY;
+        else if (up && samePage) { if (sc.scrollHeight > h0 + 4) { const nb = document.createElement('button'); nb.className = 'ft-newmsg'; nb.dataset.act = 'to-bottom'; nb.textContent = '새 메시지 ↓'; th.append(nb); } }
+        else sc.scrollTop = sc.scrollHeight;
+    }
+    ui.jump = false; box.dataset.room = room;
+    if (ui.drafts?.[room] && box.dataset.room === room) { const i = draftOf(); if (i && !i.value) { i.value = ui.drafts[room]; } delete ui.drafts[room]; }
     if (keep) box.querySelector('.ft-send input')?.focus();
     box.dataset.where = where;
     if (was?.draft) { const i = draftOf(); if (i && !i.value) i.value = was.draft; }
@@ -2134,6 +2174,7 @@ function onClick(e) {
     else if (act === 'n-pick') { const l = ui.nsel ?? (ui.nsel = []), i = l.indexOf(k); if (i < 0) l.push(k); else l.splice(i, 1); }
     else if (act === 'n-all') { const ids = Object.keys(d.notes ?? {}); ui.nsel = (ui.nsel ?? []).length === ids.length ? [] : ids; }
     else if (act === 'n-del') { const l = (ui.nsel ?? []).filter((id) => d.notes?.[id] && !busy(blindJob(id)) && !busy(`u:${id}`)); if (!l.length) return toast('지울 쪽지를 골라 주세요'); if (sure(`쪽지 ${l.length}개를 지울까요?`)) { for (const id of l) delete d.notes[id]; ui.nsel = Object.keys(d.notes).length ? [] : null; save(); } }
+    else if (act === 'to-bottom') { const sc = $('fate')?.querySelector('.ft-thread')?.parentElement; b.remove(); if (sc) sc.scrollTop = sc.scrollHeight; return; }
     else if (act === 'n-move') { const b = d.notes?.[k]; if (b?.him && (b.meOpen || b.pub) && !b.gone) return unveil(k); }
     else if (act === 'n-gift') { ui.plus = false; const b = blindOf(d, k); if (!b || b.gone) return render(); if (busy(blindJob(k)) || busy(`u:${k}`)) { toast('답을 기다리는 중이에요'); return render(); } if (d.rubies < COST.gift) { toast('루비가 모자라요'); return render(); } d.rubies -= COST.gift; return push({ me: true, t: `(sent you ${COST.gift} rubies)`, v: `◆ 루비 ${COST.gift}개 보냄` }); }
     else if (act === 'n-me') { ui.plus = false; const b = d.notes?.[k]; if (!b || b.gone || b.pub || b.meOpen) return render(); if (busy(blindJob(k)) || busy(`u:${k}`)) { toast('답을 기다리는 중이에요'); return render(); } if (!sure('상대에게 내 플링 프로필을 보여 줄까요? 상대 정체는 그대로 가려져요')) return render(); b.meOpen = true; b.msgs.push({ sys: true, t: '👤 내 프로필을 보여 줬어요' }); return push({ me: true, t: '(showed you my Fling profile)', v: '👤 내 프로필을 보냈어요' }); }
@@ -2351,6 +2392,15 @@ function mount() {
     const box = document.createElement('aside'); box.id = 'fate'; document.body.appendChild(box);
     let rz = 0; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (ui.open && cfg().place === 'wide') render(); }, 150); });
     box.addEventListener('click', onClick); box.addEventListener('change', onChange); box.addEventListener('submit', onSubmit);
+    // ♥ double-tap his bubble to heart it, the way messengers do; he sees it with my next text
+    box.addEventListener('dblclick', (e) => {
+        const el = e.target.closest?.('[data-rx]'); if (!el || e.target.closest('button, a, input')) return;
+        const d = data(false), list = ui.view === 'talk' ? d?.people?.[ui.who]?.msgs : ui.view === 'note' ? d?.notes?.[ui.note]?.msgs : ui.view === 'surf' ? d?.surf?.msgs : null, m = list?.[Number(el.dataset.rx)];
+        if (!m || m.me || m.sys) return;
+        if (m.react) delete m.react; else m.react = '♥';
+        try { getSelection()?.removeAllRanges(); } catch (x) { /* nothing selected */ }
+        save(); render();
+    });
     box.addEventListener('input', (e) => {
         if (e.target.dataset?.cfg === 'heat') { const b = box.querySelector('[data-heat]'); if (b) b.textContent = e.target.value; }
         if (e.target.dataset?.blook !== undefined) ui.bLook = e.target.value;

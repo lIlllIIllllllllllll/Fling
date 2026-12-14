@@ -1102,5 +1102,15 @@
 #fate .ft-him small { font-size: .8em; opacity: .75; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #fate .ft-him .ft-cta { flex: none; padding: 6px 12px; font-size: .8em; }
 
-#fate .ft-time { flex: none; align-self: flex-end; font-size: .66em; opacity: .5; white-space: nowrap; padding-bottom: 2px; }
+#fate .ft-mt { flex: none; align-self: flex-end; font-size: .66em; color: var(--sub); white-space: nowrap; padding-bottom: 2px; }
 #fate.wide nav .ft-logo .ft-clock { font-size: .45em; }
+
+#fate .ft-time.ft-day { display: table; margin: 14px auto 6px; padding: 3px 12px; border-radius: 99px; background: rgb(255 255 255 / .55); font-weight: 700; }
+#fate .ft-msg { position: relative; }
+#fate .ft-msg .ft-rx { position: absolute; bottom: -7px; font-style: normal; font-size: 11px; line-height: 1; padding: 2px 4px; border-radius: 99px; background: #fff; color: var(--red); box-shadow: 0 2px 6px rgb(120 10 60 / .25); }
+#fate .ft-msg:not(.me) .ft-rx { left: 46px; }
+#fate .ft-msg.me .ft-rx { right: 6px; }
+#fate .ft-msg.rxd { margin-bottom: 8px; }
+#fate .ft-newmsg { position: sticky; bottom: 8px; display: block; margin: 6px auto 0; padding: 6px 14px; border-radius: 99px; border: 0; background: var(--ft-grad); color: #fff; font: inherit; font-size: .8em; font-weight: 700; box-shadow: 0 6px 14px -6px rgb(120 10 60 / .6); cursor: pointer; }
+#fate .ft-ago { font-style: normal; opacity: .7; }
+#fate .ft-rtime { flex: none; margin-left: auto; font-size: .7em; color: var(--sub); white-space: nowrap; }
