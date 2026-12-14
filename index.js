@@ -845,17 +845,22 @@ async function dispAll(list) {
 }
 async function showCards(cards) { if (trOn() || foreign()) await Promise.all(cards.map(async (c) => { const ks = ['name', 'bio', 'job', ...(trOn() ? ['opener'] : []), 'crossed', 'info', 'exes', 'likes', 'dislikes', 'ideal', 'badges', 'vitals', 'prompts', 'poll', 'friend'], vs = await dispAll(ks.map((k) => c[k])); c.v = { ...Object.fromEntries(ks.map((k, i) => [k, vs[i]]).filter(([, v]) => v)), ...(c.v ?? {}) }; })); return cards; }
 // how well the two fit, as the number the card shows: his turn-ons and turn-offs against my traits, steady per card
-const compatOf = (c, d) => clamp(62 + (c.wish && c.wish === d.me.wish ? 8 : 0) + 10 * (c.on.filter((k) => d.me.tags.includes(k)).length - c.off.filter((k) => d.me.tags.includes(k)).length) + [...String(c.id)].reduce((n, ch) => n + ch.charCodeAt(0), 0) % 13, 31, 99);
 const fitOf = (c, d) => c.on.filter((k) => d.me.tags.includes(k)).length - c.off.filter((k) => d.me.tags.includes(k)).length;
+// 💘 wanting the same thing from Fling helps; wanting opposite things (slow and real vs. fast and physical, or a paid arrangement) hurts
+const WISH_SIDE = { now: 'fast', hot: 'fast', slow: 'slow', friend: 'slow', deal: 'deal' };
+const wishFit = (c, d) => { const a = WISH_SIDE[d.me.wish], b = WISH_SIDE[c.wish]; if (!a || !b) return 0; if (c.wish === d.me.wish) return .06; if (a === b) return .02; return a === 'deal' || b === 'deal' ? -.06 : a === 'slow' ? -.07 : -.04; };
+// 🎯 hobbies we share
+const hobbyFit = (c, d) => Math.min(2, (c.hobbies ?? []).filter((k) => !hid(d, 'hobby') && (d.me.hobbies ?? []).includes(k)).length);
+const compatOf = (c, d) => clamp(62 + Math.round(wishFit(c, d) * 130) + 4 * hobbyFit(c, d) + 10 * (c.on.filter((k) => d.me.tags.includes(k)).length - c.off.filter((k) => d.me.tags.includes(k)).length) + [...String(c.id)].reduce((n, ch) => n + ch.charCodeAt(0), 0) % 13, 31, 99);
 // (never reviewed counts as the grey fail gem, 3.0, not as no gem at all)
 // 🎲 does he like me back: decided once when his card is dealt, with no AI call — a weighted die from how well we fit, our tiers, my profile and what men who met me said
-const likeOdds = (c, d) => clamp((.2 + (['now', 'hot'].includes(c.wish) ? .07 : c.wish === 'slow' ? -.06 : 0) + (buzz(d) ? .05 : 0)) * play().odds + .14 * fitOf(c, d) + (() => { const sc = d.judge?.score ?? 3.0; return (sc >= PASS ? .03 : -.06) + clamp((sc - (Number(c.rating) || handleScore(c.name))) * .22, -.3, .2); })() + .12 * fullness(d) - (aliasOn(d) ? .05 : 0) + (ratedMe(d).length ? (ratedAvg(d) - 3) * .04 : 0), .05, .85);
+const likeOdds = (c, d) => clamp((.15 + (['now', 'hot'].includes(c.wish) ? .07 : c.wish === 'slow' ? -.06 : 0) + (buzz(d) ? .05 : 0)) * play().odds + .14 * fitOf(c, d) + wishFit(c, d) + .03 * hobbyFit(c, d) + (() => { const sc = d.judge?.score ?? 3.0; return (sc >= PASS ? .03 : -.06) + clamp((sc - (Number(c.rating) || handleScore(c.name))) * .22, -.3, .2); })() + .12 * fullness(d) - (aliasOn(d) ? .05 : 0) + (ratedMe(d).length ? (ratedAvg(d) - 3) * .04 : 0), .05, .85);
 // 🔥 my post made best: for a day, more men notice me
 const buzz = (d) => (d?.buzz ?? 0) > now(d);
 // the odds for any card, a ranked man's included
 const oddsOf = (c, d) => (c.rank ? clamp(((RANK_LIKE[myTier(d)] ?? .05) + .08 * Math.max(0, fitOf(c, d)) + (buzz(d) ? .03 : 0)) * play().odds, .02, .5) : likeOdds(c, d));
-function likeRoll(c, d) {
-    c.odds0 = likeOdds(c, d); c.liked = intoMe(c, d) && Math.random() < c.odds0; c.shown = c.liked && Math.random() < .6;
+function likeRoll(c, d, plus = 0) {
+    c.odds0 = clamp(likeOdds(c, d) + plus, .05, .9); c.liked = intoMe(c, d) && Math.random() < c.odds0; c.shown = c.liked && Math.random() < .6;
     if (!c.shown && Math.random() < (c.liked ? .45 : .08 + VIEW_PULL[myTier(d)])) c.viewed = now(d);
     return c;
 }
@@ -886,8 +891,8 @@ JSON: {"world":"one English sentence naming the setting and era","app":{"what":"
     if (o?.app?.what) { const what = String(o.app.what).slice(0, 60); d.app = { what, v: await disp(what) || undefined }; }
     if (own) { const mine = cards.find((x) => x.mine) ?? cards.find((x) => x.name === own.name); if (mine) { mine.name = own.name; if (own.avatar) { const i = String(mine.img ?? '').indexOf('/pack/'); if (i >= 0) { let f = ''; try { f = decodeURIComponent(mine.img.slice(i + 6)); } catch (e) { /* odd address */ } d.usedPics = (d.usedPics ?? []).filter((x) => x !== f); } mine.img = own.avatar; delete mine.by; delete mine.faces; } if (own.ref) mine.ref = cut(own.ref, 6000); if (own.botFile) { mine.botFile = own.botFile; (d.libUsed ??= []).push(own.botFile); } else own.used = true; } }
     if (lucky && cards.length) d.lucky = false;
-    for (const c of cards) { if (c.mine || c.lucky) { c.liked = intoMe(c, d); c.shown = c.liked && Math.random() < .6; } else likeRoll(c, d); }
-    for (const k of knocks) { d.people[k.id] = { ...k, like: clamp(12 + 3 * fitOf(k, d), 8, 24), msgs: [{ t: k.opener || '…', ...(k.v?.opener ? { v: k.v.opener } : {}) }], status: 'knock', unread: 1, since: now(d), sinceTurn: turnNo() }; if (k.botFile) setTimeout(() => detail(k.id), 0); toast(`💌 ${nm(k)}님이 먼저 연락했어요`); }
+    for (const c of cards) { if (c.mine) { c.liked = intoMe(c, d); c.shown = c.liked && Math.random() < .6; } else likeRoll(c, d, c.lucky ? .3 : 0); }
+    for (const k of knocks) { d.people[k.id] = { ...k, like: clamp(12 + 3 * fitOf(k, d) + play().start, 6, 28), msgs: [{ t: k.opener || '…', ...(k.v?.opener ? { v: k.v.opener } : {}) }], status: 'knock', unread: 1, since: now(d), sinceTurn: turnNo() }; if (k.botFile) setTimeout(() => detail(k.id), 0); toast(`💌 ${nm(k)}님이 먼저 연락했어요`); }
     return cards;
 }
 // test view: the donated characters straight from their card files, no AI involved
@@ -961,7 +966,7 @@ async function showBots(d) {
 function comeBack(d) {
     const pool = (d.passed ?? []).filter((x) => !Object.values(d.people).some((p) => p.name === x.name)); if (!pool.length || Math.random() > .4) return;
     const c = pool[Math.floor(Math.random() * pool.length)]; d.passed = d.passed.filter((x) => x !== c);
-    d.deck.splice(1 + Math.floor(Math.random() * d.deck.length), 0, { ...c, again: true });
+    const c2 = { ...c, again: true }; if (!c2.liked) likeRoll(c2, d); d.deck.splice(1 + Math.floor(Math.random() * d.deck.length), 0, c2);
 }
 // 📚 the names of all lorebooks, for the reference picker
 async function loreBooks() {
@@ -1013,8 +1018,8 @@ async function findPeople() {
 function matchWith(c, d, cold = false, boost = 0) {
     const fit = fitOf(c, d);
     // 🎉 a man who rarely likes back (ranked, far above my tier, or slim odds) and who said yes anyway
-    const hard = !cold && (!!c.rank || (c.odds0 != null && c.odds0 < .2));
-    d.people[c.id] = { ...c, like: cold ? 6 : clamp(9 + 3 * fit + boost + play().start - (aliasOn(d) ? 2 : 0), 5, 28), msgs: [], status: 'match', unread: 0, at: Date.now(), since: now(d), sinceTurn: turnNo(), ...(cold ? { cold: true } : {}), ...(hard ? { hardWon: true } : {}) };
+    const hard = !!c.rank || (c.odds0 != null && c.odds0 < .2);
+    d.people[c.id] = { ...c, like: cold ? clamp(6 + play().start, 3, 12) : clamp(9 + 3 * fit + boost + play().start - (aliasOn(d) ? 2 : 0), 5, 28), msgs: [], status: 'match', unread: 0, at: Date.now(), since: now(d), sinceTurn: turnNo(), ...(cold ? { cold: true } : {}), ...(hard ? { hardWon: true } : {}) };
     d.pins = (d.pins ?? []).filter((x) => x.id !== c.id);
     if (!cold && c.opener && (c.shown || Math.random() < .5)) { d.people[c.id].msgs.push({ t: c.opener, ...(c.v?.opener ? { v: c.v.opener } : {}) }); d.people[c.id].unread = 1; }
     ui.match = c.id;
@@ -1262,7 +1267,7 @@ JSON: {"say":["one chat bubble each"],"heart":false,"like":0,"block":false,"gift
         if (claim && (ok || bad)) { if (ok) { d.rubies += claim.r; p.msgs.push({ sys: true, t: `🎯 미션 인정 · ◆ +${claim.r}` }); } else { fine = 6; p.msgs.push({ sys: true, t: `🎯 안 한 걸 들켰어요 · ♥ -${fine}` }); } p.mission = null; ui.mOpen = false; }
         if (o?.mission?.text && !p.mission) { const mt = String(o.mission.text).slice(0, 2000); p.mission = { ...(await seen(mt)), r: clamp(Math.round(Number(o.mission.ruby)) || 5, 3, 30) }; }
         if (!nudge) {
-            const dl = clamp(Math.round(Number(o?.like)) || 0, -8, likeCap()) - fine, l0 = p.like; p.like = clamp(p.like + dl, 0, intoMe(p, d) ? 100 : Math.min(40, evAt() - 1)); p.last = dl;
+            const dl = clamp(Math.round(Number(o?.like)) || 0, -8, Math.max(1, likeCap() - (p.hardWon ? 1 : 0))) - fine, l0 = p.like; p.like = clamp(p.like + dl, 0, intoMe(p, d) ? 100 : Math.min(40, evAt() - 1)); p.last = dl;
             if (p.like !== l0 && p.msgs[before]) p.msgs[before].dl = p.like - l0;
             if (o?.block === true && cfg().block !== false && !nudge) { p.was = p.status; p.status = 'gone'; p.blocked = true; if (d.royal === id) d.royal = ''; d.pins = (d.pins ?? []).filter((x) => x.id !== id); p.msgs.push({ sys: true, t: `🚫 ${nm(p)}님이 나를 차단했어요` }); toast(`🚫 ${nm(p)}님이 나를 차단했어요`); }
             else if (p.like <= 0 && cfg().leave) { p.was = p.status; p.status = 'gone'; if (d.royal === id) d.royal = ''; p.msgs.push({ sys: true, t: `${nm(p)}님이 대화방을 나갔어요` }); }
@@ -2459,7 +2464,7 @@ const royalNote = (d) => `<div class="ft-empty"><div class="ft-pulse still">👑
 function meetView(d) {
     if (ui.match && d.people[ui.match]) {
         const p = d.people[ui.match], both = [p.type, ...p.tags].find((k) => d.want.on.includes(k));
-        return `<div class="ft-match"><div class="ft-pair"><span>${pic(p)}</span><span>${myPic()}</span></div><h3>${p.blind ? '정체 공개!' : p.hardWon ? '뚫었다! 🎉' : '이어졌어요!'}</h3>${p.hardWon && !p.blind ? `<p class="ft-hardwon">${p.rank ? `인기 ${p.rank}위` : '쉽게 안 이어지는 사람'}이 나를 골랐어요</p>` : ''}<p>궁합 ${compatOf(p, d)}%</p>${both ? `<p>끌린 점: ${esc(ko(both))}</p>` : ''}<button class="ft-cta wide" data-act="room" data-k="${p.id}">대화 시작</button><div class="ft-quick">${['👋', '😉', '❤️', '😍'].map((e) => `<button data-act="quick" data-k="${e}" aria-label="${e} 보내기">${e}</button>`).join('')}</div><button class="ft-quiet" data-act="keep">계속 둘러보기</button></div>`;
+        return `<div class="ft-match"><div class="ft-pair"><span>${pic(p)}</span><span>${myPic()}</span></div><h3>${p.blind ? '정체 공개!' : p.hardWon ? '뚫었다! 🎉' : '이어졌어요!'}</h3>${p.hardWon && !p.blind ? `<p class="ft-hardwon">${p.rank ? `인기 ${p.rank}위` : '쉽게 안 이어지는 사람'}이 ${p.cold ? '내 메시지에 답했어요' : '나를 골랐어요'}</p>` : ''}<p>궁합 ${compatOf(p, d)}%</p>${both ? `<p>끌린 점: ${esc(ko(both))}</p>` : ''}<button class="ft-cta wide" data-act="room" data-k="${p.id}">대화 시작</button><div class="ft-quick">${['👋', '😉', '❤️', '😍'].map((e) => `<button data-act="quick" data-k="${e}" aria-label="${e} 보내기">${e}</button>`).join('')}</div><button class="ft-quiet" data-act="keep">계속 둘러보기</button></div>`;
     }
     if (d.royal) return royalNote(d);
     if (d.cold) return `<div class="ft-match"><div class="ft-pair one"><span>${pic(d.cold)}</span></div><h3>아직 답이 없어요</h3><p>${esc(nm(d.cold))}님은 좋아요를 누르지 않았어요</p><button class="ft-cta wide tip-r" data-act="cold-go" data-tip="메시지는 꼭 읽어요. 답을 할지는 그 사람 마음이에요">먼저 연락하기 · ${ruby(COST.zap)}</button><button class="ft-quiet" data-act="cold-skip">넘어가기</button></div>`;
