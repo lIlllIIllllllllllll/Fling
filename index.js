@@ -222,7 +222,7 @@ const OLD_PROMPTS = [`Texting style on Fling:
 - He leads as often as he follows: asks, teases, suggests, makes a move.
 - He stays inside what a stranger on a dating app could know.`, 'Texting style on Fling:\n- Fling is an adults-only dating app and nobody is here to be polite. People flirt openly, tease, push, brag, test each other; some want a fling tonight, some want attention or money, a few want something real.\n- He is a person with his own day, wants and moods. He does not exist to please the user and is not easily won.\n- Short, natural texts, the way people really type: slang, bluntness, innuendo where it suits him. No narration, no actions in asterisks.\n- He leads as often as he follows: makes a move, dares, changes the subject, sometimes replies late or dryly.\n- He stays inside what a stranger on a dating app could know.', 'Texting style on Fling:\n- He is a person with his own day, work and moods. He does not exist to please the user and is not easily won.\n- Short, natural texts, the way people really type. No narration, no actions in asterisks.\n- He leads as often as he follows: asks, teases, changes the subject, sometimes replies late or dryly.\n- He stays inside what a stranger on a dating app could know.'];
 // an empty prompt means "the default", so a better default reaches everyone who never changed it
-const DEFAULTS = { orient: false, boardN: 8, boardC: 8, cmtOpen: false, alone: false, aloneLv: 'firm', aloneDepth: 1, bfun: ['tea', 'funny'], play: 'normal', block: true, flaw: 'some', surfy: 'normal', hideDate: true, hotCut: 40, jaduCmt: true, origin: '', aux: '', lang: '한국어', tone: 'normal', extra: '', tr: 'off', chatN: 6, prompt: '', peek: 'some', ping: true, leave: true, welcome: false, botsOnly: false, eventAt: 50, place: 'center', clock: 'app', font: '', fontName: '', useCard: true, heat: 5, autopic: false, see: true, crossed: false, solo: false, judgeLv: 'normal', mood: {} };
+const DEFAULTS = { orient: false, boardN: 8, boardC: 8, cmtOpen: false, alone: false, aloneLv: 'firm', aloneDepth: 1, bfun: ['tea', 'funny'], play: 'normal', block: true, flaw: 'some', surfy: 'normal', hideDate: true, hotCut: 40, jaduCmt: true, origin: '', aux: '', lang: '한국어', tone: 'normal', extra: '', tr: 'off', chatN: 6, prompt: '', peek: 'some', ping: true, leave: true, welcome: false, eventAt: 50, place: 'center', clock: 'app', font: '', fontName: '', useCard: true, heat: 5, autopic: false, see: true, crossed: false, solo: false, judgeLv: 'normal', mood: {} };
 const MOOD0 = { fwd: 'normal', hard: 'normal', len: 'normal', speech: 'auto', emoji: 'some', swear: 'some' };
 const PEEK = { off: 0, some: .06, often: .18 };
 // a phone check needs someone worth hiding, and after one it stays quiet for a while
@@ -621,9 +621,9 @@ function botBlocks(text) {
 async function loadPack() {
     const get = async (n) => { try { const r = await fetch(`${BASE}pack/${encodeURIComponent(n)}`, { cache: 'no-cache' }); return r.ok ? await r.text() : r.status === 404 ? '' : null; } catch (e) { return null; } };
     const genre = (g) => String(g ?? '').split(',').map((x) => x.trim()).filter(Boolean);
-    const [bots, pics] = await Promise.all([get('봇 목록.txt'), get('그림 목록.txt')]), kor = '';   // 직업 · 소개 live in 봇 목록.txt now
+    const [bots, pics] = await Promise.all([get('봇 목록.txt'), get('그림 목록.txt')]);   // 직업 · 소개 live in 봇 목록.txt
     // a Korean job and profile line for each donated bot: shown on screen only, the AI still reads his card
-    const ko = new Map(rows(kor).map(([f, job, bio]) => [`bots/${f}`, { ...(job ? { job } : {}), ...(bio ? { bio } : {}) }]));
+    const ko = new Map();
     // 봇 목록.txt is written one man per block ([파일이름] then 칸 = 값 lines); the old one-line form still reads
     const blocks = botBlocks(bots); if (blocks) for (const x of blocks) if (x.job || x.bio) ko.set(`bots/${x.r[0]}`, { ...(x.job ? { job: x.job } : {}), ...(x.bio ? { bio: x.bio } : {}) });
     const more = (x) => String(x ?? '').split(',').map((y) => y.trim()).filter(Boolean).map((y) => `bots/${y}`);
@@ -1106,7 +1106,7 @@ ${q('⏱ 속도', 'su-speed', Object.entries(SPEED).map(([k, v]) => [k, v[0]]))}
 <button class="ft-cta wide" data-act="su-go">${busy('setup') ? '만드는 중…' : call ? '⚡ 세팅하고 시작' : once ? '저장하기' : '시작하기'}</button>${call ? `<small class="ft-sys">게시판 첫 글${n ? `과 기부 캐릭터 ${n}명 간단 프로필` : ''}을 한 번에 만들어요 (호출 1번 · 모든 챗 공통)</small><button class="ft-quiet" data-act="su-lite">호출 없이 그냥 둘러볼래요</button>` : ''}</div>` };
 }
 // the AI is called only on the very first setup, and only while the donated men still lack their short cards; after that it just saves
-const setupCalls = () => !cfg().setupDone && pack.bots.some((b) => !b.lib && okBot(b) && !cfg().quick?.[b.file]);
+const setupCalls = () => !cfg().setupDone && (!pack.okBots || pack.bots.some((b) => !b.lib && okBot(b) && !cfg().quick?.[b.file]));   // the pack not read yet: ask, the call waits for it
 function setupSave() {
     // the first time every answer counts; later only what I changed, so fine settings made since are kept
     const s = cfg(), su = ui.su ?? {}, all = !s.worldPicked, did = (k) => all || (su.touched ?? []).includes(k);
@@ -1446,7 +1446,7 @@ async function reply(id, nudge = false, wantMission = false) {
     const claim = !nudge && p.mission?.claimed ? p.mission : null, asked = nudge ? null : p.msgs.findLast((m) => m.me && m.kind === 'date' && !m.st);
     const job = begin(id), cid = here(); render();
     try {
-        if (p.botFile && !isFull(p)) detail(id);   // his long sheet is written alongside, so the first answer does not wait for it
+        if (p.botFile && !isFull(p) && !p.quick) detail(id);   // no short card yet: his long sheet is written alongside, so the first answer does not wait for it
         // ⏱ on Fling's own clock he does not answer the second a text lands: a few minutes, longer when he is lukewarm; deep in the night he may be asleep and answer in the morning
         const clock0 = d.clock; let slept = false;
         if (!nudge && !wantMission && cfg().clock !== 'real') { stamp(d); const h = new Date(now(d)).getHours(); if (h >= 2 && h < 7 && Math.random() < (p.like >= 70 ? .25 : .6)) { const x = new Date(now(d)); x.setHours(7, 20 + Math.round(rnd(0, 110)), 0, 0); d.clock = Math.max(now(d), x.getTime()); slept = true; } else tick(d, ...(p.like >= 60 ? [.3, 2] : p.like >= 30 ? [1, 8] : [2, 20])); }
@@ -2474,7 +2474,7 @@ const knowsOf = (p, d) => p.knows ?? (d.rel?.kdef === 'yes' ? true : d.rel?.kdef
 // suspicion grows with what a partner could pick up; how fast depends on the mode and the chosen speed
 function susUp(d, n, why = '', whyKo = '') {
     if (!sneaking(d) || d.rel.pend || d.rel.open) return;
-    const mult = (d.rel.mode === 'caught' ? 2.2 : 1) * ({ slow: .5, normal: 1, fast: 1.8 }[d.rel.speed] ?? 1);
+    const mult = (d.rel.mode === 'caught' ? 2.2 : .6) * ({ slow: .5, normal: 1, fast: 1.8 }[d.rel.speed] ?? 1);
     d.rel.sus = clamp(Math.round(((d.rel.sus ?? 0) + n * mult) * 10) / 10, 0, 100);
     if (why && n > 0) { d.rel.why = [{ en: why, ko: whyKo || why, at: turnNo() }, ...(d.rel.why ?? []).filter((x) => x.en !== why)].slice(0, 4); }
     if (d.rel.sus >= 100 && !d.rel.pend) {
@@ -3433,7 +3433,7 @@ function onClick(e) {
     else if (act === 'bible-raw') { if (!d.bible || sure('지금 설정집을 로어북 내용으로 바꿀까요?')) rawBible(); return; }
     else if (act === 'me-book') { const m = d.me; if (!(m.bio || m.more || m.tags.length) || sure('지금 적어 둔 소개 · 특성 · 취미 · 신상이 로어북 내용으로 바뀌어요. 할까요?')) meFromBook(); return; }
     else if (act === 'bible-del') { delete d.bible; save(); }
-    else if (act === 'bible-save') { if (!d.bible) return; const c = ctx(), s = cfg(), label = cut(c.groupId ? (c.groups?.find((g) => g.id === c.groupId)?.name ?? '그룹') : (c.characters?.[c.characterId]?.name ?? '설정집'), 20); s.bibleSaved = [{ label, t: d.bible, at: Date.now() }, ...(s.bibleSaved ?? []).filter((x) => x.label !== label)].slice(0, 20); saveCfg(); toast('💾 설정집을 저장했어요'); }
+    else if (act === 'bible-save') { if (!d.bible) return; const c = ctx(), s = cfg(), label = cut(c.groupId ? (c.groups?.find((g) => g.id === c.groupId)?.name ?? '그룹') : (c.characters?.[c.characterId]?.name ?? '설정집'), 20); s.bibleSaved = [{ label, t: d.bible, at: Date.now() }, ...(s.bibleSaved ?? []).filter((x) => x.label !== label)].slice(0, 10); saveCfg(); toast('💾 설정집을 저장했어요'); }
     else if (act === 'bible-load') { const x = cfg().bibleSaved?.[Number(k)]; if (x && (!d.bible || sure('이 챗의 설정집을 저장한 걸로 바꿀까요?'))) { d.bible = x.t; save(); setStory(); toast('불러왔어요'); } }
     else if (act === 'bible-rm') { const s = cfg(); if (s.bibleSaved?.[Number(k)] && sure('저장한 설정집을 지울까요?')) { s.bibleSaved.splice(Number(k), 1); saveCfg(); } }
     else if (act === 'lib-del') { const l = lib(); l.pics = l.pics.filter((x) => x.id !== k); l.bots = l.bots.filter((x) => x.id !== k); saveCfg(); mergeLib(); }
@@ -3517,7 +3517,6 @@ function onClick(e) {
     else if (act === 'me-load') { const x = cfg().meSaved?.[Number(k)]; if (x && sure('이 챗의 내 프로필을 저장한 걸로 바꿀까요?')) { d.me = { ...d.me, ...JSON.parse(JSON.stringify(x.me)) }; d.want = { ...d.want, ...JSON.parse(JSON.stringify(x.want ?? {})) }; save(); setStory(); toast('불러왔어요'); ui.edit = ''; } }
     else if (act === 'me-del') { const s = cfg(); if (s.meSaved?.[Number(k)] && sure('저장한 프로필을 지울까요?')) { s.meSaved.splice(Number(k), 1); saveCfg(); } }
     else if (act === 'card-keep') { ui.menu = false; keepCard(k); }
-    else if (act === 'pick-world') { cfg().solo = k === '1'; cfg().worldPicked = true; saveCfg(); }
     else if (act === 'setup-open') { ui.setup = true; ui.su = null; }
     else if (act === 'cedit') { ui.menu = false; ui.cedit = k; }
     else if (act === 'cedit-x') ui.cedit = '';
@@ -3569,7 +3568,7 @@ function onChange(e) {
     if (t.dataset?.mypic !== undefined && d?.me?.pics?.[Number(t.dataset.mypic)]) { const x = d.me.pics[Number(t.dataset.mypic)]; x.look = String(t.value).trim().slice(0, 200); x.lookEn = ''; save(); toEn(x.look).then((en) => { x.lookEn = en; save(); }); return; }
     if (t.dataset?.lib) { const x = lib().pics.find((y) => y.id === t.dataset.lib); if (x) { x.look = String(t.value).trim().slice(0, 200); x.lookEn = ''; saveCfg(); mergeLib(); toEn(x.look).then((en) => { x.lookEn = en; saveCfg(); mergeLib(); }); } return; }
     if (t.dataset?.cfg === 'clock' && t.value === 'app' && d) d.clock = Math.max(d.clock ?? 0, Date.now());
-    if (t.dataset?.cfg) { const k = t.dataset.cfg; if (k === 'place' || k === 'font' || k === 'fontName' || k === 'tr') setTimeout(render, 0); s[k] = k === 'alone' || k === 'block' || k === 'cmtOpen' || k === 'ping' || k === 'orient' || k === 'leave' || k === 'welcome' || k === 'botsOnly' || k === 'useCard' || k === 'autopic' || k === 'see' || k === 'crossed' || k === 'solo' ? t.value === '1' : k === 'eventAt' ? clamp(Number(t.value) || 50, 20, 100) : k === 'chatN' ? clamp(Math.round(Number(t.value)) || 0, 0, 50) : k === 'boardN' ? clamp(Math.round(Number(t.value)) || 6, 3, 15) : k === 'boardC' ? clamp(Math.round(Number(t.value)), 0, 15) || 0 : k === 'aloneDepth' ? clamp(Math.round(Number(t.value)), 0, 10) || 0 : k === 'heat' ? clamp(Math.round(Number(t.value)) || 0, 0, 10) : k === 'hotCut' ? clamp(Math.round(Number(t.value)) || 40, 5, 300) : k === 'prompt' && t.value.trim() === DEFAULT_PROMPT ? '' : t.value; if (k === 'heat') { const b = $('fate')?.querySelector('[data-heat]'); if (b) b.textContent = s.heat; } saveCfg(); if (k === 'hotCut') { const dd = data(false); if (dd) { bestUp(dd); save(); } setTimeout(render, 0); } if (k === 'aloneLv' || k === 'aloneDepth' || k === 'alone') setStory(); }
+    if (t.dataset?.cfg) { const k = t.dataset.cfg; if (k === 'place' || k === 'font' || k === 'fontName' || k === 'tr') setTimeout(render, 0); s[k] = k === 'alone' || k === 'block' || k === 'cmtOpen' || k === 'ping' || k === 'orient' || k === 'leave' || k === 'welcome' || k === 'useCard' || k === 'autopic' || k === 'see' || k === 'crossed' || k === 'solo' ? t.value === '1' : k === 'eventAt' ? clamp(Number(t.value) || 50, 20, 100) : k === 'chatN' ? clamp(Math.round(Number(t.value)) || 0, 0, 50) : k === 'boardN' ? clamp(Math.round(Number(t.value)) || 6, 3, 15) : k === 'boardC' ? clamp(Math.round(Number(t.value)), 0, 15) || 0 : k === 'aloneDepth' ? clamp(Math.round(Number(t.value)), 0, 10) || 0 : k === 'heat' ? clamp(Math.round(Number(t.value)) || 0, 0, 10) : k === 'hotCut' ? clamp(Math.round(Number(t.value)) || 40, 5, 300) : k === 'prompt' && t.value.trim() === DEFAULT_PROMPT ? '' : t.value; if (k === 'heat') { const b = $('fate')?.querySelector('[data-heat]'); if (b) b.textContent = s.heat; } saveCfg(); if (k === 'hotCut') { const dd = data(false); if (dd) { bestUp(dd); save(); } setTimeout(render, 0); } if (k === 'aloneLv' || k === 'aloneDepth' || k === 'alone') setStory(); }
     else if (t.dataset?.my && d?.people?.[t.dataset.my]) { const p = d.people[t.dataset.my], v = clamp(Math.round(Number(t.value)) || 0, 0, 100); p.myD = (p.myD ?? 0) + v - (p.my ?? 50); if (!p.myD) delete p.myD; p.my = v; save(); setStory(); render(); }
     else if (t.dataset?.bible !== undefined && d) { const v = String(t.value).trim().slice(0, 60000); if (v) d.bible = v; else delete d.bible; save(); }
     else if (t.dataset?.pick === 'send-char' && t.value !== '') return sendChar(t.value);
