@@ -1162,7 +1162,7 @@
 #fate .ft-bidset { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 18px; background: rgb(255 255 255 / .85); }
 #fate .ft-bidset .ft-chip { align-self: flex-start; }
 #fate .ft-bidset small { opacity: .6; font-size: .8em; }
-#fate .ft-bnew { display: block; margin: 0 auto 10px; padding: 7px 16px; border: 0; border-radius: 99px; background: var(--ft-grad); color: #fff; font-weight: 800; font-size: .88em; box-shadow: 0 8px 18px -10px rgb(255 60 120 / .8); cursor: pointer; }
+#fate .ft-bnew { display: block; width: auto !important; margin: 0 auto 10px; padding: 7px 16px; border: 0; border-radius: 99px; background: var(--ft-grad); color: #fff; font-weight: 800; font-size: .88em; box-shadow: 0 8px 18px -10px rgb(255 60 120 / .8); cursor: pointer; }
 #fate .ft-bmore { display: block; width: 100%; margin: 4px 0 70px; padding: 10px; border: 0; border-radius: 16px; background: rgb(255 255 255 / .6); color: var(--ink); font-weight: 700; cursor: pointer; }
 #fate .ft-bp { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px 8px; margin-bottom: 10px; border-radius: 20px; background: var(--glass-bg); border: 1px solid rgb(255 255 255 / .85); box-shadow: var(--glass-sh); }
 #fate .ft-bp.pub { border-color: rgb(255 120 165 / .6); }
@@ -1274,3 +1274,7 @@
 #fate .ft-bch .ft-bca { flex: none; gap: 2px; }
 #fate .ft-bch .ft-bca .ft-reb, #fate .ft-bch .ft-bca .ft-cdel { padding: 1px 6px; font-size: .9em; background: none; border: 0; box-shadow: none; }
 #fate .ft-no { min-width: 1.2em; }
+#fate .ft-bback, #fate .ft-bid, #fate .ft-bnew { width: auto !important; flex: none; }
+#fate .ft-cross.ft-mid { display: inline-flex; width: fit-content; padding: 3px 10px; border-radius: 99px; background: rgb(70 50 140 / .12); color: #4a3a9a; font-weight: 700; }
+#fate .ft-bcsend { display: flex; justify-content: flex-end; padding-top: 4px; }
+#fate .ft-bcsend .ft-cta { width: auto !important; padding-left: 28px; padding-right: 28px; }

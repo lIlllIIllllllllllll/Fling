@@ -1649,8 +1649,9 @@ async function post(text, pub = false, o = {}) {
     const job = begin('post'), cid = here(); let ok = false; render();
     try {
         const m = t ? await mine(t) : { t: '', v: '' }, capEn = hasPh && look ? (trOn() ? await tr(look, 'en') : '') || await toEn(look) || look : '', lookEn = img ? photoEn(seenB, capEn) : capEn;
-        const titleEn = o.title ? (trOn() ? (await tr(o.title, 'en')) || o.title : await toEn(o.title) || o.title) : '';
-        const pollEn = poll.length >= 2 ? await Promise.all(poll.map(async (x) => (trOn() ? (await tr(x, 'en')) || x : await toEn(x) || x))) : [];
+        // the title and poll answers go to the AI the same way my post does: in the chat's language, English only when the chat is English
+        const titleEn = o.title ? (await myEn(o.title)) || o.title : '';
+        const pollEn = poll.length >= 2 ? await Promise.all(poll.map(async (x) => (await myEn(x)) || x)) : [];
         const said = `${titleEn ? `titled "${titleEn}": ` : ''}"${m.t}"${hasPh ? ` with a photo attached (${lookEn})` : ''}`, cap = noteCap(d, pub, hasPh), myC = Math.max(1, Math.min(bC() || 1, 8)), tr0 = myTier(d);
         const scale = { dia: 'a Diamond draws a crowd — many likes, comments fawning, envious or trying their luck', gold: 'a Gold gets plenty of attention and a few bold ones', silver: 'a Silver gets a normal, mixed reaction', bronze: 'a Bronze gets little attention and some blunt or dismissive comments', stone: 'a grey fail gem gets cold, dismissive or mocking comments, and people needle them about the review' }[tr0];
         const pull = pub ? `The writer's tier gem: ${d.judge ? tierWord(d.judge.score) : 'the grey fail gem (never reviewed)'}, shown beside their name and on their profile: ${scale}.` : `The writer posts as ${meOnBoard(d)}. ${d.gemHide ? 'With the gem hidden, people judge the post itself and pester them about the lock.' : `Reactions lean on that gem, though without a name or photo the words still count most: ${scale}.`}${hasPh && !d.gemHide ? ' If the photo shows the writer, they look about as attractive as that tier suggests.' : ''}`;
@@ -2200,7 +2201,7 @@ function postMenu(p) {
     return `<div class="ft-bmenu">${it.map(([a, l]) => `<button data-act="${a}" data-k="${p.id}">${l}</button>`).join('')}</div>`;
 }
 // 📰 the headline a post shows under in the list: its title, or else its first line
-const titleOf = (p) => { const t = p.title ? sh(p.title) : ''; if (t) return t; const b = String(sh(p) || '').split('\n').find((x) => x.trim()) ?? ''; return b ? cut(b, 60) : p.look ? `📷 ${cut(p.look, 40)}` : p.tea ? `${p.tea.name} 아는 사람?` : p.ask ? `Q. ${cut(p.askV || p.ask, 40)}` : '(제목 없음)'; };
+const titleOf = (p) => { const t = p.title ? sh(p.title) : ''; if (t) return t; if (p.ask) return `Q. ${cut(p.askV || p.ask, 50)}`; const b = String(sh(p) || '').split('\n').find((x) => x.trim()) ?? ''; return b ? cut(b, 60) : p.look ? `📷 ${cut(p.look, 40)}` : p.tea ? `${p.tea.name} 아는 사람?` : p.ask ? `Q. ${cut(p.askV || p.ask, 40)}` : '(제목 없음)'; };
 // one line in the list, like a forum's: title [comments], and under it who · when · ▲
 function bRow(p, d) {
     const ic = [p.notice ? '📢' : '', p.best ? '🔥' : '', p.img || p.look ? '🖼' : '', p.poll ? '📊' : '', p.tea ? '🍵' : '', p.ask ? '❓' : '', p.ref ? (p.ref.kind === 'part' ? '📎' : '❝') : ''].filter(Boolean).join('');
@@ -2208,7 +2209,8 @@ function bRow(p, d) {
     return `<div class="ft-brow${p.notice ? ' notice' : ''}${p.mine ? ' mine' : ''}" data-pid="${p.id}" data-act="b-open" data-k="${p.id}"><div class="ft-brt">${p.tag && p.tag !== '19' && !p.notice ? `<i class="ft-btag t-${p.tag}">${tagKo(p.tag)}</i>` : ''}${ic ? `<span class="ft-bic">${ic}</span>` : ''}<b>${t}</b>${cnt(p) ? `<em class="ft-bcn">${cnt(p)}</em>` : ''}</div><div class="ft-brm">${p.notice ? '<span>Fling 운영팀</span>' : `<span class="ft-brw">${boardGem(p, d, p)}${esc(whoOf(p, d))}${p.mine ? ' · 나' : ''}</span>`}<small>${p.at ? agoKo(now(d) - p.at) : ''}</small>${p.notice ? '' : `<small class="ft-brs${p.up === 1 ? ' on' : ''}">▲ ${score(p)}</small>`}${p.saved ? '<small>🔖</small>' : ''}${p.ruby ? `<small class="ft-brr">◆+${p.ruby}</small>` : ''}</div></div>`;
 }
 function bCard(p, d, full = false) {
-    const hide = p.tag === '19' && !full && !(ui.see19 ?? []).includes(p.id), body = sh(p);
+    // a body that opens with its own title does not repeat it under the headline
+    const hide = p.tag === '19' && !full && !(ui.see19 ?? []).includes(p.id), tt = full && p.title ? sh(p.title).trim() : '', b0 = sh(p), body = tt && b0.trim().startsWith(tt) ? b0.trim().slice(tt.length).replace(/^[\s.:—-]+/, '') : b0;
     return `<article class="ft-bp${full ? ' full' : ''}${p.pub ? ' pub' : ''}${p.notice ? ' notice' : ''}${p.mine ? ' mine' : ''}" data-pid="${p.id}"><div class="ft-bph">${p.notice ? '<b class="ft-h nt">📢 Fling 운영팀</b>' : bWho(p, d, p)}<span class="ft-bmeta">${p.best ? '<i class="ft-btag bt">🔥 베스트</i>' : ''}${p.tag ? `<i class="ft-btag t-${p.tag}">${tagKo(p.tag)}</i>` : ''}${p.at ? `<small>${agoKo(now(d) - p.at)}</small>` : ''}</span></div>`
         + `${full && p.title && sh(p.title) ? `<h3 class="ft-bttl">${esc(sh(p.title))}</h3>` : ''}<div class="ft-bpb"${full ? '' : ` data-act="b-open" data-k="${p.id}"`}>${hide ? '<p class="ft-b19">🔞 19금 글이에요 · 눌러서 보기</p>' : `${p.ref ? refBox(p.ref) : ''}${p.ask ? `<p class="ft-bask"><small>익명 질문</small>${esc(p.askV || p.ask)}</p>` : ''}${p.tea ? `<p class="ft-btea">🍵 <b>${esc(p.tea.name)}</b> 아는 사람?</p>` : ''}${body ? `<p class="ft-bt">${rich(body)}${trBtn(p)}</p>` : ''}${photoBox(p)}${p.poll ? pollBox(p) : ''}`}</div>`
         + `<div class="ft-bpf">${p.notice ? '' : voteBtns(p)}<button class="ft-bi" data-act="b-open" data-k="${p.id}">💬 ${cnt(p)}</button>${p.tea ? `<span class="ft-flags">🚩 ${p.flags?.r ?? 0} · 💚 ${p.flags?.g ?? 0}</span>` : ''}<span class="ft-sp"></span>${p.ruby ? `<em>${ruby(`+${p.ruby}`)}</em>` : ''}${p.notice ? '' : `<button class="ft-bi${p.saved ? ' on' : ''}" data-act="b-save" data-k="${p.id}" aria-label="저장">🔖</button>`}<button class="ft-bi" data-act="b-menu" data-k="${p.id}" aria-label="더 보기">⋯</button></div>${ui.bmenu === p.id ? postMenu(p) : ''}</article>`;
@@ -2243,8 +2245,8 @@ function bCompose(d) {
         + `<textarea data-bct rows="6" placeholder="${ask ? '답을 적으면 질문과 같이 글로 올라가요' : ui.bcTea ? '그 사람에 대해 궁금한 걸 적어요 (안 적어도 돼요)' : '무슨 일이에요?'}">${esc(ui.bcT ?? '')}</textarea>`
         + `${ui.bPh || ui.bPic ? ph : ''}${ui.bcPoll ? `<div class="ft-bcpoll">${ui.bcPoll.map((o, i) => `<input data-bcpoll="${i}" value="${esc(o)}" placeholder="선택지 ${i + 1}" autocomplete="off">`).join('')}<div>${ui.bcPoll.length < 4 ? '<button class="ft-quiet" data-act="bc-poll-add">＋ 선택지</button>' : ''}<button class="ft-quiet" data-act="bc-poll">투표 빼기</button></div></div>` : ''}`
         + `${ui.bcTea != null ? `<label class="ft-field ft-bctea"><span>🍵 누구 얘기?</span><select data-bctea><option value="">고르기</option>${men.map((m) => `<option value="${esc(m.name)}"${ui.bcTea === m.name ? ' selected' : ''}>${esc(nm(m))}</option>`).join('')}</select></label>` : ''}`
-        + `<div class="ft-bctools"><button class="ft-chip${ui.bPh || ui.bPic ? ' on' : ''}" data-act="bph">📷 사진</button><button class="ft-chip${ui.bcPoll ? ' on' : ''}" data-act="bc-poll">📊 투표</button>${ask ? '' : `<button class="ft-chip${ui.bcTea != null ? ' on' : ''}" data-act="bc-tea">🍵 Any tea?</button>`}</div></div>`;
-    return { body, foot: `<div class="ft-bcfoot"><button class="ft-cta" data-act="bc-post">${busy('post') ? '반응을 기다리는 중…' : '올리기'}</button></div>` };
+        + `<div class="ft-bctools"><button class="ft-chip${ui.bPh || ui.bPic ? ' on' : ''}" data-act="bph">📷 사진</button><button class="ft-chip${ui.bcPoll ? ' on' : ''}" data-act="bc-poll">📊 투표</button>${ask ? '' : `<button class="ft-chip${ui.bcTea != null ? ' on' : ''}" data-act="bc-tea">🍵 Any tea?</button>`}</div><div class="ft-bcsend"><button class="ft-cta" data-act="bc-post">${busy('post') ? '반응을 기다리는 중…' : '올리기'}</button></div></div>`;
+    return { body };
 }
 // 🔔 what happened on the board while I was away, newest first
 function bNoti(d) {
