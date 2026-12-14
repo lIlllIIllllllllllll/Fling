@@ -1973,12 +1973,13 @@ function relTurn(d) {
         delete r.pend; delete r.pendAt; toast(`💔 ${relWho(d)}에게 들켰어요 · 「본편과의 관계」에서 어떻게 됐는지 고를 수 있어요`); return;
     }
     if (!sneaking(d)) return;
-    const live = Object.values(d.people).filter((p) => p.status !== 'gone' && p.like >= 30 && p.msgs.some((m) => !m.me && !m.sys));
+    // traces fade after a while; so does suspicion when nobody on Fling is in the picture
+    r.traces = (r.traces ?? []).filter((t) => turnNo() - t.at <= 8);
+    const live = Object.values(d.people).filter((p) => p.status !== 'gone' && p.like >= (r.mode === 'caught' ? 15 : 30) && p.msgs.some((m) => !m.me && !m.sys));
     if (!live.length) { r.sus = Math.max(0, (r.sus ?? 0) - 2); return; }
     susUp(d, Math.min(3, live.length) * 1.2, 'how much ' + myName() + ' is on their phone lately, smiling at it', '폰을 자주 보며 웃음');
     const plans = Object.values(d.people).filter((p) => p.status === 'story' && !metUp(p) && p.date?.when);
     if (plans.length) susUp(d, plans.every((p) => p.alibiEn) ? 1 : 2.5, `${myName()} being vague about upcoming plans`, '약속을 얼버무림');
-    r.traces = (r.traces ?? []).filter((t) => turnNo() - t.at <= 8);
 }
 // what the story is told about the partner, every turn
 function relText(d, u) {
