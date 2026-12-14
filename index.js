@@ -1920,7 +1920,15 @@ const sexOf = (v) => (/^m/i.test(String(v ?? '')) ? 'm' : /^f/i.test(String(v ??
 const preSeen = new Map();
 // 🕶 the card man writing in secret on the page being made, if any
 let secNow = null;
-const seenPre = async (t) => preSeen.get(t) ?? seen(t);
+// 🏷 the AI writes the men's names as their cards spell them (often in English); on screen each one shows under the name Fling shows for him
+function menKo() {
+    const d = data(false), m = new Map(), add = (en, ko) => { en = String(en ?? '').trim(); ko = String(ko ?? '').trim(); if (en.length > 1 && ko && en !== ko && /[A-Za-z]/.test(en)) m.set(en, ko); };
+    for (const b of pack.bots ?? []) { const ko = b.ko?.name; if (ko) { add(b.name, ko); add(b.cardName, ko); } }
+    if (d) for (const c of [...Object.values(d.people ?? {}), ...(d.deck ?? []), ...(d.passed ?? [])]) add(c.name, nm(c));
+    return m;
+}
+const koMen = (t) => { let s = String(t ?? ''); if (!/[A-Za-z]/.test(s)) return s; for (const [en, ko] of [...menKo()].sort((a, b) => b[0].length - a[0].length)) s = s.replace(new RegExp(`(^|[^A-Za-z])${en.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![A-Za-z])`, 'g'), (_, a) => a + ko); return s; };
+const seenPre = async (t) => { const r = preSeen.get(t) ?? await seen(t), v0 = r?.v ?? r?.t; if (!v0) return r; const v = koMen(v0); return v === v0 ? r : { ...r, v }; };
 // 🌐 a free translator turns forum slang into stiff textbook sentences; the AI translates a board page the way people really type
 const KO_NET = 'natural Korean the way people really type on a Korean online community: casual 반말 or 음슴체, slang and shorthand (ㅋㅋ, ㄹㅇ, ㅅㅂ, ㅠㅠ) where the original is casual or crude, never stiff textbook Korean or a word-for-word rendering; dating-app words the way Korean users say them (매칭, 프사, 잠수, 읽씹, 썸, 첫만남, 남미새, 여미새)';
 async function aiTr(list) {
@@ -2822,7 +2830,7 @@ const tagOf = (v) => (BTAGS.some((x) => x[0] === v) ? v : '');
 const HANDLE_A = ['sleepy', 'salty', 'lowkey', 'tired', 'petty', 'soft', 'chaotic', 'lonely', 'spicy', 'quiet', 'bored', 'unbothered', 'lost', 'extra', 'feral'];
 const HANDLE_B = ['peach', 'matcha', 'raccoon', 'bagel', 'ghost', 'kitten', 'swiper', 'gremlin', 'croissant', 'moth', 'dumpling', 'fox', 'latte', 'bunny', 'pigeon'];
 const myHandle = (d) => (d.handle ??= `${HANDLE_A[Math.floor(Math.random() * HANDLE_A.length)]}_${HANDLE_B[Math.floor(Math.random() * HANDLE_B.length)]}${10 + Math.floor(Math.random() * 90)}`);
-const whoOf = (x, d) => (x.me || x.mine ? (x.pub ? myName() : x.who || myHandle(d)) : x.who);
+const whoOf = (x, d) => (x.me || x.mine ? (x.pub ? myName() : x.who || myHandle(d)) : x.man ? koMen(x.who) : x.who);
 // written under an old handle: nobody knows that one was me, so it reads as somebody else's
 const oldMe = (x, d) => !!(x && (x.me || x.mine) && !x.pub && x.who && x.who !== myHandle(d));
 // my board ID needs choosing before I write; a board used before this keeps the one it had
@@ -2923,7 +2931,7 @@ function bRank(d) {
     if (!d.judge) return `<div class="ft-empty"><h3>🏆 인기 랭킹</h3><p>프로필 심사를 받으면 이번 주 랭킹이 열려요</p><button class="ft-cta" data-act="go-judge">🧐 프로필 심사 받기</button></div>`;
     const l = ranking(d), live = (x) => Object.values(d.people).find((p) => (x.bot && p.botFile === x.bot) || (x.id && p.id === x.id)) ?? [...d.deck, ...(d.passed ?? [])].find((c) => (x.bot && c.botFile === x.bot) || (x.id && c.id === x.id));
     const face0 = (x) => { const c = live(x); if (c) return pic(c, true); const b = x.bot && pack.bots.find((y) => y.file === x.bot); return pic({ img: b ? botImg(b) : '', name: x.en }, true); };
-    return `<div class="ft-rkbox"><p class="ft-rkme" data-tip="랭킹 남자는 내 등급이 낮을수록 잘 안 이어져요">나 ${gem(gradeOf(d.judge.score)[1])} ${gradeOf(d.judge.score)[2]} · ★ ${d.judge.score} · ${rankOf(d.judge.score)}</p>${l.length ? l.map((x) => `<button class="ft-rkrow" data-act="rank-open" data-k="${x.n}"><b class="ft-rkn">${x.n}</b><span class="ft-av">${face0(x)}</span><span>${esc(x.name)}${x.age ? ` <small>${esc(x.age)}</small>` : ''}</span><i>›</i></button>`).join('') : '<p class="ft-sys">아직 랭킹이 없어요</p>'}<p class="ft-sys">플링 시간으로 일주일마다 새로 뽑혀요 · 가끔 만나기에 섞여 나와요</p></div>`;
+    return `<div class="ft-rkbox"><p class="ft-rkme" data-tip="랭킹 남자는 내 등급이 낮을수록 잘 안 이어져요">나 ${gem(gradeOf(d.judge.score)[1])} ${gradeOf(d.judge.score)[2]} · ★ ${d.judge.score} · ${rankOf(d.judge.score)}</p>${l.length ? l.map((x) => `<button class="ft-rkrow" data-act="rank-open" data-k="${x.n}"><b class="ft-rkn">${x.n}</b><span class="ft-av">${face0(x)}</span><span>${esc(live(x) ? nm(live(x)) : koMen(x.name))}${x.age ? ` <small>${esc(x.age)}</small>` : ''}</span><i>›</i></button>`).join('') : '<p class="ft-sys">아직 랭킹이 없어요</p>'}<p class="ft-sys">플링 시간으로 일주일마다 새로 뽑혀요 · 가끔 만나기에 섞여 나와요</p></div>`;
 }
 // 🎛 the board's own settings, right on the board: its mood, the popular cut, 자두 comments
 function bSet(d) {
