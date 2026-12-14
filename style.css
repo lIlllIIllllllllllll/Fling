@@ -1130,3 +1130,7 @@
 #fate .ft-mypic .ft-mini.ft-mpstar { right: auto; left: 6px; font-size: 12px; }
 
 #fate .ft-cross.ft-viewed { background: rgb(255 255 255 / .9); color: var(--red); }
+
+#fate .ft-qaf > span { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-weight: 800; }
+#fate .ft-qaf .ft-mini { position: static; width: 24px; height: 24px; flex: none; }
+#fate .ft-qapick { margin: 4px 0 8px; }
