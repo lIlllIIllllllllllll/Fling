@@ -3067,7 +3067,7 @@ ${s.tr !== 'off' ? `<label class="ft-field"><span data-tip="게시판 글은 말
 <label class="ft-field"><span>글꼴 직접 입력</span><input data-cfg="fontName" value="${esc(s.fontName)}" placeholder="내 컴퓨터에 깔린 글꼴 이름"></label>
 <label class="ft-field"><span data-tip="남녀: 지향 없이 기본 소개팅. 지향 표시: 상대에게 이성애 · 동성애 · 양성애 · 미정과 포지션(왼 · 른)이 붙고, 지향이 안 맞으면 이어지지 않아요">연애 구도</span><select data-cfg="orient"><option value="0"${s.orient ? '' : ' selected'}>남녀 (기본)</option><option value="1"${s.orient ? ' selected' : ''}>지향 표시</option></select></label>
 ${[['ping', '먼저 연락 옴', '본편 답이 온 뒤 가끔 이어진 사람이 먼저 말을 걸어요 (AI 호출)'], ['welcome', '웰컴 선톡', '본편 답이 온 뒤 가끔 모르는 사람이 먼저 말을 걸어요 (AI 호출)'], ['leave', '상대가 나가기', '호감이 0이 되면 상대가 대화방을 나가요'], ['crossed', '스친 인연', '새로 뜨는 카드 한두 장에 「어디서 몇 번 스쳤다」가 붙고, 상대도 그걸 알고 말을 걸어요'], ['see', '사진 인식', '내가 올린 진짜 사진을 AI가 직접 봐요. 묘사는 안 적어도 돼요 (사진마다 인식 호출 1번, 실리태번 이미지 캡션 설정의 연결을 써요)'], ...(apHas() ? [['autopic', '오토픽 사진', '상대가 보낸 사진을 오토픽으로 진짜 그려요. 묘사 글은 그대로 같이 떠요 (그림 생성 호출)']] : [])].map(([k, l, tp]) => `<label class="ft-field"><span data-tip="${tp}">${l}</span><select data-cfg="${k}"><option value="1"${s[k] ? ' selected' : ''}>켬</option><option value="0"${s[k] ? '' : ' selected'}>끔</option></select></label>`).join('')}
-<button class="ft-line" data-act="edit" data-k="rel"><span>💔 본편과의 관계 · 폰 검사 · 둘만 만나기</span><b>나 탭으로</b><i>›</i></button>
+
 <label class="ft-field"><span data-tip="게시판에서 「새 글 보기」를 누를 때 한 번에 올라오는 글 수">게시판 새 글 수</span><input data-cfg="boardN" type="number" min="3" max="15" value="${clamp(Number(s.boardN) || 6, 3, 15)}"></label>
 <label class="ft-field"><span data-tip="새 글마다 달리는 댓글의 최대 수예요. 내 글에 달리는 댓글도 이걸 따라요. 0이면 댓글 없이 글만 와요">글마다 댓글 수</span><input data-cfg="boardC" type="number" min="0" max="15" value="${bC()}"></label>
 
