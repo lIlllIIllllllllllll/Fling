@@ -1372,3 +1372,5 @@
 #fate .ft-setup .ft-label { margin: 6px 0 0; }
 #fate .ft-setup .ft-chips { justify-content: flex-start; }
 #fate .ft-setup > button { align-self: center; }
+/* 💘 이끌림: ✕ 싫어요 */
+#fate .ft-chip.no { background: transparent; color: #b0466a; border-color: #e7a3bb; text-decoration: line-through; text-decoration-thickness: 1.5px; }
