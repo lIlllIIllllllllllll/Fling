@@ -646,7 +646,10 @@ async function packReady() {
         if (memo[b.file] && len && memo[b.file].len && memo[b.file].len !== len) delete memo[b.file];
         if (!memo[b.file]) { const c = await readCard(fileUrl(b.file)); if (!c?.name) continue; memo[b.file] = cardNote(c); }
         if (len) memo[b.file].len = len;
-        Object.assign(b, memo[b.file]); b.cardName = b.name; b.name = b.file.split('/').pop().replace(/\.\w+$/, ''); if (b.cardName && b.cardName !== b.name) b.brief = `(his sheet calls him ${b.cardName}) ${memo[b.file].brief}`;
+        // no Korean line in 봇 소개.txt: the job and note the card itself has are shown translated, nothing added
+        const listKo = b.ko, m = memo[b.file];
+        if (!listKo && !m.ko) { const kj = !m.job || /[가-힣]/.test(m.job) ? m.job : await toKo(m.job), kb = !m.notes || /[가-힣]/.test(m.notes) ? m.notes : await toKo(m.notes); if ((!m.job || kj) && (!m.notes || kb)) m.ko = { ...(kj ? { job: kj } : {}), ...(kb ? { bio: kb } : {}) }; }
+        Object.assign(b, m); b.ko = listKo ?? (m.ko && Object.keys(m.ko).length ? m.ko : undefined); if (!b.ko) delete b.ko; b.cardName = b.name; b.name = b.file.split('/').pop().replace(/\.\w+$/, ''); if (b.cardName && b.cardName !== b.name) b.brief = `(his sheet calls him ${b.cardName}) ${memo[b.file].brief}`;
     }
     pack.bots = pack.bots.filter((b) => b.name);
     try { localStorage.setItem('fate_pack4', JSON.stringify(memo)); } catch (e) { /* no storage */ }
