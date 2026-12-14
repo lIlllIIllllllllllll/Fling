@@ -1281,3 +1281,16 @@
 #fate .ft-bbar { display: flex; margin-bottom: 8px; }
 #fate .ft-bbar .ft-bback { margin: 0; }
 #fate .ft-brt .ft-sx { flex: none; width: 1.35em; height: 1.35em; margin-right: 0; font-size: .74em; }
+
+/* 💔 the story-and-Fling section */
+#fate .ft-quizcard.on { box-shadow: 0 0 0 2px var(--pink), var(--glass-sh); }
+#fate .ft-rel { display: flex; flex-direction: column; gap: 6px; margin: 10px 0; padding: 12px 14px; border-radius: 18px; background: rgb(255 255 255 / .85); box-shadow: var(--glass-sh); }
+#fate .ft-relh { display: flex; align-items: baseline; gap: 8px; }
+#fate .ft-relh b { font-size: 1.1em; }
+#fate .ft-relh small { opacity: .6; }
+#fate .ft-relh em { margin-left: auto; font-style: normal; font-weight: 800; color: var(--pink); }
+#fate .ft-sus { height: 8px; border-radius: 99px; background: rgb(42 21 36 / .08); overflow: hidden; }
+#fate .ft-sus i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #ffb3c9, var(--pink), #c3002f); transition: width .4s; }
+#fate .ft-relw { opacity: .75; font-size: .82em; }
+#fate .ft-relfine { margin-top: 12px; }
+#fate .ft-relfine summary { cursor: pointer; font-weight: 800; opacity: .7; padding: 6px 0; }
