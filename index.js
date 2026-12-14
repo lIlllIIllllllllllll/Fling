@@ -29,12 +29,31 @@ function toast(t) {
 const TRAIT_GROUPS = [
     ['성격', [['kind', '다정한'], ['playful', '장난스러운'], ['calm', '차분한'], ['blunt', '무뚝뚝한'], ['shy', '수줍은'], ['bold', '적극적인'], ['witty', '웃긴'], ['serious', '진지한'], ['proud', '도도한'], ['affectionate', '애교 많은'], ['mature', '어른스러운'], ['wild', '제멋대로인'], ['mysterious', '비밀 많은'], ['cheerful', '밝은'], ['honest', '솔직한'], ['sensitive', '섬세한'], ['laidback', '느긋한'], ['stubborn', '고집 있는'], ['loyal', '한결같은'], ['romantic', '로맨틱한'], ['flirty', '플러팅 잘하는'], ['jealous', '질투 많은'], ['cynical', '시니컬한'], ['caring', '챙겨 주는']]],
     ['라이프', [['smart', '똑똑한'], ['sporty', '운동하는'], ['artsy', '예술적인'], ['rich', '돈 많은'], ['homebody', '집돌이'], ['outdoorsy', '밖돌이'], ['workaholic', '일 중독'], ['foodie', '미식가'], ['gamer', '게이머'], ['bookworm', '책벌레'], ['traveler', '여행가'], ['partier', '파티 좋아하는'], ['night_owl', '올빼미'], ['early_bird', '아침형'], ['fashionable', '옷 잘 입는'], ['neat', '깔끔한']]],
-    ['외모 · 분위기', [['tall', '키 큰'], ['muscular', '근육질'], ['slender', '슬림한'], ['pretty_boy', '곱상한'], ['rugged', '남성미'], ['cute', '귀여운'], ['sexy', '섹시한'], ['baby_face', '동안'], ['glasses', '안경'], ['tattooed', '타투'], ['suit', '수트핏'], ['deep_voice', '목소리 좋은']]],
+    ['몸 · 분위기', [['tall', '키 큰'], ['muscular', '근육질'], ['slender', '슬림한'], ['pretty_boy', '곱상한'], ['rugged', '남성미'], ['cute', '귀여운'], ['sexy', '섹시한'], ['baby_face', '동안'], ['deep_voice', '목소리 좋은']]],
 ];
 const TRAITS = TRAIT_GROUPS.flatMap((g) => g[1]);
-const TYPES = [['sunshine', '햇살'], ['cool', '냉미남'], ['tsundere', '츤데레'], ['tease', '능글'], ['gentle', '다정 선배'], ['danger', '위험한 남자'], ['puppy', '댕댕이'], ['stoic', '과묵'], ['genius', '괴짜 천재'], ['obsessive', '집착'], ['prince', '왕자님'], ['player', '바람둥이'], ['nerd', '너드'], ['manly', '상남자'], ['boyish', '소년미'], ['older', '연상미'], ['younger', '연하미'], ['catface', '고양이상'], ['foxface', '여우상'], ['bearface', '곰상'], ['yandere', '얀데레']];
-const ATTR = [...TYPES, ...TRAITS];
-const ATTR_GROUPS = [['유형', TYPES], ...TRAIT_GROUPS];
+const TYPES = [['sunshine', '햇살'], ['cool', '냉미남'], ['tsundere', '츤데레'], ['tease', '능글'], ['danger', '위험한 남자'], ['puppy', '댕댕이'], ['genius', '괴짜 천재'], ['obsessive', '집착'], ['prince', '왕자님'], ['player', '바람둥이'], ['nerd', '너드'], ['manly', '상남자'], ['boyish', '소년미'], ['older', '연상미'], ['younger', '연하미'], ['yandere', '얀데레']];
+// 👀 what shows in a picture: the same words for the 이끌림 chips and for the donated pictures' tags
+const LOOK_GROUPS = [
+    ['머리색', [['black_hair', '흑발'], ['brown_hair', '갈색 머리'], ['blond_hair', '금발'], ['silver_hair', '은발 · 백발'], ['red_hair', '빨간 머리'], ['pink_hair', '분홍 머리'], ['blue_hair', '파란 머리'], ['green_hair', '초록 머리'], ['purple_hair', '보라 머리']]],
+    ['머리 길이', [['short_hair', '짧은 머리'], ['long_hair', '장발']]],
+    ['얼굴 · 스타일', [['catface', '고양이상'], ['foxface', '여우상'], ['bearface', '곰상'], ['glasses', '안경'], ['piercing', '피어싱'], ['tattooed', '타투'], ['suit', '정장']]],
+];
+const LOOKS = LOOK_GROUPS.flatMap((g) => g[1]);
+const ATTR = [...TYPES, ...TRAITS, ...LOOKS];
+const ATTR_GROUPS = [['유형', TYPES], ...TRAIT_GROUPS, ...LOOK_GROUPS];
+// chips that were folded into others, or moved to 👀 looks
+const ATTR_MOVE = { gentle: 'kind', stoic: 'blunt' };
+function migrateAttr(d) {
+    let ch = false;
+    const fx = (a) => { if (!Array.isArray(a)) return a; const o = [...new Set(a.map((k) => ATTR_MOVE[k] ?? k))]; if (o.join() !== a.join()) ch = true; return o; };
+    if (d.want) { d.want.on = fx(d.want.on); d.want.off = fx(d.want.off); }
+    for (const c of [...(d.deck ?? []), ...(d.passed ?? []), ...Object.values(d.people ?? {})]) {
+        if (c.type && !TYPES.some((x) => x[0] === c.type)) { const m = ATTR_MOVE[c.type] ?? c.type; if (ATTR.some((x) => x[0] === m)) c.tags = [...new Set([...(c.tags ?? []), m])]; c.type = ''; ch = true; }
+        c.on = fx(c.on); c.off = fx(c.off);
+    }
+    return ch;
+}
 // chips laid out under small group headings, so a long list stays easy to scan
 const groupChips = (act, groups, on) => groups.map(([l, pool]) => `<p class="ft-label ft-glabel">${l}</p>${chips(act, pool, on)}`).join('');
 const AGES = [[20, '20대'], [30, '30대'], [40, '40대 이상']];
@@ -121,7 +140,7 @@ const HOBBY = HOBBY_GROUPS.flatMap((g) => g[1]);
 const QUIZ = [
     ['금요일 밤에 나는?', [['집에서 영화 한 편', { tags: ['homebody'], hobbies: ['movie'], bio: ['금요일엔 집에서 영화 한 편', '집에서 영화 보는 게 제일 좋아요'] }], ['친구들이랑 한잔', { tags: ['playful'], hobbies: ['night'], bio: ['금요일엔 무조건 한잔', '친구들이랑 한잔하는 거 좋아해요'] }], ['혼자 밤 산책', { tags: ['calm', 'mysterious'], hobbies: ['walk'], bio: ['밤 산책을 좋아해요', '혼자 걷는 밤이 좋아요'] }], ['밀린 일 처리', { tags: ['serious'], bio: ['요즘 일만 하고 살아요', '일 끝나고 먹는 야식이 낙이에요'] }]]],
     ['첫 데이트로 가고 싶은 곳은?', [['분위기 좋은 카페', { hobbies: ['cafe'], bio: ['카페 같이 다닐 사람 구해요', '조용한 카페 좋아하는 사람이면 좋겠어요'] }], ['줄 서는 맛집', { hobbies: ['food'], bio: ['맛집 같이 갈 사람 구해요', '먹는 거 좋아하는 사람 환영이에요'] }], ['전시회나 공연', { tags: ['artsy'], hobbies: ['show'], bio: ['전시 보러 같이 갈 사람', '공연 좋아하는 사람이면 좋겠어요'] }], ['바다로 드라이브', { hobbies: ['drive', 'trip'], bio: ['바다 보러 같이 갈 사람', '드라이브 좋아하는 사람이면 좋겠어요'] }]]],
-    ['자꾸 눈이 가는 사람은?', [['다정한 선배', { on: ['gentle', 'kind'] }], ['능글맞은 사람', { on: ['tease', 'witty'] }], ['차가운 냉미남', { on: ['cool', 'mysterious'] }], ['졸졸 따라오는 댕댕이', { on: ['puppy', 'affectionate'] }]]],
+    ['자꾸 눈이 가는 사람은?', [['다정한 선배', { on: ['kind', 'caring'] }], ['능글맞은 사람', { on: ['tease', 'witty'] }], ['차가운 냉미남', { on: ['cool', 'mysterious'] }], ['졸졸 따라오는 댕댕이', { on: ['puppy', 'affectionate'] }]]],
     ['이런 사람은 절대 안 돼', [['무뚝뚝한 사람', { off: ['blunt'] }], ['도도한 사람', { off: ['proud'] }], ['제멋대로인 사람', { off: ['wild'] }], ['집착하는 사람', { off: ['obsessive'] }]]],
     ['내 연락 스타일은?', [['칼답', { tags: ['affectionate'], info: { contact: 'fast' } }], ['내킬 때만', { tags: ['mysterious'], info: { contact: 'slow' } }], ['몰아서 한 번에', { tags: ['calm'], info: { contact: 'mid' } }]]],
     ['플링에 온 이유는?', [['당장 만나고 싶어서', { wish: 'now', bio: ['일단 얼굴 보고 얘기해요', '만나서 얘기하는 게 좋아요'] }], ['화끈한 대화', { wish: 'hot', bio: ['심심한 대화는 싫어요', '재밌게 얘기해요'] }], ['달콤한 거래', { wish: 'deal', bio: ['잘해 주면 잘해 줘요', '서로 좋은 거 하나씩'] }], ['천천히 알아가려고', { wish: 'slow', bio: ['천천히 알아가요', '급하지 않아요'] }], ['친구 구하려고', { wish: 'friend', bio: ['친구부터 해요', '편하게 말 걸어 주세요'] }]]],
@@ -709,6 +728,7 @@ async function packReady() {
 let ready = null;
 async function mend() {
     const d = data(false); if (!d) return false;
+    if (migrateAttr(d)) save();
     await packReady(); if (!pack.okBots && !pack.okPics) return false;
     const bots = new Map(pack.bots.map((b) => [b.file, b])), pics = new Set(pack.pics.map((x) => x.file)), was = JSON.stringify([d.deck, d.people, d.cold]);
     const fix = (c) => {
