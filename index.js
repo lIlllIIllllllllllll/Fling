@@ -1086,7 +1086,7 @@ Keep every card short. Card format: {"i":the number,"job":"his job in a few word
 // ⚡ donated men with no short card yet (setup done before they came, or a cut-off answer): made on their own, once a session
 let quickTried = false;
 function quickMissing() {
-    if (quickTried || !cfg().setupDone || busy('setup')) return;
+    if (quickTried || !cfg().setupDone || cfg().lite || busy('setup')) return;
     quickTried = true; packReady().then(() => { if (pack.bots.some((b) => !b.lib && okBot(b) && !cfg().quick?.[b.file])) setupRun(false); });
 }
 // ⚡ 플링 세팅: four taps set the defaults for every chat; one optional call readies the donated men
@@ -1095,7 +1095,7 @@ const SPEED = { serious: ['천천히', 'serious'], normal: ['보통', 'normal'],
 function setupView(d) {
     const s = cfg(), su = (ui.su ??= { world: s.worldPicked ? (s.solo ? 'solo' : 'story') : 'solo', sex: s.sex ?? mySex(d), ori: s.orient ? 'on' : 'off', pos: s.pos || 'any', spice: Object.keys(SPICE).find((k) => SPICE[k][1].tone === s.tone) ?? 'normal', speed: Object.keys(SPEED).find((k) => SPEED[k][1] === s.play) ?? 'normal' });
     const q = (t, act, pool) => `<p class="ft-label">${t}</p>${chips(act, pool, (k) => su[act.slice(3)] === k)}`;
-    const n = pack.bots.filter((b) => !b.lib && okBot(b)).length, once = !!s.setupDone;
+    const n = pack.bots.filter((b) => !b.lib && okBot(b)).length, once = !!s.setupDone, call = setupCalls();
     return { head: `<span class="ft-logo">fling</span>`, body: `<div class="ft-empty ft-first ft-setup"><h3>⚡ 플링 세팅</h3><p class="ft-sys">${once ? '바꿀 것만 고르면 돼요' : '처음 한 번만 하면 모든 챗에 그대로 남아요'}</p>
 ${q('🌍 어떤 세계의 사람들을 만날까요?', 'su-world', [['story', '📖 지금 이야기의 세계'], ['solo', '🔌 본챗과 상관없이']])}
 ${q('🙋 나는', 'su-sex', [['f', '여자'], ['m', '남자']])}
@@ -1103,9 +1103,10 @@ ${q('🏳️ 지향 · 포지션 표시', 'su-ori', [['off', '안 함'], ['on', 
 ${su.ori === 'on' ? q('🛏 내 포지션', 'su-pos', [['top', '왼'], ['bottom', '른'], ['switch', '리버스'], ['any', '상관없음']]) : ''}
 ${q('🌶 맵기', 'su-spice', Object.entries(SPICE).map(([k, v]) => [k, v[0]]))}
 ${q('⏱ 속도', 'su-speed', Object.entries(SPEED).map(([k, v]) => [k, v[0]]))}
-<button class="ft-cta wide" data-act="su-go">${busy('setup') ? '만드는 중…' : once ? '⚡ 다시 만들기' : '⚡ 세팅하고 시작'}</button><small class="ft-sys">게시판 첫 글${n ? `과 기부 캐릭터 ${n}명 간단 프로필` : ''}을 한 번에 만들어요 (호출 1번 · 모든 챗 공통)</small>
-${once ? '<button class="ft-quiet" data-act="su-skip">저장하고 닫기</button>' : ''}</div>` };
+<button class="ft-cta wide" data-act="su-go">${busy('setup') ? '만드는 중…' : call ? '⚡ 세팅하고 시작' : once ? '저장하기' : '시작하기'}</button>${call ? `<small class="ft-sys">게시판 첫 글${n ? `과 기부 캐릭터 ${n}명 간단 프로필` : ''}을 한 번에 만들어요 (호출 1번 · 모든 챗 공통)</small><button class="ft-quiet" data-act="su-lite">호출 없이 그냥 둘러볼래요</button>` : ''}</div>` };
 }
+// the AI is called only on the very first setup, and only while the donated men still lack their short cards; after that it just saves
+const setupCalls = () => !cfg().setupDone && pack.bots.some((b) => !b.lib && okBot(b) && !cfg().quick?.[b.file]);
 function setupSave() {
     // the first time every answer counts; later only what I changed, so fine settings made since are kept
     const s = cfg(), su = ui.su ?? {}, all = !s.worldPicked, did = (k) => all || (su.touched ?? []).includes(k);
@@ -1230,6 +1231,7 @@ async function findPeople() {
     const d = data(); if (!d || busy('find')) return;
     if (!d.judge) { ui.view = 'me'; ui.edit = 'judge'; toast('🧐 프로필 심사를 먼저 받아 주세요'); return render(); }
     const free = findsLeft(d) > 0; if (!free && d.rubies < COST.find) return toast('오늘 무료 찾기를 다 썼어요. 루비가 모자라요');
+    if (cfg().lite) { delete cfg().lite; saveCfg(); }   // searching with the AI: the donated men may get their short cards next time
     const job = begin('find'), cid = here(); render();
     try { const cards = await gen(5, d.royal ? '' : d.boost || evOn('more', d) ? 'two or three more men' : cfg().welcome ? 'zero to two more men' : ''); d.boost = false; if (cards.length) { d.deck = cards; comeBack(d); rankDrop(d); pinDrop(d); if (free) d.finds.n++; else d.rubies -= COST.find; } else toast('사람을 못 찾았어요. 한 번 더 눌러 주세요.'); }
     catch (e) { toast(`못 찾았어요: ${e?.message ?? e}`); }
@@ -3267,7 +3269,9 @@ function onClick(e) {
     if (act === 'stop') { stopAll(); return; }
     if (act === 'tr') { const m = trList[Number(k)]; if (m && !b.disabled) reTr(m, b); return; }
     if (act === 'close') { ui.open = false; if (cfg().setupDone) { ui.setup = false; ui.su = null; } }
-    else if (act === 'su-go' || act === 'su-skip') { if (act === 'su-go' && busy('setup')) return; setupSave(); if (act === 'su-go') setupRun(); return render(); }
+    else if (act === 'su-go') { if (busy('setup')) return; const call = setupCalls(); setupSave(); if (call) setupRun(); return render(); }
+    // 🙈 no profiles, no calls: just look through the donated men as their cards are
+    else if (act === 'su-lite') { setupSave(); cfg().lite = true; saveCfg(); ui.view = 'meet'; ui.edit = ''; if (data(false) || ctx().chatId) { render(); return findBots(); } return render(); }
     else if (/^su-(world|sex|ori|pos|spice|speed)$/.test(act)) { ui.su ??= {}; ui.su[act.slice(3)] = k; (ui.su.touched ??= []).push(act.slice(3)); if (act === 'su-sex' && k === 'm' && !ui.su.touched.includes('ori')) { ui.su.ori = 'on'; ui.su.touched.push('ori'); } return render(); }
     else if (act === 'view') { ui.nBack = ''; if (k === 'board') { ui.post = ''; ui.bc = false; ui.bmenu = ''; } if (k === 'meet' && d && d.judge && d.midDay !== dayOf(d)) later0(midCard); ui.nsel = null; ui.inote = ''; ui.cedit = ''; ui.del = null; ui.view = k; ui.who = ''; ui.prof = false; ui.album = false; ui.attPic = ''; ui.edit = ''; ui.match = ''; ui.drawn = ''; ui.zap = false; ui.review = ''; ui.menu = ui.plus = ui.mOpen = ui.myOpen = false; ui.attach = ''; if (k === 'board' && d && !d.board.length && !(d.boardLog ?? []).length && !d.boardSeen) { d.boardSeen = true; save(); boardMore(); } }
     else if (!d) return;
