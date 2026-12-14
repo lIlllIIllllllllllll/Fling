@@ -23,9 +23,18 @@ function toast(t) {
 }
 
 // ---------- words: the English key goes to the AI, the Korean label is only shown ----------
-const TRAITS = [['kind', '다정한'], ['playful', '장난스러운'], ['calm', '차분한'], ['blunt', '무뚝뚝한'], ['shy', '수줍은'], ['bold', '적극적인'], ['witty', '웃긴'], ['serious', '진지한'], ['proud', '도도한'], ['affectionate', '애교 많은'], ['mature', '어른스러운'], ['wild', '제멋대로인'], ['smart', '똑똑한'], ['sporty', '운동하는'], ['artsy', '예술적인'], ['rich', '돈 많은'], ['homebody', '집돌이'], ['mysterious', '비밀 많은']];
-const TYPES = [['sunshine', '햇살'], ['cool', '냉미남'], ['tsundere', '츤데레'], ['tease', '능글'], ['gentle', '다정 선배'], ['danger', '위험한 남자'], ['puppy', '댕댕이'], ['stoic', '과묵'], ['genius', '괴짜 천재'], ['obsessive', '집착']];
+// traits, grouped the way dating apps group them; the key is the English the AI reads
+const TRAIT_GROUPS = [
+    ['성격', [['kind', '다정한'], ['playful', '장난스러운'], ['calm', '차분한'], ['blunt', '무뚝뚝한'], ['shy', '수줍은'], ['bold', '적극적인'], ['witty', '웃긴'], ['serious', '진지한'], ['proud', '도도한'], ['affectionate', '애교 많은'], ['mature', '어른스러운'], ['wild', '제멋대로인'], ['mysterious', '비밀 많은'], ['cheerful', '밝은'], ['honest', '솔직한'], ['sensitive', '섬세한'], ['laidback', '느긋한'], ['stubborn', '고집 있는'], ['loyal', '한결같은'], ['romantic', '로맨틱한'], ['flirty', '플러팅 잘하는'], ['jealous', '질투 많은'], ['cynical', '시니컬한'], ['caring', '챙겨 주는']]],
+    ['라이프', [['smart', '똑똑한'], ['sporty', '운동하는'], ['artsy', '예술적인'], ['rich', '돈 많은'], ['homebody', '집돌이'], ['outdoorsy', '밖돌이'], ['workaholic', '일 중독'], ['foodie', '미식가'], ['gamer', '게이머'], ['bookworm', '책벌레'], ['traveler', '여행가'], ['partier', '파티 좋아하는'], ['night_owl', '올빼미'], ['early_bird', '아침형'], ['fashionable', '옷 잘 입는'], ['neat', '깔끔한']]],
+    ['외모 · 분위기', [['tall', '키 큰'], ['muscular', '근육질'], ['slender', '슬림한'], ['pretty_boy', '곱상한'], ['rugged', '남성미'], ['cute', '귀여운'], ['sexy', '섹시한'], ['baby_face', '동안'], ['glasses', '안경'], ['tattooed', '타투'], ['suit', '수트핏'], ['deep_voice', '목소리 좋은']]],
+];
+const TRAITS = TRAIT_GROUPS.flatMap((g) => g[1]);
+const TYPES = [['sunshine', '햇살'], ['cool', '냉미남'], ['tsundere', '츤데레'], ['tease', '능글'], ['gentle', '다정 선배'], ['danger', '위험한 남자'], ['puppy', '댕댕이'], ['stoic', '과묵'], ['genius', '괴짜 천재'], ['obsessive', '집착'], ['prince', '왕자님'], ['player', '바람둥이'], ['nerd', '너드'], ['manly', '상남자'], ['boyish', '소년미'], ['older', '연상미'], ['younger', '연하미'], ['catface', '고양이상'], ['foxface', '여우상'], ['bearface', '곰상'], ['yandere', '얀데레']];
 const ATTR = [...TYPES, ...TRAITS];
+const ATTR_GROUPS = [['유형', TYPES], ...TRAIT_GROUPS];
+// chips laid out under small group headings, so a long list stays easy to scan
+const groupChips = (act, groups, on) => groups.map(([l, pool]) => `<p class="ft-label ft-glabel">${l}</p>${chips(act, pool, on)}`).join('');
 const AGES = [[20, '20대'], [30, '30대'], [40, '40대 이상']];
 // what someone is on Fling for: the key and the English go to the AI, the Korean is shown
 const WISH = [['now', '당장 만나요', 'meeting up in person soon'], ['hot', '화끈한 대화', 'hot, flirty, steamy texting'], ['deal', '달콤한 거래', 'a sweet arrangement: gifts or money in return for company and attention'], ['slow', '천천히 알아가요', 'getting to know someone slowly, maybe something real'], ['friend', '친구 구해요', 'a friend first, nothing pushed']];
@@ -64,8 +73,26 @@ const INFO = [
     ['pet', '반려동물', [['none', '없어요', 'has no pets'], ['dog', '강아지', 'has a dog'], ['cat', '고양이', 'has a cat'], ['want', '키우고 싶어요', 'wants a pet someday']]],
     ['faith', '종교', [['none', '무교', 'not religious'], ['christ', '기독교', 'Christian'], ['catholic', '천주교', 'Catholic'], ['buddha', '불교', 'Buddhist'], ['other', '기타', 'has another faith']]],
     ['marry', '결혼관', [['no', '생각 없어요', 'not thinking about marriage'], ['someday', '언젠가', 'open to marriage someday'], ['soon', '빨리 하고 싶어요', 'wants to marry soon']]],
+    ['mbti', 'MBTI', ['ISTJ', 'ISFJ', 'INFJ', 'INTJ', 'ISTP', 'ISFP', 'INFP', 'INTP', 'ESTP', 'ESFP', 'ENFP', 'ENTP', 'ESTJ', 'ESFJ', 'ENFJ', 'ENTJ'].map((x) => [x.toLowerCase(), x, `MBTI ${x}`])],
+    ['live', '사는 곳', [['alone', '자취', 'lives alone'], ['family', '본가', 'lives with family'], ['share', '룸메이트', 'lives with roommates']]],
+    ['rhythm', '생활 패턴', [['morning', '아침형', 'a morning person'], ['night', '저녁형', 'a night person'], ['owl', '올빼미', 'up most of the night']]],
+    ['workout', '운동', [['never', '안 해요', 'never works out'], ['some', '가끔', 'works out now and then'], ['daily', '매일', 'works out every day']]],
+    ['diet', '식성', [['all', '다 잘 먹어요', 'eats anything'], ['spicy', '매운 거 좋아요', 'loves spicy food'], ['veg', '채식', 'vegetarian'], ['light', '소식', 'eats little']]],
+    ['date', '데이트', [['home', '집 데이트', 'likes staying in together on dates'], ['food', '맛집 탐방', 'likes food dates'], ['active', '액티비티', 'likes active dates'], ['drive', '드라이브', 'likes going for drives'], ['culture', '전시 · 공연', 'likes culture dates']]],
+    ['touch', '스킨십', [['slow', '천천히', 'takes touch slowly'], ['natural', '자연스럽게', 'lets touch come naturally'], ['fast', '빨리', 'is quick to get physical']]],
+    ['jealous', '질투', [['none', '없어요', 'is not the jealous type'], ['some', '조금', 'gets a little jealous'], ['lots', '많아요', 'gets very jealous']]],
+    ['kids', '자녀 계획', [['want', '원해요', 'wants children'], ['no', '생각 없어요', 'does not want children'], ['unsure', '아직 몰라요', 'is unsure about children']]],
 ];
-const HOBBY = [['gym', '운동', 'working out'], ['cook', '요리', 'cooking'], ['cafe', '카페', 'cafe hopping'], ['trip', '여행', 'travel'], ['movie', '영화', 'films'], ['drama', '드라마', 'TV dramas'], ['music', '음악', 'music'], ['show', '공연', 'concerts and shows'], ['game', '게임', 'video games'], ['book', '독서', 'reading'], ['photo', '사진', 'photography'], ['pet', '반려동물', 'pets'], ['food', '맛집', 'good food'], ['fashion', '패션', 'fashion'], ['art', '그림', 'drawing'], ['camp', '캠핑', 'camping'], ['dance', '춤', 'dancing'], ['night', '술자리', 'nights out'], ['hike', '등산', 'hiking'], ['swim', '수영', 'swimming'], ['yoga', '요가', 'yoga'], ['wine', '와인', 'wine'], ['bake', '베이킹', 'baking'], ['anime', '애니', 'anime'], ['webtoon', '웹툰', 'webtoons'], ['karaoke', '노래방', 'karaoke'], ['drive', '드라이브', 'drives'], ['shop', '쇼핑', 'shopping'], ['reality', '연애 프로', 'dating shows'], ['walk', '산책', 'walks']];
+// the details above, grouped on screen
+const INFO_GROUPS = [['기본', ['body', 'edu', 'family', 'faith', 'mbti']], ['생활', ['live', 'rhythm', 'workout', 'drink', 'smoke', 'diet', 'pet']], ['연애', ['contact', 'love', 'date', 'touch', 'jealous', 'marry', 'kids']]];
+const HOBBY_GROUPS = [
+    ['운동', [['gym', '운동', 'working out'], ['run', '러닝', 'running'], ['hike', '등산', 'hiking'], ['swim', '수영', 'swimming'], ['yoga', '요가', 'yoga'], ['climb', '클라이밍', 'climbing'], ['golf', '골프', 'golf'], ['tennis', '테니스', 'tennis'], ['ski', '스키 · 보드', 'skiing and snowboarding'], ['bike', '자전거', 'cycling'], ['box', '복싱', 'boxing']]],
+    ['문화', [['movie', '영화', 'films'], ['drama', '드라마', 'TV dramas'], ['music', '음악', 'music'], ['show', '공연', 'concerts and shows'], ['musical', '뮤지컬', 'musicals'], ['museum', '전시', 'exhibitions'], ['book', '독서', 'reading'], ['write', '글쓰기', 'writing'], ['art', '그림', 'drawing'], ['photo', '사진', 'photography'], ['instrument', '악기', 'playing an instrument']]],
+    ['집콕 · 덕질', [['game', '게임', 'video games'], ['anime', '애니', 'anime'], ['webtoon', '웹툰', 'webtoons'], ['reality', '연애 프로', 'dating shows'], ['idol', '아이돌', 'idols'], ['board', '보드게임', 'board games'], ['figure', '레고 · 피규어', 'lego and figures'], ['pet', '반려동물', 'pets']]],
+    ['먹고 마시기', [['food', '맛집', 'good food'], ['cafe', '카페', 'cafe hopping'], ['dessert', '디저트', 'desserts'], ['cook', '요리', 'cooking'], ['bake', '베이킹', 'baking'], ['wine', '와인', 'wine'], ['cocktail', '칵테일', 'cocktails'], ['night', '술자리', 'nights out']]],
+    ['밖으로', [['trip', '여행', 'travel'], ['camp', '캠핑', 'camping'], ['drive', '드라이브', 'drives'], ['walk', '산책', 'walks'], ['shop', '쇼핑', 'shopping'], ['fashion', '패션', 'fashion'], ['dance', '춤', 'dancing'], ['karaoke', '노래방', 'karaoke'], ['fish', '낚시', 'fishing'], ['festival', '페스티벌', 'festivals']]],
+];
+const HOBBY = HOBBY_GROUPS.flatMap((g) => g[1]);
 // 🎲 the ten-question quiz: each answer fills part of my profile; nothing here calls the AI
 // an answer = [label, { tags, on, off, hobbies, wish, info, bio: [lines it may add] }]
 const QUIZ = [
@@ -95,7 +122,7 @@ const HIDE = [['all', '프로필 전체'], ['pics', '사진'], ['about', '소개
 const hid = (d, k) => !!d.me.hide?.all || !!d.me.hide?.[k];
 // how much of my profile is filled in: 0 to 1; a fuller profile gets liked a little more often
 function fullness(d) {
-    const m = d.me, i = m.info ?? {}, got = [!hid(d, 'pics') && (m.pics ?? []).length, !hid(d, 'about') && m.bio, !hid(d, 'about') && m.more, m.tags.length, m.wish, !hid(d, 'info') && m.height, !hid(d, 'info') && m.job, !hid(d, 'hobby') && (m.hobbies ?? []).length >= 3, ...INFO.map(([k]) => !hid(d, 'info') && i[k])];
+    const m = d.me, i = m.info ?? {}, got = [!hid(d, 'pics') && (m.pics ?? []).length, !hid(d, 'about') && m.bio, !hid(d, 'about') && m.more, m.tags.length, m.wish, !hid(d, 'info') && m.height, !hid(d, 'info') && m.job, !hid(d, 'hobby') && (m.hobbies ?? []).length >= 3, ...(() => { const n = hid(d, 'info') ? 0 : INFO.filter(([k]) => i[k]).length; return Array.from({ length: 8 }, (_, j) => n > j); })()];
     const f = m.auto ? .5 - .08 * HIDE.slice(1).filter(([k]) => hid(d, k)).length : got.filter(Boolean).length / got.length;
     return m.hide?.all ? f * .3 : f;
 }
@@ -278,6 +305,7 @@ function waitNote(p, u) {
 // anything I do on Fling shows me as online; a man whose text I read and left sees that
 function activeMe(d) {
     d.meOn = now(d);
+    if (now(d) - (d.viewAt ?? 0) >= 20 * MIN && Math.random() < .06) { d.viewAt = now(d); visitor(d, 1); }
     for (const x of Object.values(d.people)) if (x.readAt && x.id !== ui.who && !x.msgs.filter((m) => !m.sys).at(-1)?.me) x.sawMe = true;
 }
 const ui = { open: false, view: 'meet', who: '', prof: false, edit: '', more: false, match: '' };
@@ -456,7 +484,7 @@ function tasteWords(d) {
 const aliasNote = (d) => (aliasOn(d) ? `; "${d.me.name.trim()}" is marked by Fling as an alias: a made-up nickname, openly not their real name, and the real name is not shown to anyone. You know only the alias. Take it as you would: a little guarded, a little intriguing, or a reason to trust them slightly less at first` : '');
 const meLine = (d) => (oriOn() && d.me.sex ? `${d.me.sex === 'm' ? 'a man' : 'a woman'}; ` : '') + meBase(d) + (!d.me.hide?.all && cats(d).some((k) => k.mine) ? `; also on the profile: ${cats(d).filter((k) => k.mine).map((k) => `${k.nameEn}: ${k.mineEn || k.mine}`).join(', ')}` : '') + aliasNote(d);
 const meBase = (d) => (d.me.hide?.all ? `profile set to private: only the name shows, nothing else; they chose not to share anything about themselves yet${d.judge ? `; ${tierEn(d.judge.score)}` : ''}` : meFull(d));
-const meFull = (d) => `${hid(d, 'about') ? 'profile line kept private' : d.me.bioEn || d.me.bio || 'no line written'}; traits: ${list(d.me.tags)}${wishOf(d.me.wish) ? `; on Fling for: ${wishOf(d.me.wish)[2]}` : ''}${d.me.wealth && !hid(d, 'info') ? `; means: ${d.me.wealth}` : ''}${d.judge ? `; ${tierEn(d.judge.score)}` : ''}${d.me.more && !hid(d, 'about') ? `; about: ${cut(d.me.moreEn || d.me.more, 600)}` : ''}${(() => { const m = d.me, i = hid(d, 'info') ? {} : m.info ?? {}, bits = hid(d, 'info') && hid(d, 'hobby') ? [] : [!hid(d, 'info') && m.height ? `${m.height} cm` : '', ...INFO.map(([k, , o]) => o.find((x) => x[0] === i[k])?.[2] ?? ''), !hid(d, 'info') && m.job ? `works as ${m.jobEn || m.job}` : '', !hid(d, 'hobby') && (m.hobbies ?? []).length ? `into ${m.hobbies.map((k) => HOBBY.find((x) => x[0] === k)?.[2]).filter(Boolean).join(', ')}` : ''].filter(Boolean); return bits.length ? `; listed details: ${bits.join(', ')}` : ''; })()}${ratedMe(d).length ? `; men who met ${myName()} in person rated them ${ratedAvg(d)}/5 on Fling: ${ratedMe(d).slice(0, 3).map((r) => `"${cut(r.t, 100)}"`).join(' ')}` : ''}${(() => { const k = HIDE.slice(1).filter(([x]) => hid(d, x)).map(([x]) => ({ pics: 'photos', about: 'self-introduction', info: 'personal details', hobby: 'hobbies' })[x]); return k.length ? `; keeps private on purpose: ${k.join(', ')}` : ''; })()}${d.me.auto ? '; this profile was filled in automatically by Fling\'s ten-question personality quiz, so it says little that is personal: it reads a bit generic and leaves you curious, wanting to find out who they really are' : ''}${(d.me.pics ?? []).length && !hid(d, 'pics') ? `; profile photos: ${d.me.pics.map((x, i) => `(${i + 1}) ${photoEn(x.seen, x.lookEn || x.look) || 'a photo with no caption'}`).join(' ')}` : ''}`;
+const meFull = (d) => `${hid(d, 'about') ? 'profile line kept private' : d.me.bioEn || d.me.bio || 'no line written'}; traits: ${list(d.me.tags)}${wishOf(d.me.wish) ? `; on Fling for: ${wishOf(d.me.wish)[2]}` : ''}${d.me.wealth && !hid(d, 'info') ? `; means: ${d.me.wealth}` : ''}${d.judge ? `; ${tierEn(d.judge.score)}` : ''}${d.me.more && !hid(d, 'about') ? `; about: ${cut(d.me.moreEn || d.me.more, 600)}` : ''}${(() => { const m = d.me, i = hid(d, 'info') ? {} : m.info ?? {}, bits = hid(d, 'info') && hid(d, 'hobby') ? [] : [!hid(d, 'info') && m.height ? `${m.height} cm` : '', ...INFO.map(([k, , o]) => o.find((x) => x[0] === i[k])?.[2] ?? ''), !hid(d, 'info') && m.job ? `works as ${m.jobEn || m.job}` : '', !hid(d, 'hobby') && (m.hobbies ?? []).length ? `into ${m.hobbies.map((k) => HOBBY.find((x) => x[0] === k)?.[2]).filter(Boolean).join(', ')}` : ''].filter(Boolean); return bits.length ? `; listed details: ${bits.join(', ')}` : ''; })()}${ratedMe(d).length ? `; men who met ${myName()} in person rated them ${ratedAvg(d)}/5 on Fling: ${ratedMe(d).slice(0, 3).map((r) => `"${cut(r.t, 100)}"`).join(' ')}` : ''}${(() => { const k = HIDE.slice(1).filter(([x]) => hid(d, x)).map(([x]) => ({ pics: 'photos', about: 'self-introduction', info: 'personal details', hobby: 'hobbies' })[x]); return k.length ? `; keeps private on purpose: ${k.join(', ')}` : ''; })()}${d.me.auto ? '; this profile was filled in automatically by Fling\'s ten-question personality quiz, so it says little that is personal: it reads a bit generic and leaves you curious, wanting to find out who they really are' : ''}${(d.me.pics ?? []).length && !hid(d, 'pics') ? `; main profile photo: ${photoEn(d.me.pics[0].seen, d.me.pics[0].lookEn || d.me.pics[0].look) || 'a photo with no caption'}${d.me.pics.length > 1 ? `; photo album on the profile: ${d.me.pics.slice(1).map((x, i) => `(${i + 1}) ${photoEn(x.seen, x.lookEn || x.look) || 'a photo with no caption'}`).join(' ')}` : ''}` : ''}`;
 // you = his own prompt; he = the story's note about him
 const sheetText = (p, he = false) => { const s = p.sheet ?? {}, one = (l, v) => (v ? `\n${l}: ${v}` : ''); return `${one('Appearance', s.appearance)}${one('Personality', s.personality)}${one(he ? 'How he talks' : 'How you text', s.speech)}${one('Background', s.background)}${one('In love', s.dating)}${p.likes ? `\nLikes: ${p.likes}.` : ''}${p.dislikes ? ` Cannot stand: ${p.dislikes}.` : ''}${p.vitals ? `\nListed on ${he ? 'his' : 'your'} profile — ${p.vitals.replace(/\n/g, '; ')}` : ''}${p.grade ? `\nMatchmaking-agency grade (for job, money and family; not the Fling tier): ${p.grade}.` : ''}${p.badges ? ` Verified: ${p.badges.replace(/\n/g, ', ')}.` : ''}${p.ideal ? ` Partner ${he ? 'he says he wants' : 'you say you want'}: ${p.ideal}.` : ''}`; };
 
@@ -596,6 +624,14 @@ function fade(d) {
     }
     for (const [p, msg] of out) { delete d.people[p.id]; if (ui.who === p.id) ui.who = ''; toast(msg); }
     if (out.length) { save(); setStory(); }
+}
+// 👀 someone who has not been swiped yet looks at my profile; the app says so, as dating apps do. Higher tiers get looked at more
+const VIEW_PULL = { stone: 0, bronze: .03, silver: .06, gold: .1, dia: .16 };
+function visitor(d, chance) {
+    if (!d || d.royal || Math.random() >= chance * (1 + VIEW_PULL[myTier(d)] * 4)) return;
+    const pool = d.deck.filter((c, i) => i && !c.viewed && !c.mine && !c.kept && intoMe(c, d)); if (!pool.length) return;
+    const c = pool[Math.floor(Math.random() * pool.length)]; c.viewed = now(d); d.views = (d.views ?? 0) + 1; save();
+    toast(`👀 ${nm(c)}님이 내 프로필을 봤어요`);
 }
 // 💗 the men who liked me: shown on their card already, or hidden until I pay to see them
 const likers = (d) => [...d.deck, ...(d.passed ?? [])].filter((c, i, all) => c.liked && !c.mine && !c.kept && !d.people[c.id] && all.findIndex((x) => x.id === c.id) === i);
@@ -770,7 +806,7 @@ JSON: {"world":"one English sentence naming the setting and era","app":{"what":"
     if (o?.app?.what) { const what = String(o.app.what).slice(0, 60); d.app = { what, v: await disp(what) || undefined }; }
     if (own) { const mine = cards.find((x) => x.mine) ?? cards.find((x) => x.name === own.name); if (mine) { mine.name = own.name; if (own.avatar) { const i = String(mine.img ?? '').indexOf('/pack/'); if (i >= 0) { let f = ''; try { f = decodeURIComponent(mine.img.slice(i + 6)); } catch (e) { /* odd address */ } d.usedPics = (d.usedPics ?? []).filter((x) => x !== f); } mine.img = own.avatar; delete mine.by; delete mine.faces; } if (own.ref) mine.ref = cut(own.ref, 6000); if (own.botFile) { mine.botFile = own.botFile; (d.libUsed ??= []).push(own.botFile); } else own.used = true; } }
     if (lucky && cards.length) d.lucky = false;
-    for (const c of cards) { c.liked = !!(c.mine || c.lucky) || Math.random() < clamp(.3 + .14 * fitOf(c, d) + (d.judge ? (d.judge.score >= PASS ? .03 : -.06) + clamp((d.judge.score - (Number(c.rating) || handleScore(c.name))) * .22, -.3, .2) : 0) + .12 * fullness(d) - (aliasOn(d) ? .05 : 0) + (ratedMe(d).length ? (ratedAvg(d) - 3) * .04 : 0), .12, .85); if (!intoMe(c, d)) c.liked = false; c.shown = c.liked && Math.random() < .6; }
+    for (const c of cards) { c.liked = !!(c.mine || c.lucky) || Math.random() < clamp(.3 + .14 * fitOf(c, d) + (d.judge ? (d.judge.score >= PASS ? .03 : -.06) + clamp((d.judge.score - (Number(c.rating) || handleScore(c.name))) * .22, -.3, .2) : 0) + .12 * fullness(d) - (aliasOn(d) ? .05 : 0) + (ratedMe(d).length ? (ratedAvg(d) - 3) * .04 : 0), .12, .85); if (!intoMe(c, d)) c.liked = false; c.shown = c.liked && Math.random() < .6; if (!c.mine && !c.shown && Math.random() < (c.liked ? .45 : .08 + VIEW_PULL[myTier(d)])) c.viewed = now(d); }
     for (const k of knocks) { d.people[k.id] = { ...k, like: clamp(12 + 3 * fitOf(k, d), 8, 24), msgs: [{ t: k.opener || '…', ...(k.v?.opener ? { v: k.v.opener } : {}) }], status: 'knock', unread: 1, since: now(d), sinceTurn: turnNo() }; if (k.botFile) setTimeout(() => detail(k.id), 0); toast(`💌 ${nm(k)}님이 먼저 연락했어요`); }
     return cards;
 }
@@ -998,7 +1034,7 @@ const hobEn = (ks) => (ks ?? []).map((k) => HOBBY.find((x) => x[0] === k)?.[2]).
 function manText(p, d) {
     const u = myName();
     return `Setting: ${worldOr(d)}. Fling there: ${(sameMode(d) && d.app?.what) || 'a dating app'}.
-You: ${p.name}${p.age ? `, ${p.age}` : ''}${p.job ? `, ${p.job}` : ''}${p.wealth ? `, means: ${p.wealth}` : ''}; your ${tierEn(Number(p.rating) || handleScore(p.name))}. ${p.core}${p.wants || p.wish ? ` On Fling for: ${[wishOf(p.wish)?.[2], p.wants].filter(Boolean).join('; ')}.` : ''}${sheetText(p)}${orientText(p, d)}${catLine(p, d) ? `\nAlso on your profile: ${catLine(p, d)}.` : ''}${crossOn() && p.crossed ? `\nYou and ${u} have crossed paths before without talking: ${p.crossed}.` : ''}${shared(p, d).length ? `\nFling told you both that your secret desires fit: ${shared(p, d).map((k) => (FITS[k] ? `you want ${desEn(k)}, ${u} wants ${desEn(FITS[k])}` : `both of you want ${desEn(k)}`)).join('; ')}. Neither of you sees the other's other secret choices.` : ''}${p.night ? '\nThis chat is set to Tonight Only: Fling deletes it by morning, and you both know it. No tomorrow and no strings, so there is no point holding back.' : ''}${p.cold ? `\nYou never liked ${u} back on Fling; ${u} paid to reach you anyway. You owe them nothing and start out a little reserved.` : ''}${p.memo ? `\nWhat you remember of the two of you from before this stretch of the thread: ${p.memo}` : ''}
+You: ${p.name}${p.age ? `, ${p.age}` : ''}${p.job ? `, ${p.job}` : ''}${p.wealth ? `, means: ${p.wealth}` : ''}; your ${tierEn(Number(p.rating) || handleScore(p.name))}. ${p.core}${p.wants || p.wish ? ` On Fling for: ${[wishOf(p.wish)?.[2], p.wants].filter(Boolean).join('; ')}.` : ''}${sheetText(p)}${orientText(p, d)}${catLine(p, d) ? `\nAlso on your profile: ${catLine(p, d)}.` : ''}${crossOn() && p.crossed ? `\nYou and ${u} have crossed paths before without talking: ${p.crossed}.` : ''}${p.viewed ? `\nYou had looked at ${u}'s profile before you two matched, and Fling showed ${u} that you did.` : ''}${shared(p, d).length ? `\nFling told you both that your secret desires fit: ${shared(p, d).map((k) => (FITS[k] ? `you want ${desEn(k)}, ${u} wants ${desEn(FITS[k])}` : `both of you want ${desEn(k)}`)).join('; ')}. Neither of you sees the other's other secret choices.` : ''}${p.night ? '\nThis chat is set to Tonight Only: Fling deletes it by morning, and you both know it. No tomorrow and no strings, so there is no point holding back.' : ''}${p.cold ? `\nYou never liked ${u} back on Fling; ${u} paid to reach you anyway. You owe them nothing and start out a little reserved.` : ''}${p.memo ? `\nWhat you remember of the two of you from before this stretch of the thread: ${p.memo}` : ''}
 Your profile line: ${p.bio}${p.km != null ? `\nFling shows ${u} that you are ${p.km} km away.` : ''}${(() => { const l = String(p.prompts ?? '').split('\n'), qa = []; for (let k = 0; k + 1 < l.length; k += 2) qa.push(`${l[k]} — ${l[k + 1]}`); return qa.length && !(p.private ?? []).includes('prompts') ? `\nYour answers on your profile, which ${u} can read: ${qa.join(' / ')}` : ''; })()}${p.poll ? (() => { const l = String(p.poll).split('\n').filter(Boolean); return l.length > 1 ? `\nThe poll on your profile: ${l[0]} (${l.slice(1).join(' / ')})` : ''; })() : ''}${p.friend ? `\nWhat a friend wrote about you on your profile: ${cut(String(p.friend), 300)}` : ''}${(p.private ?? []).length ? `\nYou keep these off your public profile on purpose: ${p.private.map((k) => ({ vitals: 'your personal details', prompts: 'your profile answers', likes: 'what you like and dislike', ideal: 'what you want in a partner' })[k]).join(', ')}. You may tell ${myName()} in your own time, once you trust them.` : ''}
 Your traits: ${list(p.tags)}${p.type ? `; type: ${p.type}` : ''}.${hobEn(p.hobbies).length ? ` Interests on your profile: ${hobEn(p.hobbies).join(', ')}${hobEn(sharedHob(p, d)).length ? `; Fling shows that ${u} lists ${hobEn(sharedHob(p, d)).join(', ')} too` : ''}.` : ''} You are drawn to: ${list(p.on)}. You are put off by: ${list(p.off)}.
 ${p.blind ? `You first talked to ${u} anonymously (${p.blind === 'surf' ? 'on Surf' : 'in blind notes on the board'})${p.msgs.filter((m) => !m.sys).length - (p.blindN ?? 0) < 6 ? '; you both just agreed to reveal profiles, so you see their name and profile for the first time' : ' and later agreed to reveal profiles'}.\n` : ''}${u}'s profile: ${meLine(d)}. That and this thread are all you know about ${u}${p.status === 'story' ? '' : '; you have never met'}.${p.status === 'story' ? storySeen(p) : ''}
@@ -1667,7 +1703,7 @@ async function onStoryReply(mid, type) {
     const m = ctx().chat?.[Number(mid)]; if (!m || m.is_user || m.is_system) return;
     const d = data(false), s = cfg(); if (!d) return;
     // a story turn takes a while; meanwhile some of the men look at Fling
-    tick(d, 15, 40); for (const x of Object.values(d.people)) if (x.status !== 'gone' && Math.random() < .25) x.seenAt = now(d); fade(d); save();
+    tick(d, 15, 40); for (const x of Object.values(d.people)) if (x.status !== 'gone' && Math.random() < .25) x.seenAt = now(d); fade(d); visitor(d, .18); save();
     const pool = Object.entries(d.people).filter(([id, p]) => !busy(id) && (p.status === 'match' || p.status === 'story') && !locked(d, id) && p.like >= 15 && p.msgs.slice(-2).some((m) => m.me));
     const later = (fn) => { const cid = here(); setTimeout(() => { if (here() === cid) fn(); }, 6000 + Math.random() * 6000); };
     if (s.ping && pool.length && Math.random() < .12) { const id = pool[Math.floor(Math.random() * pool.length)][0]; return later(() => { if (!busy(id)) reply(id, true); }); }
@@ -1707,7 +1743,7 @@ ${c.on.length ? `<p class="ft-label">이런 사람에게 끌려요</p><span clas
 ${c.link ? `<a class="ft-line" href="${esc(c.link)}" target="_blank" rel="noopener noreferrer"><span>원본 봇카드</span><b>보러 가기</b><i>›</i></a>` : ''}<p class="ft-sys">♥를 누르면 ${c.shown ? '바로 이어져요' : '상대도 나를 좋아할 때 이어져요'}</p></aside>`;
 }
 function tagRow(c, d) { return `<span class="ft-tags">${c.type ? `<em class="type${d.want.on.includes(c.type) ? ' hit' : d.want.off.includes(c.type) ? ' miss' : ''}">${esc(ko(c.type))}</em>` : ''}${c.tags.map((k) => `<em class="${d.want.on.includes(k) ? 'hit' : d.want.off.includes(k) ? 'miss' : ''}">${esc(ko(k))}</em>`).join('')}</span>`; }
-const crossTag = (c) => (crossOn() && c.crossed ? `<span class="ft-cross">👣 ${esc(shc(c, 'crossed'))}</span>` : '');
+const crossTag = (c) => `${c.viewed && !c.shown ? '<span class="ft-cross ft-viewed">👀 내 프로필을 봤어요</span>' : ''}${crossOn() && c.crossed ? `<span class="ft-cross">👣 ${esc(shc(c, 'crossed'))}</span>` : ''}`;
 const sharedTag = (p, d) => (shared(p, d).length ? `<span class="ft-wish hit">🤫 서로 통해요 · ${esc(sharedKo(p, d))}</span>` : '');
 const where = (c) => [shc(c, 'job'), c.km != null ? `📍 ${c.km}km` : '', c.by ? `🎁 ${c.by}` : ''].filter(Boolean).join(' · ');
 // one message: words, or a card for a photo, a video, a place, a proposal to meet, a shared profile
@@ -1768,7 +1804,8 @@ function footOf(p) {
 const HEARTS = (busy) => `<svg class="ft-hearts${busy ? ' busy' : ''}" viewBox="0 0 230 190" aria-hidden="true"><defs><linearGradient id="fth1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".35" stop-color="#ffd0e6"/><stop offset=".65" stop-color="#c9b6ff"/><stop offset="1" stop-color="#ff8fbd"/></linearGradient><linearGradient id="fth2" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".4" stop-color="#e4d2ff"/><stop offset="1" stop-color="#ff9ec6"/></linearGradient></defs><path d="M130 172C70 132 52 96 62 64c8-26 44-34 68-6 24-28 62-20 70 6 10 32-10 68-70 108z" fill="url(#fth1)" stroke="#1d1323" stroke-width="3"/><path d="M96 70c8-16 30-18 40-6" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" opacity=".85"/><path d="M70 178C30 150 16 126 22 104c6-18 30-24 48-4 18-20 42-14 48 4 6 22-8 46-48 74z" fill="url(#fth2)" stroke="#1d1323" stroke-width="3"/><path d="M40 108c6-10 18-12 26-4" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".9"/></svg>`;
 let persona = null; import('/scripts/personas.js').then((m) => { persona = m; }).catch(() => {});
 const myPic = () => {
-    let src = ''; try { if (persona?.user_avatar) src = ctx().getThumbnailUrl('persona', persona.user_avatar); } catch (e) { /* older build */ }
+    let src = data(false)?.me?.pics?.find((x) => x.img)?.img ?? '';
+    if (!src) try { if (persona?.user_avatar) src = ctx().getThumbnailUrl('persona', persona.user_avatar); } catch (e) { /* older build */ }
     src ||= document.querySelector('#chat .mes[is_user="true"] .avatar img')?.getAttribute('src') ?? '';
     return src ? `<img src="${esc(src)}" alt="">` : '💗';
 };
@@ -1909,11 +1946,20 @@ function rubyView(d) {
 <p class="ft-label">🚀 부스트</p><button class="ft-line" data-act="boost"><b>${d.boost ? '켜졌어요. 다음에 사람을 찾을 때 적용돼요' : '다음에 찾을 때 나를 먼저 좋아한 사람들이 연락해요'}</b>${d.boost ? '' : `<span class="ft-cost">${ruby(COST.boost)}</span>`}</button>
 <p class="ft-label">🎰 뽑기</p><button class="ft-cta" data-act="draw">한 번 뽑기 · ${ruby(COST.draw)}</button>${ui.drawn ? `<p class="ft-drawn">${esc(ui.drawn)}</p>` : ''}`;
 }
+// 📷 my photos: the first is the main one, the rest an album; each can be a real photo (with or without words), a drawn one, or words alone
+const MY_PICS = 7;
+function myPicsView(d) {
+    const ps = d.me.pics ?? [];
+    const tile = (x, i) => `<div class="ft-mypic${i ? '' : ' main'}">${x.img ? `<img src="${esc(x.img)}" alt="">` : x.art ? `<button class="ft-mpph draw" data-act="mp-draw" data-k="${i}">${apBusy.has(x.aid) ? '⏳ 그리는 중…' : '🎨 눌러서 그리기'}</button>` : `<span class="ft-mpph">📝<small>글로 된 사진</small></span>`}${i ? `<button class="ft-mini ft-mpstar" data-act="mp-main" data-k="${i}" aria-label="대표 사진으로" title="대표 사진으로">★</button>` : '<em class="ft-mpmain">대표</em>'}<button class="ft-mini" data-act="mypic-del" data-k="${i}" aria-label="빼기">✕</button><input data-mypic="${i}" value="${esc(x.look)}" placeholder="${x.img ? (seeOn() ? '한마디 (안 적어도 돼요)' : '어떤 사진인지') : '어떤 사진인지'}"></div>`;
+    const add = ps.length < MY_PICS ? `<button class="ft-mypic empty${ui.mpAdd ? ' on' : ''}" data-act="mp-add" aria-label="사진 넣기"><span>${busy('mypic') ? '…' : '＋'}</span></button>` : '';
+    const row = ui.mpAdd && ps.length < MY_PICS ? `<div class="ft-quote ph"><label class="ft-pic"><span>🖼 사진 올리기</span><input type="file" accept="image/*" data-mypic-add hidden></label>${apHas() ? `<button class="ft-pic${ui.mpDraw ? ' on' : ''}" data-act="mp-drawsw">🎨 그려서 넣기</button>` : ''}<input data-mpnew value="${esc(ui.mpLook ?? '')}" placeholder="${ui.mpDraw ? '어떤 사진을 그릴지' : '어떤 사진인지 · 글로만 넣어도, 사진만 올려도 돼요'}" autocomplete="off"><button class="ft-chip on" data-act="mp-text">넣기</button><button data-act="mp-x" aria-label="닫기">✕</button></div>` : '';
+    return `<div class="ft-mypics">${ps.map(tile).join('')}${add}</div>${row}`;
+}
 function meView(d) {
     const s = cfg(), c = ctx(), top = (t, sub = '', tip = '') => `<div class="ft-sub"><button class="ft-back" data-act="edit" data-k="" aria-label="뒤로">‹</button><b${tip ? ` data-tip="${esc(tip)}"` : ''}>${t}</b><small>${sub}</small></div>`;
-    if (ui.edit === 'tags') return { body: `${top('내 특성', `${d.me.tags.length}/5`)}${chips('mytag', TRAITS, (k) => d.me.tags.includes(k))}<p class="ft-label">재산</p>${chips('wealth', WEALTH, (k) => d.me.wealth === k)}` };
-    if (ui.edit === 'on') return { body: `${top('끌리는 것', `${d.want.on.length}/5`)}${chips('on', ATTR, (k) => d.want.on.includes(k))}` };
-    if (ui.edit === 'off') return { body: `${top('깨는 것', `${d.want.off.length}/3`)}${chips('off', ATTR, (k) => d.want.off.includes(k))}` };
+    if (ui.edit === 'tags') return { body: `${top('내 특성', `${d.me.tags.length}/5`)}${groupChips('mytag', TRAIT_GROUPS, (k) => d.me.tags.includes(k))}<p class="ft-label">재산</p>${chips('wealth', WEALTH, (k) => d.me.wealth === k)}` };
+    if (ui.edit === 'on') return { body: `${top('끌리는 것', `${d.want.on.length}/5`)}${groupChips('on', ATTR_GROUPS, (k) => d.want.on.includes(k))}` };
+    if (ui.edit === 'off') return { body: `${top('깨는 것', `${d.want.off.length}/3`)}${groupChips('off', ATTR_GROUPS, (k) => d.want.off.includes(k))}` };
     if (ui.edit === 'secret') return { body: `${top('🤫 몰래 원하는 것', `${(d.me.secret ?? []).length}/6`, '아무에게도 안 보여요. 서로 맞물릴 때만 「서로 통해요」로 둘 다에게 보여요 (리드하기 ↔ 리드당하기처럼)')}${chips('secret', DESIRES, (k) => (d.me.secret ?? []).includes(k))}` };
     if (ui.edit === 'judge') { const j = d.judge; return { body: `${top('🧐 프로필 심사', j && !ui.live ? rankOf(j.score) : '', '회원 천여 명이 실시간으로 점수를 매겨요. 3.5점부터 통과, 등급이 오를 때마다 루비를 받아요 (다이아는 100개)')}${j ? judgeBox(d) : judgeBtn(d)}` }; }
     if (ui.edit === 'quiz') {
@@ -1924,7 +1970,7 @@ function meView(d) {
     if (ui.edit === 'info') { const i = d.me.info ?? {}; return { body: `${top('📋 자세한 정보', '안 적어도 돼요')}
 <label class="ft-field"><span>키 <b data-hv>${d.me.height ? `${d.me.height}cm` : '안 적음'}</b></span><input class="ft-range" type="range" min="144" max="190" value="${d.me.height || 144}" data-height></label>
 <label class="ft-field col"><span>하는 일</span><input data-me="job" value="${esc(d.me.job ?? '')}" placeholder="예: 카페 사장, 대학생, 간호사"></label>
-${INFO.map(([k, l, o]) => `<p class="ft-label">${l}</p>${chips(`info-${k}`, o, (x) => i[k] === x)}`).join('')}` }; }
+${INFO_GROUPS.map(([g, ks]) => `<p class="ft-label ft-ghead">${g}</p>${ks.map((k) => INFO.find((x) => x[0] === k)).filter(Boolean).map(([k, l, o]) => `<p class="ft-label">${l}</p>${chips(`info-${k}`, o, (x) => i[k] === x)}`).join('')}`).join('')}` }; }
     if (ui.edit === 'cats') return { body: `${top('➕ 추가 항목', '', '이 챗(세계관)에만 있어요. 만들기를 누르면 AI가 한 번 불려서 지금 있는 사람들 모두의 신상에 채워 넣고, 새로 오는 사람들도 이 항목을 달고 와요')}
 ${cats(d).map((k) => `<div class="ft-line static"><span>${esc(nm(k))}</span><input data-cat="${k.id}" value="${esc(k.mine)}" placeholder="내 값"><button class="ft-mini" data-act="cat-del" data-k="${k.id}" aria-label="빼기">✕</button></div>`).join('')}
 <label class="ft-field col"><span>새 항목</span><input data-catnew="name" placeholder="예: 발 사이즈, 마력 속성, 전생" autocomplete="off"></label>
@@ -1936,7 +1982,7 @@ ${list.map((x, i) => `<div class="ft-line static"><span class="ft-av">${x.me?.pi
     if (ui.edit === 'cards') { const list = cfg().cardSaved ?? []; return { body: `${top('💾 저장한 카드', '', '모든 챗에서 같이 써요. 불러오면 만나기 맨 앞에 떠요')}
 ${list.map((x, i) => `<div class="ft-line static"><span class="ft-av">${pic(x, true)}</span><b>${esc(nm(x))}${x.age ? `, ${esc(x.age)}` : ''}</b><button class="ft-chip" data-act="card-load" data-k="${i}">불러오기</button><button class="ft-mini" data-act="card-del" data-k="${i}" aria-label="지우기">✕</button></div>`).join('') || '<p class="ft-sys">아직 저장한 카드가 없어요. 만나기의 💾 나 대화방 ⋯ 메뉴에서 저장해요</p>'}` }; }
     if (ui.edit === 'mybook') { if (!ui.lore) setTimeout(loreBooks, 0); return { body: `${top('📚 로어북으로 내 프로필', '', '로어북에서 나에 대한 내용을 읽고 소개 · 특성 · 취미 · 신상을 한 번에 채워요 (AI 호출 1번). 비밀이나 남에게 안 할 얘기는 빼고, 페르소나 설명도 같이 봐요')}<label class="ft-field col"><span>로어북</span><select data-mybook><option value="">${ui.lore?.books ? '고르기' : '불러오는 중…'}</option>${(ui.lore?.books ?? []).map((x) => `<option value="${esc(x)}"${ui.myBook === x ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></label><button class="ft-cta" data-act="me-book">${busy('mebook') ? '만드는 중…' : '프로필 만들기'}</button>` }; }
-    if (ui.edit === 'hobby') return { body: `${top('🎨 취미 · 관심사', `${(d.me.hobbies ?? []).length}/8`, '세 개 이상 고르면 완성도가 올라가요. 상대가 보고 얘기를 꺼내요')}${chips('hobby', HOBBY, (k) => (d.me.hobbies ?? []).includes(k))}` };
+    if (ui.edit === 'hobby') return { body: `${top('🎨 취미 · 관심사', `${(d.me.hobbies ?? []).length}/8`, '세 개 이상 고르면 완성도가 올라가요. 상대가 보고 얘기를 꺼내요')}${groupChips('hobby', HOBBY_GROUPS, (k) => (d.me.hobbies ?? []).includes(k))}` };
     if (ui.edit === 'rated') return { body: `${top('⭐ 받은 후기', `${ratedAvg(d)}점`, '직접 만난 사람이 남긴 후기예요. 평균이 좋으면 좋아요를 더 받아요')}${ratedMe(d).map((r) => `<div class="ft-post"><small>${esc(r.who)} · ${'★'.repeat(r.n)}${'☆'.repeat(5 - r.n)}</small><p>${esc(sh(r))}</p></div>`).join('')}` };
     if (ui.edit === 'lib' || ui.edit === 'mine') {
         const l = lib(), k = ui.addKind ?? 'file', n = l.bots.length + l.pics.length + d.mine.length;
@@ -1993,10 +2039,10 @@ ${line('cards', '💾 저장한 카드', (cfg().cardSaved ?? []).length ? `${cfg
 ${oriOn() ? `<div class="ft-line static wishes" data-tip="상대가 이성애 · 동성애로 정해져 있으면 이어질지가 달라져요"><span>내 성별</span>${chips('mysex', [['f', '여'], ['m', '남']], (k) => mySex(d) === k)}</div>` : ''}
 <div class="ft-line static wishes"><span>위시</span>${chips('wish', WISH, (k) => d.me.wish === k)}</div>
 <label class="ft-field col"><span>한 줄 소개</span><input data-me="bio" value="${esc(d.me.bio)}" placeholder="프로필에 보일 한 줄"></label>
-<p class="ft-label" data-tip="사진마다 한 줄 묘사를 달면 상대가 그걸 보고 얘기해요">📷 내 사진${hid(d, 'pics') ? ' · 🙈 비공개' : ''}</p>
-<div class="ft-mypics">${[0, 1].map((i) => { const x = (d.me.pics ?? [])[i]; return x ? `<div class="ft-mypic"><img src="${esc(x.img)}" alt=""><button class="ft-mini" data-act="mypic-del" data-k="${i}" aria-label="빼기">✕</button><input data-mypic="${i}" value="${esc(x.look)}" placeholder="${seeOn() ? '한마디 (안 적어도 돼요)' : '어떤 사진인지'}"></div>` : i === (d.me.pics ?? []).length ? `<label class="ft-mypic empty"><span>${busy('mypic') ? '…' : '＋'}</span><input type="file" accept="image/*" data-mypic-add="${i}" hidden></label>` : ''; }).join('')}</div>
+<p class="ft-label" data-tip="첫 장이 대표 사진, 나머지는 앨범이에요. 진짜 사진 · 그린 사진 · 글로만 된 사진 다 돼요. 묘사를 달면 상대가 그걸 보고 얘기해요">📷 내 사진 · 대표 + 앨범 ${(d.me.pics ?? []).length}/${MY_PICS}${hid(d, 'pics') ? ' · 🙈 비공개' : ''}</p>
+${myPicsView(d)}
 <label class="ft-field col"><span data-tip="상대에게 그대로 보여요">자세한 소개</span><textarea data-me="more" rows="3" placeholder="나이 · 하는 일 · 외모 · 좋아하는 것 등">${esc(d.me.more ?? '')}</textarea></label>
-${line('info', '📋 키 · 체형 · 학력 · 집안', [d.me.height ? `${d.me.height}cm` : '', ...INFO.map(([k, , o]) => o.find((x) => x[0] === (d.me.info ?? {})[k])?.[1] ?? '')].filter(Boolean).join(' · ') || '적어 보기', '고르기만 하면 돼요. 채울수록 완성도가 올라가요')}
+${line('info', '📋 자세한 정보', (() => { const v = [d.me.height ? `${d.me.height}cm` : '', ...INFO.map(([k, , o]) => o.find((x) => x[0] === (d.me.info ?? {})[k])?.[1] ?? '')].filter(Boolean); return v.length ? `${v.slice(0, 3).join(' · ')}${v.length > 3 ? ` 외 ${v.length - 3}개` : ''}` : '적어 보기'; })(), '키 · 체형 · MBTI · 생활 · 연애 스타일. 고르기만 하면 돼요')}
 ${line('hobby', '🎨 취미 · 관심사', (d.me.hobbies ?? []).map((k) => HOBBY.find((x) => x[0] === k)?.[1]).filter(Boolean).join(' · ') || '골라 보기', '상대가 보고 얘기를 꺼내요')}
 ${line('cats', '➕ 추가 항목', cats(d).map((k) => k.name).join(' · ') || '만들어 보기', '이 세계관에만 있는 항목. 만들면 플링 사람들 모두에게 한 번에 채워져요')}
 ${rv.length ? line('rated', '⭐ 받은 후기', `${ratedAvg(d)} · ${rv.length}개`) : ''}
@@ -2203,6 +2249,17 @@ function onClick(e) {
     else if (act === 'bible-rm') { const s = cfg(); if (s.bibleSaved?.[Number(k)] && sure('저장한 설정집을 지울까요?')) { s.bibleSaved.splice(Number(k), 1); saveCfg(); } }
     else if (act === 'lib-del') { const l = lib(); l.pics = l.pics.filter((x) => x.id !== k); l.bots = l.bots.filter((x) => x.id !== k); saveCfg(); mergeLib(); }
     else if (act === 'mypic-del' && d) { (d.me.pics ?? []).splice(Number(k), 1); save(); }
+    else if (act === 'mp-add') { ui.mpAdd = !ui.mpAdd; if (!ui.mpAdd) { ui.mpLook = ''; ui.mpDraw = false; } }
+    else if (act === 'mp-x') { ui.mpAdd = false; ui.mpLook = ''; ui.mpDraw = false; }
+    else if (act === 'mp-drawsw') ui.mpDraw = !ui.mpDraw;
+    else if (act === 'mp-main' && d) { const ps = d.me.pics ?? [], x = ps.splice(Number(k), 1)[0]; if (x) { ps.unshift(x); save(); toast('대표 사진을 바꿨어요'); } }
+    else if (act === 'mp-draw' && d) { const x = d.me.pics?.[Number(k)]; if (x?.art) apGo(x); }
+    else if (act === 'mp-text' && d) {
+        const look = String(ui.mpLook ?? $('fate')?.querySelector('[data-mpnew]')?.value ?? '').trim().slice(0, 200); if (!look) return toast(ui.mpDraw ? '어떤 사진을 그릴지 적어 주세요' : '어떤 사진인지 적어 주세요');
+        d.me.pics ??= []; if (d.me.pics.length >= MY_PICS) return toast(`${MY_PICS}장까지예요`);
+        const x = { look, lookEn: '' }, draw = ui.mpDraw && apHas(); d.me.pics.push(x); ui.mpAdd = false; ui.mpLook = ''; ui.mpDraw = false; save();
+        toEn(look).then((en) => { x.lookEn = en; if (draw) { myDraw(x, en || look); apGo(x); } save(); render(); });
+    }
     else if (act === 'mine-del') {
         const [m] = d.mine.splice(Number(k), 1); save();
         // a photo uploaded for him goes too, unless he already came out as a card and still uses it
@@ -2291,7 +2348,8 @@ function onChange(e) {
     if (t.dataset?.cmpic !== undefined && t.files?.[0]) { if (busy('cmpic')) return; const job = begin('cmpic'); render(); upPic(t.files[0], 'board').then((u) => { ui.cPic = u; see(u); }).catch((e) => toast(`사진을 못 올렸어요: ${e?.message ?? e}`)).finally(() => { done('cmpic', job); render(); $('fate')?.querySelector('[data-clook]')?.focus(); }); return; }
     if (t.dataset?.attPic !== undefined && t.files?.[0]) { if (busy('attpic')) return; const job = begin('attpic'); render(); upPic(t.files[0], 'chat').then((u) => { ui.attPic = u; see(u); }).catch((e) => toast(`사진을 못 올렸어요: ${e?.message ?? e}`)).finally(() => { done('attpic', job); render(); }); return; }
     if (t.dataset?.cpic !== undefined && t.files?.[0]) { if (busy('cpic') || !ui.cedit) return; const job = begin('cpic'), id = ui.cedit, cid = here(); render(); upPic(t.files[0], 'card').then((u) => { if (here() === cid) cardPic(id, u); }).catch((e) => toast(`사진을 못 올렸어요: ${e?.message ?? e}`)).finally(() => { done('cpic', job); render(); }); return; }
-    if (t.dataset?.mypicAdd !== undefined && t.files?.[0]) return addMyPic(Number(t.dataset.mypicAdd) || 0, t.files[0]);
+    if (t.dataset?.mypicAdd !== undefined && t.files?.[0]) return addMyPic(t.files[0]);
+    if (t.dataset?.mpnew !== undefined) { ui.mpLook = t.value; return; }
     if (t.dataset?.mypic !== undefined && d?.me?.pics?.[Number(t.dataset.mypic)]) { const x = d.me.pics[Number(t.dataset.mypic)]; x.look = String(t.value).trim().slice(0, 200); x.lookEn = ''; save(); toEn(x.look).then((en) => { x.lookEn = en; save(); }); return; }
     if (t.dataset?.lib) { const x = lib().pics.find((y) => y.id === t.dataset.lib); if (x) { x.look = String(t.value).trim().slice(0, 200); x.lookEn = ''; saveCfg(); mergeLib(); toEn(x.look).then((en) => { x.lookEn = en; saveCfg(); mergeLib(); }); } return; }
     if (t.dataset?.cfg === 'clock' && t.value === 'app' && d) d.clock = Math.max(d.clock ?? 0, Date.now());
@@ -2387,9 +2445,13 @@ async function addLib(files) {
     toast([nb ? `봇카드 ${nb}개` : '', np ? `그림 ${np}장` : ''].filter(Boolean).join(', ') + (nb || np ? '을 넣었어요' : '') + (bad ? ` (${bad}개는 못 올렸어요)` : ''));
 }
 // 📷 my own profile photos: two at most, each with a line the men read
-async function addMyPic(i, file) {
+async function addMyPic(file) {
     const d = data(); if (!d || busy('mypic')) return; const job = begin('mypic'); render();
-    try { const img = await upPic(file, 'me'); d.me.pics ??= []; const x = { img, look: d.me.pics[i]?.look ?? '', lookEn: d.me.pics[i]?.lookEn ?? '' }; d.me.pics[i] = x; d.me.pics = d.me.pics.filter(Boolean).slice(0, 2); save(); const cid = here(); see(img).then((v) => { if (v && here() === cid) { x.seen = v; save(); } }); } catch (e) { toast(`사진을 못 올렸어요: ${e?.message ?? e}`); }
+    try {
+        const img = await upPic(file, 'me'); d.me.pics ??= []; if (d.me.pics.length >= MY_PICS) throw new Error(`${MY_PICS}장까지예요`);
+        const look = String(ui.mpLook ?? '').trim().slice(0, 200), x = { img, look, lookEn: '' }; d.me.pics.push(x); ui.mpAdd = false; ui.mpLook = ''; ui.mpDraw = false; save();
+        const cid = here(); see(img).then((v) => { if (v && here() === cid) { x.seen = v; save(); } }); if (look) toEn(look).then((en) => { x.lookEn = en; save(); });
+    } catch (e) { toast(`사진을 못 올렸어요: ${e?.message ?? e}`); }
     done('mypic', job); render();
 }
 // swiping the top card with a finger or the mouse does the same as the two buttons
@@ -2413,6 +2475,7 @@ function mount() {
         if (e.target.dataset?.cfg === 'heat') { const b = box.querySelector('[data-heat]'); if (b) b.textContent = e.target.value; }
         if (e.target.dataset?.blook !== undefined) ui.bLook = e.target.value;
         if (e.target.dataset?.clook !== undefined) ui.cLook = e.target.value;
+        if (e.target.dataset?.mpnew !== undefined) ui.mpLook = e.target.value;
         if (e.target.dataset?.my) box.querySelectorAll('[data-myv]').forEach((b) => { b.textContent = e.target.value; });
     });
     // Esc closes the open sheet first, then the window
