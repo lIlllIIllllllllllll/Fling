@@ -1168,7 +1168,15 @@
 #fate .ft-bidrow { position: relative; }
 #fate .ft-bsetb { position: absolute; top: 0; right: 0; width: 34px; height: 30px; border: 1px solid rgb(255 255 255 / .9); border-radius: 99px; background: rgb(255 255 255 / .75); font-size: .95em; cursor: pointer; }
 #fate .ft-bsetb.on { background: var(--ft-grad); }
-#fate .ft-bsetb.rk { right: 40px; }
+#fate .ft-rkbox { display: flex; flex-direction: column; gap: 6px; }
+#fate .ft-rkme { margin: 0 0 2px; padding: 8px 12px; border-radius: 14px; background: rgb(255 255 255 / .7); box-shadow: var(--glass-sh); font-weight: 800; font-size: .86em; display: flex; align-items: center; gap: 5px; }
+#fate .ft-rkme .ft-gem { width: 1.1em; height: 1.1em; }
+#fate .ft-rkrow { display: flex; align-items: center; gap: 10px; padding: 7px 12px; text-align: left; border-radius: 16px; background: var(--milk); border: var(--edge); color: inherit; cursor: pointer; }
+#fate .ft-rkrow > span:nth-of-type(2) { flex: 1; min-width: 0; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#fate .ft-rkrow small { opacity: .6; font-weight: 600; }
+#fate .ft-rkrow > i { opacity: .3; font-style: normal; font-weight: 600; font-size: 1.2em; }
+#fate .ft-rkrow:nth-of-type(-n+3) .ft-rkn { font-size: 1.15em; }
+#fate .ft-btabs button { min-width: 0; }
 #fate .ft-rkn { display: inline-block; min-width: 1.6em; color: var(--pink, #ff4f8b); font-weight: 900; }
 #fate .ft-flags em.rk { background: linear-gradient(180deg, #ffe08a, #f5b400); color: #4a3000; }
 #fate .ft-bset { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border-radius: 18px; background: rgb(255 255 255 / .86); box-shadow: var(--glass-sh); }
