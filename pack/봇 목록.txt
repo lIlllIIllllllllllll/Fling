@@ -18,8 +18,8 @@
 아드리안 폰 아이젠베르크.png = https://kkangtong.xyz/posts/81234 |  | modern, classical music, high society | 아드리안1.webp, 아드리안2.webp, 아드리안3.webp
 휴고 줄리언 윈덤.png = https://kkangtong.xyz/posts/171384 |  | modern, aristocracy, equestrian, high society |  | pics/d4-38.webp | 이성애
 캘럼 먼로.png = https://kkangtong.xyz/posts/172015 |  | modern, sports
-백연호.png = https://kkangtong.xyz/posts/83379 |  | modern, crime, nightlife |  |  | 양성애 | 른
-지태헌.json = https://kkangtong.xyz/posts/173945 |  | modern, crime |  | pics/d5-19.webp |  | 리버스
-사토 유우키.json = https://kkangtong.xyz/posts/168462 |  | modern, slice of life |  | pics/d6-16.webp |  | 리버스
-알레한드로 가르시아.png = https://kkangtong.xyz/posts/157887 |  | modern, crime, nightlife |  | pics/d4-08.webp |  | 왼
-로미오 한 로시.json = https://kkangtong.xyz/posts/157885 |  | modern, fashion, streamer |  | pics/d6-15.webp | 동성애 | 리버스
+백연호.png = https://kkangtong.xyz/posts/83379 |  |  |  |  |  | 른
+지태헌.json = https://kkangtong.xyz/posts/173945 |  |  |  | pics/d5-19.webp
+사토 유우키.json = https://kkangtong.xyz/posts/168462 |  |  |  | pics/d6-16.webp
+알레한드로 가르시아.png = https://kkangtong.xyz/posts/157887 |  |  |  | pics/d4-08.webp
+로미오 한 로시.json = https://kkangtong.xyz/posts/157885 |  |  |  | pics/d6-15.webp | 동성애
