@@ -1278,3 +1278,6 @@
 #fate .ft-cross.ft-mid { display: inline-flex; width: fit-content; padding: 3px 10px; border-radius: 99px; background: rgb(70 50 140 / .12); color: #4a3a9a; font-weight: 700; }
 #fate .ft-bcsend { display: flex; justify-content: flex-end; padding-top: 4px; }
 #fate .ft-bcsend .ft-cta { width: auto !important; padding-left: 28px; padding-right: 28px; }
+#fate .ft-bbar { display: flex; margin-bottom: 8px; }
+#fate .ft-bbar .ft-bback { margin: 0; }
+#fate .ft-brt .ft-sx { flex: none; width: 1.35em; height: 1.35em; margin-right: 0; font-size: .74em; }
