@@ -1069,7 +1069,7 @@ function setupSave() {
     if (did('sex') || did('pos')) { s.sex = su.sex === 'm' ? 'm' : 'f'; if (s.sex === 'm') { s.orient = true; s.pos = su.pos && su.pos !== 'any' ? su.pos : ''; } else s.pos = ''; }
     if (did('spice')) Object.assign(s, SPICE[su.spice]?.[1] ?? {});
     if (did('speed')) s.play = SPEED[su.speed]?.[1] ?? s.play;
-    s.worldPicked = true; ui.setup = false; ui.su = null; saveCfg(); setStory();
+    s.worldPicked = true; ui.setup = false; ui.su = null; saveCfg(); try { setStory(); } catch (e) { /* no chat yet */ }
 }
 // test view: the donated characters straight from their card files, no AI involved
 const botCard = (b, i) => applyQuick(Object.assign(norm({ name: b.name, age: b.age, job: b.job, height: b.height, likes: b.likes, dislikes: b.dislikes, km: 1 + Math.floor(Math.random() * 9), bio: b.notes || b.pers, core: b.brief }, i), b.appear ? { appear: b.appear } : {}, b.cardVit?.length ? { cardVit: b.cardVit } : {}, { on: [], off: [], ...(botImg(b) ? { img: botImg(b) } : {}), botFile: b.file, ...(b.orient ? { orient: b.orient } : {}), ...(b.pos ? { pos: b.pos } : {}), ...(b.ko ? { v: { ...b.ko } } : {}), ...(b.pics?.length ? { pics: b.pics.map(fileUrl) } : {}), mine: true, ...(b.by ? { by: b.by } : {}), ...(b.link ? { link: b.link } : {}) }));
@@ -3093,6 +3093,8 @@ function render() {
     box.classList.toggle('open', ui.open); box.classList.toggle('side', cfg().place === 'side'); box.classList.toggle('wide', wide); if (!ui.open) return;
     applyFont(box);
     const d = data();
+    // ⚡ the setup is for every chat, so it shows even before a chat is open
+    if (!d && (!cfg().worldPicked || ui.setup)) { box.classList.remove('full', 'wide'); const v = setupView(null); box.innerHTML = `<header>${v.head}<button class="ft-x" data-act="close" aria-label="닫기">✕</button></header><div class="ft-body ft-v-first">${v.body}</div>`; return; }
     if (!d) { box.classList.remove('full', 'wide'); box.innerHTML = '<header><span class="ft-logo">fling</span><button class="ft-x" data-act="close" aria-label="닫기">✕</button></header><div class="ft-body"><div class="ft-empty"><p>채팅을 먼저 열어 주세요</p></div></div>'; return; }
     const TITLE = { talk: '대화', board: '게시판', me: '나', ruby: '루비', surf: '서핑' };
     // big screen: the talk tab opens on the latest conversation instead of an empty half
@@ -3184,7 +3186,9 @@ function onClick(e) {
     if (act === 'del') { ui.del = { a: null, b: null }; ui.menu = ui.plus = ui.mOpen = ui.myOpen = false; ui.attach = ''; return render(); }
     if (act === 'stop') { stopAll(); return; }
     if (act === 'tr') { const m = trList[Number(k)]; if (m && !b.disabled) reTr(m, b); return; }
-    if (act === 'close') ui.open = false;
+    if (act === 'close') { ui.open = false; if (cfg().worldPicked) { ui.setup = false; ui.su = null; } }
+    else if (act === 'su-go' || act === 'su-skip') { setupSave(); if (act === 'su-go') quickAll(); return render(); }
+    else if (/^su-(world|sex|pos|spice|speed)$/.test(act)) { ui.su ??= {}; ui.su[act.slice(3)] = k; (ui.su.touched ??= []).push(act.slice(3)); return render(); }
     else if (act === 'view') { ui.nBack = ''; if (k === 'board') { ui.post = ''; ui.bc = false; ui.bmenu = ''; } if (k === 'meet' && d && d.judge && d.midDay !== dayOf(d)) later0(midCard); ui.nsel = null; ui.inote = ''; ui.cedit = ''; ui.del = null; ui.view = k; ui.who = ''; ui.prof = false; ui.album = false; ui.attPic = ''; ui.edit = ''; ui.match = ''; ui.drawn = ''; ui.zap = false; ui.review = ''; ui.menu = ui.plus = ui.mOpen = ui.myOpen = false; ui.attach = ''; if (k === 'board' && d && !d.board.length && !(d.boardLog ?? []).length && !d.boardSeen) { d.boardSeen = true; save(); boardMore(); } }
     else if (!d) return;
     if (d && act !== 'close' && act !== 'room') activeMe(d);
@@ -3431,8 +3435,6 @@ function onClick(e) {
     else if (act === 'card-keep') { ui.menu = false; keepCard(k); }
     else if (act === 'pick-world') { cfg().solo = k === '1'; cfg().worldPicked = true; saveCfg(); }
     else if (act === 'setup-open') { ui.setup = true; ui.su = null; }
-    else if (act === 'su-go' || act === 'su-skip') { setupSave(); if (act === 'su-go') quickAll(); }
-    else if (/^su-(world|sex|pos|spice|speed)$/.test(act)) { ui.su ??= {}; ui.su[act.slice(3)] = k; (ui.su.touched ??= []).push(act.slice(3)); }
     else if (act === 'cedit') { ui.menu = false; ui.cedit = k; }
     else if (act === 'cedit-x') ui.cedit = '';
     else if (act === 'cpic-x') return cardPic(ui.cedit, '');
