@@ -523,7 +523,10 @@ function tasteWords(d) {
     return { up, down };
 }
 const aliasNote = (d) => (aliasOn(d) ? `; "${d.me.name.trim()}" is marked by Fling as an alias: a made-up nickname, openly not their real name, and the real name is not shown to anyone. You know only the alias. Take it as you would: a little guarded, a little intriguing, or a reason to trust them slightly less at first` : '');
-const meLine = (d) => (oriOn() && d.me.sex ? `${d.me.sex === 'm' ? 'a man' : 'a woman'}; ` : '') + meBase(d) + (!d.me.hide?.all && cats(d).some((k) => k.mine) ? `; also on the profile: ${cats(d).filter((k) => k.mine).map((k) => `${k.nameEn}: ${k.mineEn || k.mine}`).join(', ')}` : '') + aliasNote(d);
+// what the review scored: the profile as others see it, without the tier itself
+// only what I typed or picked counts: translations arriving later, photo recognition and date reviews do not make it "changed"
+const profSig = (d) => { const m = d.me ?? {}, t = JSON.stringify([m.bio, m.more, m.tags, m.wish, m.wealth, m.height, m.job, m.info, m.hobbies, (m.qa ?? []).map((x) => [x.q, x.a]), (m.pics ?? []).map((x) => x.img || x.look), m.hide, m.sex]); let h = 7; for (const ch of t) h = (h * 31 + ch.codePointAt(0)) % 1e9; return h; };
+const meLine = (d) => (oriOn() && d.me.sex ? `${d.me.sex === 'm' ? 'a man' : 'a woman'}; ` : '') + meBase(d) + (!d.me.hide?.all && !hid(d, 'info') && cats(d).some((k) => k.mine) ? `; also on the profile: ${cats(d).filter((k) => k.mine).map((k) => `${k.nameEn}: ${k.mineEn || k.mine}`).join(', ')}` : '') + aliasNote(d);
 const meBase = (d) => (d.me.hide?.all ? `profile set to private: only the name shows, nothing else; they chose not to share anything about themselves yet${d.judge ? `; ${tierEn(d.judge.score, myName())}` : ''}` : meFull(d));
 const meFull = (d) => `${hid(d, 'about') ? 'profile line kept private' : d.me.bioEn || d.me.bio || 'no line written'}; traits: ${list(d.me.tags)}${wishOf(d.me.wish) ? `; on Fling for: ${wishOf(d.me.wish)[2]}` : ''}${d.me.wealth && !hid(d, 'info') ? `; means: ${d.me.wealth}` : ''}${d.judge ? `; ${tierEn(d.judge.score, myName())}` : `; ${myName()} has no Fling tier yet (never reviewed)`}${d.me.more && !hid(d, 'about') ? `; about: ${cut(d.me.moreEn || d.me.more, 600)}` : ''}${(d.me.qa ?? []).filter((x) => x.a).length && !hid(d, 'about') ? `; answers on the profile: ${d.me.qa.filter((x) => x.a).map((x) => `${QA.find((q) => q[0] === x.q)?.[2] ?? x.q} — ${cut(x.aEn || x.a, 200)}`).join(' / ')}` : ''}${(() => { const m = d.me, i = hid(d, 'info') ? {} : m.info ?? {}, bits = hid(d, 'info') && hid(d, 'hobby') ? [] : [!hid(d, 'info') && m.height ? `${m.height} cm` : '', ...INFO.map(([k, , o]) => o.find((x) => x[0] === i[k])?.[2] ?? ''), !hid(d, 'info') && m.job ? `works as ${m.jobEn || m.job}` : '', !hid(d, 'hobby') && (m.hobbies ?? []).length ? `into ${m.hobbies.map((k) => HOBBY.find((x) => x[0] === k)?.[2]).filter(Boolean).join(', ')}` : ''].filter(Boolean); return bits.length ? `; listed details: ${bits.join(', ')}` : ''; })()}${ratedMe(d).length ? `; men who met ${myName()} in person rated them ${ratedAvg(d)}/5 on Fling: ${ratedMe(d).slice(0, 3).map((r) => `"${cut(r.t, 100)}"`).join(' ')}` : ''}${(() => { const k = HIDE.slice(1).filter(([x]) => hid(d, x)).map(([x]) => ({ pics: 'photos', about: 'self-introduction', info: 'personal details', hobby: 'hobbies' })[x]); return k.length ? `; keeps private on purpose: ${k.join(', ')}` : ''; })()}${d.me.auto ? '; this profile was filled in automatically by Fling\'s ten-question personality quiz, so it says little that is personal: it reads a bit generic and leaves you curious, wanting to find out who they really are' : ''}${(d.me.pics ?? []).length && !hid(d, 'pics') ? `; main profile photo: ${photoEn(d.me.pics[0].seen, d.me.pics[0].lookEn || d.me.pics[0].look) || 'a photo with no caption'}${d.me.pics.length > 1 ? `; photo album on the profile: ${d.me.pics.slice(1).map((x, i) => `(${i + 1}) ${photoEn(x.seen, x.lookEn || x.look) || 'a photo with no caption'}`).join(' ')}` : ''}` : ''}`;
 // you = his own prompt; he = the story's note about him
@@ -1972,7 +1975,7 @@ JSON: {"reviews":[{"who":"","sex":"m|f","score":0,"text":""}]}`);
         const avg = (l) => (l.length ? Math.round(l.reduce((n, r) => n + r.score, 0) / l.length * 10) / 10 : 0), fix = (v) => (d.me.auto ? clamp(v, 2.8, 3.4) : v);   // a quiz-made profile lands in the middle: nothing wrong with it, nothing that stands out
         const score = fix(avg(rs));
         const paid = d.judgePaid ?? 0, prize = gradeOf(score)[3]; d.judgePaid = Math.max(paid, prize);
-        d.judge = { score, pass: score >= PASS, lv: cfg().judgeLv ?? 'normal', ...(prize > paid ? { gain: prize - paid } : {}), reviews: rs, n: 1000 + Math.floor(Math.random() * 480), m: fix(avg(rs.filter((r) => r.sex === 'm')) || score), f: fix(avg(rs.filter((r) => r.sex === 'f')) || score) };
+        d.judge = { sig: profSig(d), score, pass: score >= PASS, lv: cfg().judgeLv ?? 'normal', ...(prize > paid ? { gain: prize - paid } : {}), reviews: rs, n: 1000 + Math.floor(Math.random() * 480), m: fix(avg(rs.filter((r) => r.sex === 'm')) || score), f: fix(avg(rs.filter((r) => r.sex === 'f')) || score) };
         ui.live = { cid, at: Date.now(), ms: 9000 + rs.length * 450, seed: Math.random() * 9 };
     } catch (e) { toast(`심사를 못 받았어요: ${e?.message ?? e}`); }
     done('judge', job); if (here() === cid) save(); render(); judgeLive();
@@ -2558,7 +2561,7 @@ function bTabs(d, cur) {
 // 🎛 the board's own settings, right on the board: its mood, the popular cut, 자두 comments
 function bSet(d) {
     const s = cfg();
-    return `<div class="ft-bset"><p class="ft-label" data-tip="고른 분위기가 게시판의 주류가 돼요. 전부 그렇진 않고, 새 글 · 댓글 · 답글의 3분의 2쯤이 그쪽으로 기울어요. 여러 개 같이 켤 수 있고, 연애 구도를 「지향 표시」로 하면 지향 분위기도 생겨요">🎪 분위기</p>${groupChips('bfun', bfunGroups(), (k) => (s.bfun ?? []).includes(k))}
+    return `<div class="ft-bset"><p class="ft-label" data-tip="고른 분위기가 게시판의 주류가 돼요. 전부 그렇진 않고, 새 글 · 댓글 · 답글의 3분의 2쯤이 그쪽으로 기울어요. 여러 개 같이 켤 수 있고, 연애 구도를 「지향 표시」로 하면 지향 분위기도 생겨요">🎪 커뮤 분위기</p>${groupChips('bfun', bfunGroups(), (k) => (s.bfun ?? []).includes(k))}
 <label class="ft-field"><span data-tip="점수 = 추천 + 댓글 × 3 + 답글 × 2 (하루 지나면 절반). 이 점수를 넘어야 🔥 인기에 뜨고, 그중 위 3개가 베스트예요">🔥 인기 컷 <b data-hotv>${hotCut()}점</b></span><input class="ft-range" type="range" min="5" max="200" step="5" value="${hotCut()}" data-cfg="hotCut"></label>
 <button class="ft-line" data-act="jadu-cmt"><span data-tip="글 종류에 맞는 사람들이 주로 댓글을 달아요. 자두 글엔 자두들이, 후기엔 자기 후기 있는 사람들이, 19금엔 화끈한 사람들이">🧲 끼리끼리 댓글</span><i class="ft-sw${s.jaduCmt ? ' on' : ''}"></i></button>
 <button class="ft-line" data-act="cmt-open"><span data-tip="켜면 「새 글 보기」는 글과 대표 댓글만 받아 빨리 뜨고, 나머지 댓글은 글을 처음 열 때 받아요 (열 때마다 AI 호출). 끄면 새 글을 받을 때 댓글까지 한 번에 와요">💬 글 열 때 댓글 받기</span><i class="ft-sw${s.cmtOpen ? ' on' : ''}"></i></button></div>`;
@@ -2572,7 +2575,7 @@ function boardView(d) {
     const tabs = bTabs(d, tab);
     const hid = d.gemHide, me = { me: true };
     if (!handleSet(d)) ui.idEdit = true;
-    const idRow = `<div class="ft-bidrow"><button class="ft-bid" data-act="b-idset" data-tip="내 게시판 아이디 · 눌러서 바꾸거나 티어를 숨겨요">${boardGem(me, d)}<b class="ft-h" style="--h:${hue(myHandle(d))}">${esc(myHandle(d))}</b><small>★ ${karma(d)}</small></button><button class="ft-bsetb tip-r${ui.bset ? ' on' : ''}" data-act="bset" data-tip="게시판 분위기 · 인기 컷 · 댓글">🎛</button>${ui.bset ? bSet(d) : ''}${ui.idEdit ? `<div class="ft-bidset"><label class="ft-field"><span data-tip="익명 글 · 댓글에 이 아이디가 붙어요">🪪 게시판 아이디</span><input data-handle value="${esc(ui.newH ?? myHandle(d))}" maxlength="20" autocomplete="off"></label><button class="ft-chip on" data-act="h-set" data-tip="${handleSet(d) ? '바꾸면 다들 새 사람으로 알아요. 예전 글은 예전 아이디로 남고, ★ 점수도 처음부터예요' : '처음 한 번은 무료예요. 나중에 바꾸려면 루비가 들어요'}">${handleSet(d) ? `바꾸기 · ${ruby(COST.handle)}` : '이 아이디로 시작'}</button><button class="ft-chip tip-r${hid ? '' : ' on'}" data-act="b-gemhide" data-tip="${hid ? '숨기면 다들 궁금해하고 「까 봐」 해요' : d.judge ? '티어 보석이 아이디 옆에 보여요' : '심사 전이라 회색 보석(탈락)이 붙어요'}">${hid ? '🔒 티어 숨김' : '💎 티어 보임'}</button></div>` : ''}</div>`;
+    const idRow = `<div class="ft-bidrow"><button class="ft-bid" data-act="b-idset" data-tip="내 게시판 아이디 · 눌러서 바꾸거나 티어를 숨겨요">${boardGem(me, d)}<b class="ft-h" style="--h:${hue(myHandle(d))}">${esc(myHandle(d))}</b><small>★ ${karma(d)}</small></button><button class="ft-bsetb tip-r${ui.bset ? ' on' : ''}" data-act="bset" data-tip="커뮤 분위기 · 인기 컷 · 댓글">🎛</button>${ui.bset ? bSet(d) : ''}${ui.idEdit ? `<div class="ft-bidset"><label class="ft-field"><span data-tip="익명 글 · 댓글에 이 아이디가 붙어요">🪪 게시판 아이디</span><input data-handle value="${esc(ui.newH ?? myHandle(d))}" maxlength="20" autocomplete="off"></label><button class="ft-chip on" data-act="h-set" data-tip="${handleSet(d) ? '바꾸면 다들 새 사람으로 알아요. 예전 글은 예전 아이디로 남고, ★ 점수도 처음부터예요' : '처음 한 번은 무료예요. 나중에 바꾸려면 루비가 들어요'}">${handleSet(d) ? `바꾸기 · ${ruby(COST.handle)}` : '이 아이디로 시작'}</button><button class="ft-chip tip-r${hid ? '' : ' on'}" data-act="b-gemhide" data-tip="${hid ? '숨기면 다들 궁금해하고 「까 봐」 해요' : d.judge ? '티어 보석이 아이디 옆에 보여요' : '심사 전이라 회색 보석(탈락)이 붙어요'}">${hid ? '🔒 티어 숨김' : '💎 티어 보임'}</button></div>` : ''}</div>`;
     if (tab === 'noti') { for (const n of d.bnoti ?? []) n.read = true; return { body: `${tabs}${idRow}${bNoti(d)}` }; }
     const pin = d.board.filter((p) => p.notice), rest = d.board.filter((p) => !p.notice);
     const list = tab === 'hot' ? [...pin, ...rest.filter((p) => heat(p, d) >= hotCut()).sort((a, b) => heat(b, d) - heat(a, d))] : tab === 'saved' ? rest.filter((p) => p.saved) : [...pin, ...rest.sort((a, b) => (b.at ?? 0) - (a.at ?? 0))];
@@ -2713,7 +2716,7 @@ ${bans().pics.length + bans().bots.length ? `<button class="ft-line" data-act="e
     const t = tasteWords(d), line = (k, label, val, tip = '') => `<button class="ft-line" data-act="edit" data-k="${k}"${tip ? ` data-tip="${esc(tip)}"` : ''}><span>${label}</span><b>${esc(val)}</b><i>›</i></button>`;
     const full = Math.round(fullness(d) * 100), rv = ratedMe(d);
     const quizCard = !d.me.auto && full < 30 ? '<button class="ft-quizcard" data-act="quiz-start"><b>🎲 1분 성향 검사로 자동 작성</b><small>질문 10개에 답하면 프로필이 채워져요</small></button>' : '';
-    return { body: `${d.judge ? line('judge', '🧐 프로필 심사', `${gradeText(d.judge)} · ${rankOf(d.judge.score)}${d.judge.lv && d.judge.lv !== 'normal' ? ` · ${JUDGE_LV[d.judge.lv]?.[0] ?? ''}` : ''}`, '회원들이 점수를 매겨요. 등급이 높을수록 루비를 크게 받아요') : '<button class="ft-quizcard" data-act="edit" data-k="judge"><b>🧐 프로필 심사 받기</b><small>심사를 받아야 새 사람을 찾을 수 있어요. 등급이 높을수록 루비를 크게 받아요</small></button>'}${quizCard}<div class="ft-full" data-tip="많이 채울수록 좋아요를 더 받아요"><b>프로필 완성도 ${full}%${d.me.auto ? ' <em class="ft-auto">🎲 자동 작성</em>' : ''}${d.me.hide?.all ? ' <em class="ft-auto">🙈 비공개</em>' : ''}</b><span><i style="width:${full}%"></i></span></div>
+    return { body: `${d.judge ? line('judge', '🧐 프로필 심사', `${gradeText(d.judge)} · ${rankOf(d.judge.score)}${d.judge.lv && d.judge.lv !== 'normal' ? ` · ${JUDGE_LV[d.judge.lv]?.[0] ?? ''}` : ''}${d.judge.sig != null && d.judge.sig !== profSig(d) ? ' · ✏️ 프로필 바뀜' : ''}`, d.judge.sig != null && d.judge.sig !== profSig(d) ? '심사 뒤로 프로필이 바뀌었어요. 등급은 예전 프로필 기준이라, 다시 받으면 지금 프로필로 매겨져요' : '회원들이 점수를 매겨요. 등급이 높을수록 루비를 크게 받아요') : '<button class="ft-quizcard" data-act="edit" data-k="judge"><b>🧐 프로필 심사 받기</b><small>심사를 받아야 새 사람을 찾을 수 있어요. 등급이 높을수록 루비를 크게 받아요</small></button>'}${quizCard}<div class="ft-full" data-tip="많이 채울수록 좋아요를 더 받아요"><b>프로필 완성도 ${full}%${d.me.auto ? ' <em class="ft-auto">🎲 자동 작성</em>' : ''}${d.me.hide?.all ? ' <em class="ft-auto">🙈 비공개</em>' : ''}</b><span><i style="width:${full}%"></i></span></div>
 ${line('rel', '💔 본편과의 관계', !relOn(d) ? '본편 상대 없음' : `${esc(relWho(d))} · ${REL_MODE.find((x) => x[0] === d.rel.mode)?.[1] ?? ''}${sneaking(d) ? ` · ${d.rel.open ? '들킴' : stageOf(d.rel.sus ?? 0)[1]}` : ''}`, '본편에 연인 · 배우자가 있으면 플링 일이 어떻게 닿을지 정해요')}
 ${line('saved', '💾 저장한 프로필', (cfg().meSaved ?? []).length ? `${cfg().meSaved.length}개` : '저장 · 불러오기', '지금 프로필을 저장해 두면 다른 챗에서 그대로 불러올 수 있어요')}
 ${line('cards', '💾 저장한 카드', (cfg().cardSaved ?? []).length ? `${cfg().cardSaved.length}명` : '저장 · 불러오기', '마음에 든 사람 카드를 저장해 두면 다른 챗에서도 만날 수 있어요')}
@@ -3018,7 +3021,7 @@ function onClick(e) {
     else if (act === 'mp-draw' && d) { const x = d.me.pics?.[Number(k)]; if (x?.art) apGo(x); }
     else if (act === 'mp-text' && d) {
         const look = String(ui.mpLook ?? $('fate')?.querySelector('[data-mpnew]')?.value ?? '').trim().slice(0, 200); if (!look) return toast(ui.mpDraw ? '어떤 사진을 그릴지 적어 주세요' : '어떤 사진인지 적어 주세요');
-        d.me.pics ??= []; if (d.me.pics.length >= MY_PICS) return toast(`${MY_PICS}장까지예요`);
+        d.me.pics ??= []; if (d.me.pics.length >= MY_PICS) return toast(`${MY_PICS}장까지예요`); delete d.me.auto;
         const x = { look, lookEn: '' }, draw = ui.mpDraw && apHas(); d.me.pics.push(x); ui.mpAdd = false; ui.mpLook = ''; ui.mpDraw = false; save();
         toEn(look).then((en) => { x.lookEn = en; if (draw) { myDraw(x, en || look); apGo(x); } save(); render(); });
     }
@@ -3077,7 +3080,7 @@ function onClick(e) {
     else if (act === 'mytag') { toggleIn(d.me.tags, k, 5); delete d.me.auto; save(); }
     else if (act === 'hobby') { d.me.hobbies ??= []; toggleIn(d.me.hobbies, k, 8); delete d.me.auto; save(); }
     else if (act.startsWith('info-') && d) { const f = act.slice(5); d.me.info ??= {}; d.me.info[f] = d.me.info[f] === k ? '' : k; delete d.me.auto; save(); }
-    else if (act === 'wealth') { d.me.wealth = d.me.wealth === k ? '' : k; save(); }
+    else if (act === 'wealth') { d.me.wealth = d.me.wealth === k ? '' : k; delete d.me.auto; save(); }
     else if (act === 'secret') { d.me.secret ??= []; toggleIn(d.me.secret, k, 6); save(); }
     else if (act === 'judge') return judge();
     else if (act === 'need-judge') { ui.view = 'me'; ui.edit = 'judge'; }
@@ -3098,9 +3101,9 @@ function onClick(e) {
     else if (act === 'card-del') { const s = cfg(); if (s.cardSaved?.[Number(k)] && sure('저장한 카드를 지울까요?')) { s.cardSaved.splice(Number(k), 1); saveCfg(); } }
     else if (act === 'own-now') makeOwn(k);
     else if (act === 'mysex') { d.me.sex = k; save(); setStory(); }
-    else if (act === 'wish') { d.me.wish = d.me.wish === k ? '' : k; save(); }
-    else if (act === 'on') { toggleIn(d.want.on, k, 5); d.want.off = d.want.off.filter((x) => x !== k); save(); }
-    else if (act === 'off') { toggleIn(d.want.off, k, 3); d.want.on = d.want.on.filter((x) => x !== k); save(); }
+    else if (act === 'wish') { d.me.wish = d.me.wish === k ? '' : k; delete d.me.auto; save(); }
+    else if (act === 'on') { toggleIn(d.want.on, k, 5); d.want.off = d.want.off.filter((x) => x !== k); delete d.me.auto; save(); }
+    else if (act === 'off') { toggleIn(d.want.off, k, 3); d.want.on = d.want.on.filter((x) => x !== k); delete d.me.auto; save(); }
     else if (act === 'age') { toggleIn(d.want.ages, Number(k), 3); save(); }
     else if (act === 'reset-prompt') { cfg().prompt = ''; saveCfg(); }
     else if (act === 'wipe') {
@@ -3236,7 +3239,7 @@ async function addLib(files) {
 async function addMyPic(file) {
     const d = data(); if (!d || busy('mypic')) return; const job = begin('mypic'); render();
     try {
-        const img = await upPic(file, 'me'); d.me.pics ??= []; if (d.me.pics.length >= MY_PICS) throw new Error(`${MY_PICS}장까지예요`);
+        const img = await upPic(file, 'me'); d.me.pics ??= []; delete d.me.auto; if (d.me.pics.length >= MY_PICS) throw new Error(`${MY_PICS}장까지예요`);
         const look = String(ui.mpLook ?? '').trim().slice(0, 200), x = { img, look, lookEn: '' }; d.me.pics.push(x); ui.mpAdd = false; ui.mpLook = ''; ui.mpDraw = false; save();
         const cid = here(); see(img).then((v) => { if (v && here() === cid) { x.seen = v; save(); } }); if (look) toEn(look).then((en) => { x.lookEn = en; save(); });
     } catch (e) { toast(`사진을 못 올렸어요: ${e?.message ?? e}`); }

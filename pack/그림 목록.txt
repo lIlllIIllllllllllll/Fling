@@ -17,7 +17,7 @@
 5-6.webp = fluffy silver hair with teal underneath, pink eyes, a lip piercing, a choker, black leather biker jacket; rebellious, teasing | | modern
 6-5.webp = wavy shoulder-length black hair, pale pink eyes, white shirt open at the collar under a striped jacket; languid, mysterious | | modern
 7-5.webp = long pink hair with green highlights, dark narrow eyes, a small smirk, black hoodie; laid-back, sly | | modern
-8-4.webp = long tousled white hair, pale eyes, a soft smile, black suit with a dark shirt and tie; gentle, elegant, otherworldly | | modern, fantasy, romance-fantasy
+8-4.webp = long tousled white hair, mismatched gold and red eyes, a soft smile, black suit with a dark shirt and tie; gentle, elegant, otherworldly | | modern, fantasy, romance-fantasy
 9-3.webp = messy dark hair with pink streaks falling over the eyes, black stand-collar jacket with gold buttons; sullen, shy, guarded | | modern
 10-1.webp = swept-back platinum hair with an undercut, amber eyes, a stern look, black turtleneck; stoic, athletic, blunt | | modern
 11-1.webp = purple hair covering one eye, a red eye, no expression, black suit, white shirt and purple tie; aloof, eerie, formal | | modern, fantasy
