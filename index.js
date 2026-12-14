@@ -37,7 +37,7 @@ const TYPES = [['sunshine', '햇살'], ['cool', '냉미남'], ['tsundere', '츤�
 const LOOK_GROUPS = [
     ['머리색', [['black_hair', '흑발'], ['brown_hair', '갈색 머리'], ['blond_hair', '금발'], ['silver_hair', '은발 · 백발'], ['red_hair', '빨간 머리'], ['pink_hair', '분홍 머리'], ['blue_hair', '파란 머리'], ['green_hair', '초록 머리'], ['purple_hair', '보라 머리']]],
     ['머리 길이', [['short_hair', '짧은 머리'], ['long_hair', '장발']]],
-    ['얼굴 · 스타일', [['catface', '고양이상'], ['foxface', '여우상'], ['bearface', '곰상'], ['glasses', '안경'], ['piercing', '피어싱'], ['tattooed', '타투'], ['suit', '정장']]],
+    ['얼굴 · 스타일', [['dogface', '강아지상'], ['catface', '고양이상'], ['foxface', '여우상'], ['bearface', '곰상'], ['wolfface', '늑대상'], ['monolid', '무쌍'], ['glasses', '안경'], ['piercing', '피어싱'], ['tattooed', '타투'], ['suit', '정장']]],
 ];
 const LOOKS = LOOK_GROUPS.flatMap((g) => g[1]);
 const ATTR = [...TYPES, ...TRAITS, ...LOOKS];
@@ -754,10 +754,13 @@ function picScore(d, p) {
     return Math.max(.1, 1 + 2 * ks.filter((k) => on.includes(k)).length - 2.5 * ks.filter((k) => off.includes(k)).length + learned);
 }
 const picPool = (d, list, n) => list.map((p) => [Math.random() ** (1 / picScore(d, p)), p]).sort((a, b) => b[0] - a[0]).slice(0, n).map((x) => x[1]);
+// the 👀 looks his picture carries (donated pictures only)
+const looksOf = (c) => { const f = packFile(c?.img); return (f && pack.pics.find((x) => x.file === f)?.keys) || []; };
+const lookFit = (c, d) => { const ks = looksOf(c); return ks.filter((k) => d.want?.on?.includes(k)).length - ks.filter((k) => d.want?.off?.includes(k)).length; };
 // a swipe teaches which looks I go for: the tags of his picture count up on ♥ and down on ✕
 function learnLook(d, c, yes) {
     const f = packFile(c?.img); const p = f && pack.pics.find((x) => x.file === f); if (!p?.keys?.length) return;
-    d.picTaste ??= {}; for (const k of p.keys) d.picTaste[k] = clamp((d.picTaste[k] ?? 0) + (yes ? .5 : -.35), -3, 3);
+    d.picTaste ??= {}; d.taste ??= {}; for (const k of p.keys) { d.picTaste[k] = clamp((d.picTaste[k] ?? 0) + (yes ? .5 : -.35), -3, 3); d.taste[k] = (d.taste[k] ?? 0) + (yes ? 1 : -1); }
 }
 function packText(d, taken) {
     const used = new Set(d.usedPics ?? []), names = new Set(taken);
@@ -953,7 +956,7 @@ const WISH_SIDE = { now: 'fast', hot: 'fast', slow: 'slow', friend: 'slow', deal
 const wishFit = (c, d) => { const a = WISH_SIDE[d.me.wish], b = WISH_SIDE[c.wish]; if (!a || !b) return 0; if (c.wish === d.me.wish) return .06; if (a === b) return .02; return a === 'deal' || b === 'deal' ? -.06 : a === 'slow' ? -.07 : -.04; };
 // 🎯 hobbies we share
 const hobbyFit = (c, d) => Math.min(2, (c.hobbies ?? []).filter((k) => !hid(d, 'hobby') && (d.me.hobbies ?? []).includes(k)).length);
-const compatOf = (c, d) => clamp((oriOn() && posClash(c, d) ? 44 : 62) + Math.round(wishFit(c, d) * 130) + 4 * hobbyFit(c, d) + 10 * (c.on.filter((k) => d.me.tags.includes(k)).length - c.off.filter((k) => d.me.tags.includes(k)).length) + [...String(c.id)].reduce((n, ch) => n + ch.charCodeAt(0), 0) % 13, 31, 99);
+const compatOf = (c, d) => clamp((oriOn() && posClash(c, d) ? 44 : 62) + 4 * clamp(lookFit(c, d), -2, 3) + Math.round(wishFit(c, d) * 130) + 4 * hobbyFit(c, d) + 10 * (c.on.filter((k) => d.me.tags.includes(k)).length - c.off.filter((k) => d.me.tags.includes(k)).length) + [...String(c.id)].reduce((n, ch) => n + ch.charCodeAt(0), 0) % 13, 31, 99);
 // (never reviewed counts as the grey fail gem, 3.0, not as no gem at all)
 // 🎲 does he like me back: decided once when his card is dealt, with no AI call — a weighted die from how well we fit, our tiers, my profile and what men who met me said
 const likeOdds = (c, d) => clamp((.15 + (['now', 'hot'].includes(c.wish) ? .07 : c.wish === 'slow' ? -.06 : 0) + (buzz(d) ? .05 : 0)) * play().odds + .14 * fitOf(c, d) + wishFit(c, d) + .03 * hobbyFit(c, d) + (() => { const sc = d.judge?.score ?? 3.0; return (sc >= PASS ? .03 : -.06) + clamp((sc - (Number(c.rating) || handleScore(c.name))) * .22, -.3, .2); })() + .12 * fullness(d) - (aliasOn(d) ? .05 : 0) + (ratedMe(d).length ? (ratedAvg(d) - 3) * .04 : 0), .05, .85);
@@ -1060,10 +1063,12 @@ ${n ? `<button class="ft-cta wide" data-act="su-go">⚡ 세팅하고 시작</but
 <button class="${n ? 'ft-quiet' : 'ft-cta wide'}" data-act="su-skip">${s.worldPicked ? '저장하고 닫기' : '바로 시작'}</button></div>` };
 }
 function setupSave() {
-    const s = cfg(), su = ui.su ?? {};
-    s.solo = su.world === 'solo'; s.sex = su.sex === 'm' ? 'm' : 'f';
-    if (s.sex === 'm') { s.orient = true; s.pos = su.pos && su.pos !== 'any' ? su.pos : ''; } else s.pos = '';
-    Object.assign(s, SPICE[su.spice]?.[1] ?? {}); s.play = SPEED[su.speed]?.[1] ?? s.play;
+    // the first time every answer counts; later only what I changed, so fine settings made since are kept
+    const s = cfg(), su = ui.su ?? {}, all = !s.worldPicked, did = (k) => all || (su.touched ?? []).includes(k);
+    if (did('world')) s.solo = su.world === 'solo';
+    if (did('sex') || did('pos')) { s.sex = su.sex === 'm' ? 'm' : 'f'; if (s.sex === 'm') { s.orient = true; s.pos = su.pos && su.pos !== 'any' ? su.pos : ''; } else s.pos = ''; }
+    if (did('spice')) Object.assign(s, SPICE[su.spice]?.[1] ?? {});
+    if (did('speed')) s.play = SPEED[su.speed]?.[1] ?? s.play;
     s.worldPicked = true; ui.setup = false; ui.su = null; saveCfg(); setStory();
 }
 // test view: the donated characters straight from their card files, no AI involved
@@ -2561,7 +2566,7 @@ ${c.type || c.tags.length ? `<p class="ft-label">특성</p>${tagRow(c, d)}` : ''
 ${c.on.length && !c.botFile ? `<p class="ft-label">이런 사람에게 끌려요</p><span class="ft-tags">${chip(c.on)}</span>` : ''}${c.off.length && !c.botFile ? `<p class="ft-label">이런 건 별로예요</p><span class="ft-tags">${chip(c.off)}</span>` : ''}
 ${c.link ? `<a class="ft-line" href="${esc(c.link)}" target="_blank" rel="noopener noreferrer"><span>원본 봇카드</span><b>보러 가기</b><i>›</i></a>` : ''}<p class="ft-sys">♥를 누르면 ${c.shown ? '바로 이어져요' : '상대도 나를 좋아할 때 이어져요'}</p></aside>`;
 }
-function tagRow(c, d) { return `<span class="ft-tags">${c.type ? `<em class="type${d.want.on.includes(c.type) ? ' hit' : d.want.off.includes(c.type) ? ' miss' : ''}">${esc(ko(c.type))}</em>` : ''}${c.tags.map((k) => `<em class="${d.want.on.includes(k) ? 'hit' : d.want.off.includes(k) ? 'miss' : ''}">${esc(ko(k))}</em>`).join('')}</span>`; }
+function tagRow(c, d) { return `<span class="ft-tags">${c.type ? `<em class="type${d.want.on.includes(c.type) ? ' hit' : d.want.off.includes(c.type) ? ' miss' : ''}">${esc(ko(c.type))}</em>` : ''}${c.tags.map((k) => `<em class="${d.want.on.includes(k) ? 'hit' : d.want.off.includes(k) ? 'miss' : ''}">${esc(ko(k))}</em>`).join('')}${looksOf(c).filter((k) => !c.tags.includes(k) && (d.want.on.includes(k) || d.want.off.includes(k))).map((k) => `<em class="${d.want.on.includes(k) ? 'hit' : 'miss'}">${esc(ko(k))}</em>`).join('')}</span>`; }
 const crossTag = (c) => `${c.mid ? `<span class="ft-cross ft-mid">🌙 게시판의 ${esc(c.mid)}</span>` : ''}${c.viewed && !c.shown ? '<span class="ft-cross ft-viewed">👀 내 프로필을 봤어요</span>' : ''}${crossOn() && c.crossed ? `<span class="ft-cross">👣 ${esc(shc(c, 'crossed'))}</span>` : ''}`;
 const sharedTag = (p, d) => (shared(p, d).length ? `<span class="ft-wish hit">🤫 서로 통해요 · ${esc(sharedKo(p, d))}</span>` : '');
 const where = (c) => [shc(c, 'job'), c.km != null ? `📍 ${c.km}km` : '', c.by ? `🎁 ${c.by}` : ''].filter(Boolean).join(' · ');
@@ -2948,7 +2953,7 @@ ${mode === 'apart' && r.has ? `<div class="ft-relrow"><b data-tip="데이트 후
 function meView(d) {
     const s = cfg(), c = ctx(), top = (t, sub = '', tip = '') => `<div class="ft-sub"><button class="ft-back" data-act="edit" data-k="" aria-label="뒤로">‹</button><b${tip ? ` data-tip="${esc(tip)}"` : ''}>${t}</b><small>${sub}</small></div>`;
     if (ui.edit === 'rel') return relView(d, top);
-    if (ui.edit === 'tags') return { body: `${top('내 특성', `${d.me.tags.length}/5`)}${groupChips('mytag', TRAIT_GROUPS, (k) => d.me.tags.includes(k))}<p class="ft-label">재산</p>${chips('wealth', WEALTH, (k) => d.me.wealth === k)}` };
+    if (ui.edit === 'tags') return { body: `${top('내 특성', `${d.me.tags.length}/8`)}${groupChips('mytag', [...TRAIT_GROUPS, ...LOOK_GROUPS], (k) => d.me.tags.includes(k))}<p class="ft-label">재산</p>${chips('wealth', WEALTH, (k) => d.me.wealth === k)}` };
     if (ui.edit === 'on' || ui.edit === 'off' || ui.edit === 'want') return { body: `${top('💘 이끌림', `♥ ${d.want.on.length} · ✕ ${d.want.off.length}`, '한 번 누르면 ♥ 좋아요, 두 번 누르면 ✕ 싫어요, 한 번 더 누르면 지워져요. 싫어요만 골라도 돼요. 많이 고르면 매번 그중 몇 개씩 섞어서 써요')}${ATTR_GROUPS.map(([l, pool]) => `<p class="ft-label ft-glabel">${l}</p><div class="ft-chips">${pool.map(([k, t]) => { const st = d.want.on.includes(k) ? 'on' : d.want.off.includes(k) ? 'no' : ''; return `<button class="ft-chip${st ? ` ${st}` : ''}" data-act="want" data-k="${k}">${st === 'on' ? '♥ ' : st === 'no' ? '✕ ' : ''}${esc(t)}</button>`; }).join('')}</div>`).join('')}` };
     if (ui.edit === 'secret') return { body: `${top('🤫 몰래 원하는 것', `${(d.me.secret ?? []).length}/6`, '아무에게도 안 보여요. 서로 맞물릴 때만 「서로 통해요」로 둘 다에게 보여요 (리드하기 ↔ 리드당하기처럼)')}${chips('secret', DESIRES, (k) => (d.me.secret ?? []).includes(k))}` };
     if (ui.edit === 'judge') { const j = d.judge; return { body: `${top('🧐 프로필 심사', j && !ui.live ? rankOf(j.score) : '', '회원 천여 명이 실시간으로 점수를 매겨요. 3.5점부터 통과, 등급이 오를 때마다 루비를 받아요 (다이아는 100개)')}${j ? judgeBox(d) : judgeBtn(d)}` }; }
@@ -3411,7 +3416,7 @@ function onClick(e) {
     }
     else if (act === 'alias') { d.me.alias = !d.me.alias; save(); setStory(); if (d.me.alias && !d.me.name?.trim()) toast('플링 이름 칸에 가명을 적어 주세요'); }
     else if (act === 'hide') { d.me.hide ??= {}; d.me.hide[k] = !d.me.hide[k]; save(); }
-    else if (act === 'mytag') { toggleIn(d.me.tags, k, 5); delete d.me.auto; save(); }
+    else if (act === 'mytag') { toggleIn(d.me.tags, k, 8); delete d.me.auto; save(); }
     else if (act === 'hobby') { d.me.hobbies ??= []; toggleIn(d.me.hobbies, k, 8); delete d.me.auto; save(); }
     else if (act.startsWith('info-') && d) { const f = act.slice(5); d.me.info ??= {}; d.me.info[f] = d.me.info[f] === k ? '' : k; delete d.me.auto; save(); }
     else if (act === 'wealth') { d.me.wealth = d.me.wealth === k ? '' : k; delete d.me.auto; save(); }
@@ -3427,7 +3432,7 @@ function onClick(e) {
     else if (act === 'pick-world') { cfg().solo = k === '1'; cfg().worldPicked = true; saveCfg(); }
     else if (act === 'setup-open') { ui.setup = true; ui.su = null; }
     else if (act === 'su-go' || act === 'su-skip') { setupSave(); if (act === 'su-go') quickAll(); }
-    else if (/^su-(world|sex|pos|spice|speed)$/.test(act)) { ui.su ??= {}; ui.su[act.slice(3)] = k; }
+    else if (/^su-(world|sex|pos|spice|speed)$/.test(act)) { ui.su ??= {}; ui.su[act.slice(3)] = k; (ui.su.touched ??= []).push(act.slice(3)); }
     else if (act === 'cedit') { ui.menu = false; ui.cedit = k; }
     else if (act === 'cedit-x') ui.cedit = '';
     else if (act === 'cpic-x') return cardPic(ui.cedit, '');
