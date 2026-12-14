@@ -226,7 +226,7 @@ const SURFY = {
 };
 const likeCap = () => Math.max(1, (({ easy: 5, normal: 3, hard: 2, brutal: 2 })[cfg().mood.hard] ?? 3) + play().cap);
 // the like level where he wants to meet in person, moved by how I play
-const evAt = () => clamp(Math.round(cfg().eventAt * play().date), 15, 100);
+const evAt = () => clamp(Math.round((Number(cfg().eventAt) || 50) * play().date), 15, 100);
 // 📅 meeting in person is not on the table until he likes me most of the way to the event; a Tonight Only room is the exception
 const dateAt = () => Math.round(evAt() * .8);
 const canDate = (p) => !!p.night || p.status === 'story' || p.like >= dateAt();
@@ -860,7 +860,7 @@ const buzz = (d) => (d?.buzz ?? 0) > now(d);
 // the odds for any card, a ranked man's included
 const oddsOf = (c, d) => (c.rank ? clamp(((RANK_LIKE[myTier(d)] ?? .05) + .08 * Math.max(0, fitOf(c, d)) + (buzz(d) ? .03 : 0)) * play().odds, .02, .5) : likeOdds(c, d));
 function likeRoll(c, d, plus = 0) {
-    c.odds0 = clamp(likeOdds(c, d) + plus, .05, .9); c.liked = intoMe(c, d) && Math.random() < c.odds0; c.shown = c.liked && Math.random() < .6;
+    c.odds0 = clamp(oddsOf(c, d) + plus, c.rank ? .02 : .05, .9); c.liked = intoMe(c, d) && Math.random() < c.odds0; c.shown = c.liked && Math.random() < .6;
     if (!c.shown && Math.random() < (c.liked ? .45 : .08 + VIEW_PULL[myTier(d)])) c.viewed = now(d);
     return c;
 }
@@ -2845,7 +2845,7 @@ ${[['ping', '먼저 연락 옴', '본편 답이 온 뒤 가끔 이어진 사람�
 <label class="ft-field"><span data-tip="게시판에서 「새 글 보기」를 누를 때 한 번에 올라오는 글 수">게시판 새 글 수</span><input data-cfg="boardN" type="number" min="3" max="15" value="${clamp(Number(s.boardN) || 6, 3, 15)}"></label>
 <label class="ft-field"><span data-tip="새 글마다 달리는 댓글의 최대 수예요. 내 글에 달리는 댓글도 이걸 따라요. 0이면 댓글 없이 글만 와요">글마다 댓글 수</span><input data-cfg="boardC" type="number" min="0" max="15" value="${bC()}"></label>
 
-<label class="ft-field"><span data-tip="호감도가 이만큼 차면 「직접 만나고 싶어 해요」가 떠요">만남 이벤트 호감도</span><input data-cfg="eventAt" type="number" min="20" max="100" value="${s.eventAt}"></label>
+<label class="ft-field"><span data-tip="호감도가 이만큼 차면 「직접 만나고 싶어 해요」가 떠요. 불장난은 더 빨리, 진지는 더 늦게 떠요">만남 이벤트 호감도</span><input data-cfg="eventAt" type="number" min="20" max="100" value="${s.eventAt}"></label>
 <label class="ft-field col"><span>플링 프롬프트 (영어)</span><textarea data-cfg="prompt" rows="8">${esc(promptOf())}</textarea></label>
 <label class="ft-field col"><span data-tip="플링의 모든 AI 호출 끝에 붙어요. 비워 두면 안 붙어요">추가 지침</span><textarea data-cfg="extra" rows="4" placeholder="비워 두면 안 붙어요">${esc(s.extra)}</textarea></label>
 <button class="ft-quiet" data-act="reset-prompt">프롬프트 기본값으로</button>
