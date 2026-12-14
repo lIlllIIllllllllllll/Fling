@@ -1164,6 +1164,12 @@
 #fate .ft-bidrow { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
 #fate .ft-bid { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border: 1px solid rgb(255 255 255 / .9); border-radius: 99px; background: rgb(255 255 255 / .75); color: var(--ink); font-size: .86em; cursor: pointer; }
 #fate .ft-bid small { opacity: .6; font-weight: 700; }
+/* 🎛 the board's own settings, opened beside my board ID */
+#fate .ft-bidrow { position: relative; }
+#fate .ft-bsetb { position: absolute; top: 0; right: 0; width: 34px; height: 30px; border: 1px solid rgb(255 255 255 / .9); border-radius: 99px; background: rgb(255 255 255 / .75); font-size: .95em; cursor: pointer; }
+#fate .ft-bsetb.on { background: var(--ft-grad); }
+#fate .ft-bset { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border-radius: 18px; background: rgb(255 255 255 / .86); box-shadow: var(--glass-sh); }
+#fate .ft-bset .ft-label { margin: 0; }
 #fate .ft-bidset { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 18px; background: rgb(255 255 255 / .85); }
 #fate .ft-bidset .ft-chip { align-self: flex-start; }
 #fate .ft-bidset small { opacity: .6; font-size: .8em; }
