@@ -1363,3 +1363,6 @@
 
 /* 🆕 an unread post's little N */
 #fate .ft-bN { flex: none; margin-left: 4px; padding: 0 5px; border-radius: 6px; background: var(--pink, #ff4f8b); color: #fff; font-size: .68em; font-weight: 900; font-style: normal; line-height: 1.5; }
+
+/* 🎉 a hard one, won */
+#fate .ft-hardwon { margin-top: -4px; font-size: .85em; font-weight: 800; color: var(--pink, #ff4f8b); }
