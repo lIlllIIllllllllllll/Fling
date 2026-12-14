@@ -1313,7 +1313,7 @@ function review(id, text) {
     (v ? (trOn() ? tr(v, 'en') : toEn(v)) : Promise.resolve('')).then((en) => {
         p.review = { n, t: en || v, v }; for (const k of [...p.tags, p.type].filter(Boolean)) d.taste[k] = (d.taste[k] ?? 0) + (n >= 4 ? 2 : n <= 2 ? -2 : 0);
         p.msgs.push({ sys: true, t: `📝 후기 ${'★'.repeat(n)}${'☆'.repeat(5 - n)}${v ? ` · ${v}` : ''} (상대에겐 안 보여요)` });
-        if (!p.met) { susUp(d, p.alibiEn ? 6 : 12, `${myName()} coming home late without much of an explanation`, '늦게 들어옴'); leaveTrace(d, p); }
+        if (!p.met) { susUp(d, p.alibiEn ? 6 : 12, `${myName()} coming home late without much of an explanation`, '늦게 들어옴'); leaveTrace(d, p); if (sneaking(d) && !knowsOf(p, d) && Math.random() < (d.rel.mode === 'caught' ? .3 : .12)) { const h = LEARN_HOW[Math.floor(Math.random() * LEARN_HOW.length)]; heLearns(d, p, h[0].replace('{who}', relWho(d)), h[1]); } }
         p.afterDate = true; p.met = true; ui.review = ''; ui.stars = 0; save(); setStory(); render(); reply(id, true);
     });
 }
@@ -1607,6 +1607,7 @@ const BFUN = [
     ['advice', '🆘 고민 상담', 'Many posts ask for dating advice, and the comments give blunt, conflicting advice.'],
     ['poll', '📊 밸런스 게임', 'Some posts are polls or would-you-rather questions ("A vs B"), and the comments vote and argue.'],
     ['rate', '💯 얼평', 'Some users post a photo of themselves (described) asking to be rated, and the comments rate them bluntly out of 10.'],
+    ['jadu', '🤫 자두 토크', 'Many posts come from users who are secretly taken (in Korean slang "자두": married or in a relationship, dating on the side): alibis that worked or nearly failed, close calls with a partner checking the phone, guilt, thrill, tips for hiding the app, and other users judging, envying or egging them on.'],
     ['tier', '💎 티어 자랑', 'People brag about, show off or mock Fling tiers: Diamonds flex, Bronzes vent, everyone argues about whether tiers mean anything.'],
 ];
 const bfunLine = () => { const on = BFUN.filter(([k]) => (cfg().bfun ?? []).includes(k) && !(k === 'spicy' && evOn('clean'))); return [on.length ? `What the board is like right now: ${on.map((x) => x[2]).join(' ')}` : '', evLine()].filter(Boolean).join(' '); };
@@ -1981,8 +1982,18 @@ function relMan(p, d) {
     if (!relOn(d) || d.rel.res === 'end') return relOn(d) && d.rel.res === 'end' && knowsOf(p, d) ? ` You know ${myName()} recently broke up with their ${relKind(d)} over Fling.` : '';
     const who = relWho(d), kind = relKind(d), hit = d.rel.caught?.find((c) => c.id === p.id);
     if (d.rel.mode === 'open') return ` You know ${myName()} has a ${kind}, ${who}, and that the two agreed to an open relationship; how you feel about that is up to you.`;
-    if (!knowsOf(p, d)) return '';
-    return ` You know ${myName()} has a ${kind}, ${who}, who does not know about you. How you feel about being the secret is yours: thrilled, jealous, pushy, careful or quietly hurt.${hit ? ` ${who} found out about you (${hit.how}).` : ''}`;
+    const slang = outLang() === 'Korean' ? ' (On Fling, taken people who date on the side are called "자두" in Korean slang; you may use the word.)' : '';
+    if (!knowsOf(p, d)) return ` As far as you know, ${myName()} is single: they have never mentioned anyone, and you have no reason to think otherwise.`;
+    const fresh = (p.learned ?? 0) > 0 ? ` You have only just found out (${p.learnedHow || 'by chance'}) that ${myName()} has a ${kind}, ${who}, and kept it from you: this is on your mind right now, and your next texts react to it as you would — hurt, angry, cold, oddly thrilled, or calling it off.` : '';
+    if (fresh) p.learned -= 1;
+    return ` You know ${myName()} has a ${kind}, ${who}, who does not know about you.${fresh} How you feel about being the secret is yours: thrilled, jealous, pushy, careful or quietly hurt.${hit ? ` ${who} found out about you (${hit.how}).` : ''}${slang}`;
+}
+// a slim line in his room while it matters: how close the partner is to finding out, and whether he thinks I am single
+function relBar(p, d) {
+    if (!relOn(d) || d.rel.mode === 'apart' || d.rel.res === 'end' || p.status === 'gone') return '';
+    if (d.rel.mode === 'open') return `<div class="ft-relbar"><span>🤝 ${esc(relWho(d))}도 아는 사이</span></div>`;
+    const sus = Math.round(d.rel.sus ?? 0), st = d.rel.open ? '들킴' : stageOf(sus)[1], k = knowsOf(p, d);
+    return sus < 25 && !d.rel.open && k ? '' : `<div class="ft-relbar${sus >= 75 || d.rel.open ? ' hot' : ''}"><span>💔 ${esc(relWho(d))} · ${st}</span>${sus >= 25 || d.rel.open ? `<i style="--w:${sus}%"></i>` : ''}<small>${k ? '그도 알아요' : '나를 싱글로 알아요'}</small></div>`;
 }
 // ---------- 💔 the story and Fling: is someone waiting in the story, and how far may Fling reach them ----------
 // kinds and modes: the Korean is shown, the English goes to the AI
@@ -2015,6 +2026,14 @@ function susUp(d, n, why = '', whyKo = '') {
         d.rel.pend = { id: man.id, name: man.name, how };
     }
 }
+// 🎭 both sides fooled: a man who thinks I am single can find out, and then he reacts in his next texts
+function heLearns(d, p, how, howKo) {
+    if (!relOn(d) || knowsOf(p, d) || d.rel.mode === 'open') return;
+    p.knows = true; p.learned = 3; p.learnedHow = how;
+    p.msgs.push({ sys: true, t: `💥 ${nm(p)}님이 내 ${REL_KIND.find((x) => x[0] === d.rel.kind)?.[1] ?? '상대'}가 있는 걸 알게 됐어요 · ${howKo}` });
+    p.unread = (p.unread ?? 0) + 1; toast(`💥 ${nm(p)}님이 내 상대가 있는 걸 알게 됐어요`);
+}
+const LEARN_HOW = [['a call from ' + '{who}' + ' lighting up the phone during the date', '데이트 중 걸려 온 전화'], ['a ring, or the pale line where one usually is', '반지 자국'], ['a photo of the two of them on the lock screen', '잠금화면 사진'], ['a slip of the tongue', '말실수']];
 // a date can leave a trace behind; the chance follows the mode and the chosen amount
 function leaveTrace(d, p) {
     if (!sneaking(d)) return;
@@ -2032,7 +2051,7 @@ function relTurn(d) {
     // the reveal that was set up for this turn has happened
     if (r.pend && r.pendAt != null && turnNo() > r.pendAt) {
         const p = d.people[r.pend.id]; r.caught = [{ id: r.pend.id, name: r.pend.name, how: r.pend.how, at: now(d) }, ...(r.caught ?? [])].slice(0, 6); r.open = true; r.sus = 100;
-        if (p && Math.random() < .5) p.knows = true;
+        if (p && Math.random() < .5) heLearns(d, p, `${relWho(d)} found out and confronted ${myName()} about him`, '내 상대에게 들킨 일로');
         delete r.pend; delete r.pendAt; toast(`💔 ${relWho(d)}에게 들켰어요 · 「본편과의 관계」에서 어떻게 됐는지 고를 수 있어요`); return;
     }
     if (!sneaking(d)) return;
@@ -2264,7 +2283,7 @@ function talkView(d) {
     if (p) {
         const can = p.status !== 'gone' && !locked(d, p.id), live = can && p.status !== 'knock';
         const event = p.ask ? `<div class="ft-event">${p.date?.when ? `<b>📅 ${esc(nm(p))}님과 약속이 잡혔어요</b><p>스토리에 들이면 이야기 속에서 만나요</p>` : `<b>💌 ${esc(nm(p))}님이 직접 만나고 싶어 해요</b><p>스토리에 들이면 약속이 잡히고 이야기 속에 등장해요</p>`}<div><button class="ft-cta" data-act="invite" data-k="${p.id}">스토리에 들이기</button><button class="ft-quiet" data-act="later" data-k="${p.id}">아직은 채팅만</button></div></div>` : '';
-        const menu = ui.menu ? `<div class="ft-menu">${[['prof', '👤 프로필'], ['album', '🖼 앨범'], ['card-keep', '💾 카드 저장'], ['cedit', '✏️ 카드 · 사진 수정'], ...(live && p.status === 'match' && (p.like >= cfg().eventAt || p.date?.when) ? [['invite', '📅 스토리에 들이기']] : []), ...(live && p.status === 'match' && d.royal !== p.id ? [['night', p.night ? '🌙 오늘 밤만 끄기' : '🌙 오늘 밤만']] : []), ...(relOn(d) && d.rel.mode !== 'apart' && d.rel.mode !== 'open' && live ? [['rel-knows', knowsOf(p, d) ? '💔 내 상대를 모르게 하기' : '💔 내 상대를 알게 하기']] : []), ...(p.status === 'story' && !metUp(p) ? [['alone', aloneOf(p) ? '👥 둘만의 만남 끄기' : '👥 둘만 만나기 (본편 캐 빼기)']] : []), ...(p.status === 'story' ? [['review', p.review ? '📝 후기 다시 쓰기' : '📝 데이트 후기']] : []), ...(live && !p.night ? [['royal', d.royal === p.id ? '👑 로얄매칭 풀기' : '👑 로얄매칭']] : []), ['pin', p.pin ? '📌 고정 풀기' : '📌 맨 위에 고정'], ['mute', p.mute ? '🔔 알림 켜기' : '🔕 알림 끄기'], ['pnote', p.noteT ? '✎ 추가 지시 고치기' : '✎ 추가 지시'], ...(p.msgs.length ? [['del', '🗑 골라서 지우기']] : []), ['leave', '🚪 대화방 나가기']].map(([a, l]) => `<button data-act="${a}" data-k="${p.id}">${l}</button>`).join('')}</div>` : '';
+        const menu = ui.menu ? `<div class="ft-menu">${[['prof', '👤 프로필'], ['album', '🖼 앨범'], ['card-keep', '💾 카드 저장'], ['cedit', '✏️ 카드 · 사진 수정'], ...(live && p.status === 'match' && (p.like >= cfg().eventAt || p.date?.when) ? [['invite', '📅 스토리에 들이기']] : []), ...(live && p.status === 'match' && d.royal !== p.id ? [['night', p.night ? '🌙 오늘 밤만 끄기' : '🌙 오늘 밤만']] : []), ...(relOn(d) && d.rel.mode !== 'apart' && d.rel.mode !== 'open' && live ? [['rel-knows', knowsOf(p, d) ? '🎭 싱글인 척으로 되돌리기' : '💔 내 상대가 있다고 알리기']] : []), ...(p.status === 'story' && !metUp(p) ? [['alone', aloneOf(p) ? '👥 둘만의 만남 끄기' : '👥 둘만 만나기 (본편 캐 빼기)']] : []), ...(p.status === 'story' ? [['review', p.review ? '📝 후기 다시 쓰기' : '📝 데이트 후기']] : []), ...(live && !p.night ? [['royal', d.royal === p.id ? '👑 로얄매칭 풀기' : '👑 로얄매칭']] : []), ['pin', p.pin ? '📌 고정 풀기' : '📌 맨 위에 고정'], ['mute', p.mute ? '🔔 알림 켜기' : '🔕 알림 끄기'], ['pnote', p.noteT ? '✎ 추가 지시 고치기' : '✎ 추가 지시'], ...(p.msgs.length ? [['del', '🗑 골라서 지우기']] : []), ['leave', '🚪 대화방 나가기']].map(([a, l]) => `<button data-act="${a}" data-k="${p.id}">${l}</button>`).join('')}</div>` : '';
         // the mission floats at the top right; nothing about it sits in the thread
         const m = p.mission, pill = m && can ? `<button class="ft-pill${m.claimed ? ' wait' : ''}" data-act="m-open" aria-label="미션">🎯<span> ${ruby(m.r)}</span></button>` : '';
         const card = m && can && ui.mOpen ? `<div class="ft-mis"><b>🎯 ${esc(nm(p))}님의 미션</b><p>${esc(sh(m))}</p>${m.claimed ? `<small>다음 메시지와 함께 전해져요. 안 하고 누른 거면 들켜서 호감이 깎여요</small><div><button class="ft-quiet" data-act="m-claim" data-k="${p.id}">완수 취소</button></div>` : `<div><button class="ft-cta" data-act="m-claim" data-k="${p.id}">완수 ${ruby(m.r)}</button><button class="ft-quiet" data-act="m-pass" data-k="${p.id}">패스</button></div>`}</div>` : '';
@@ -2272,7 +2291,7 @@ function talkView(d) {
         const rv = ui.review === p.id ? `<div class="ft-mis my"><b>📝 데이트 후기 · 상대에겐 안 보여요</b><div class="ft-stars">${[1, 2, 3, 4, 5].map((n) => `<button data-act="stars" data-k="${n}">${n <= (ui.stars || 0) ? '★' : '☆'}</button>`).join('')}</div><form class="ft-form" data-act="review-save"><input name="t" placeholder="한 줄 (안 써도 돼요)" autocomplete="off"><button class="ft-cta">남기기</button></form></div>` : '';
         const sub = p.night ? '🌙 오늘 밤만' : d.royal === p.id ? '👑 로얄매칭' : p.status === 'story' ? '📅 스토리에 등장' : p.status === 'gone' ? '나간 사람' : seenKo(p, d) || (p.km != null ? `${p.km}km 근처` : '');
         return { head: `<button class="ft-back" data-act="back" aria-label="뒤로">‹</button><button class="ft-av live" data-act="prof" aria-label="프로필">${pic(p, true, true)}</button><button class="ft-name two" data-act="prof"><b>${esc(nm(p))}</b><small>${sub}</small></button>${pill}<button class="ft-myh${ui.myOpen ? ' on' : ''}" data-act="my" title="♥ 상대의 호감도 · 💗 내 마음"><span class="ft-like">♥ ${p.like}${p.last ? `<small>${p.last > 0 ? '+' : ''}${p.last}</small>` : ''}</span><span>💗 <b data-myv>${p.my ?? 50}</b>${p.myD ? `<small>${p.myD > 0 ? '+' : ''}${p.myD}</small>` : ''}</span></button><button class="ft-mini" data-act="menu" aria-label="메뉴">⋯</button>`,
-            body: `${menu}${card}${mine}${rv}<div class="ft-thread${ui.del ? ' del' : ''}"><div class="ft-hello"><span class="ft-big sm">${pic(p, true)}</span><b>${esc(nm(p))}님과 이어졌어요</b>${fadeLeft(p, d) != null ? `<small class="ft-fade">⏳ ${Math.max(1, Math.ceil(fadeLeft(p, d) / HOUR))}시간 안에 말을 걸지 않으면 사라져요</small>` : ''}<small>${p.msgs.length ? '얼굴을 누르면 프로필이 보여요' : '먼저 말을 걸어 보세요'}</small></div>${bubbles(p.msgs, p)}${busy(p.id) ? typing : ui.del ? '' : again(p, live)}${ui.del ? '' : event}</div>`,
+            body: `${menu}${relBar(p, d)}${card}${mine}${rv}<div class="ft-thread${ui.del ? ' del' : ''}"><div class="ft-hello"><span class="ft-big sm">${pic(p, true)}</span><b>${esc(nm(p))}님과 이어졌어요</b>${fadeLeft(p, d) != null ? `<small class="ft-fade">⏳ ${Math.max(1, Math.ceil(fadeLeft(p, d) / HOUR))}시간 안에 말을 걸지 않으면 사라져요</small>` : ''}<small>${p.msgs.length ? '얼굴을 누르면 프로필이 보여요' : '먼저 말을 걸어 보세요'}</small></div>${bubbles(p.msgs, p)}${busy(p.id) ? typing : ui.del ? '' : again(p, live)}${ui.del ? '' : event}</div>`,
             foot: ui.del ? `<div class="ft-two ft-delbar">${delSpan() ? `<button class="ft-cta" data-act="del-go" data-k="${p.id}">${delSpan()[1] - delSpan()[0] + 1}개 지우기${delSum(p) ? ` · ♥ ${delSum(p) > 0 ? '−' : '+'}${Math.abs(delSum(p))}` : ''}</button>` : '<small>지울 처음과 끝 말풍선을 눌러 주세요</small>'}<button class="ft-quiet" data-act="del-x">취소</button></div>` : !can ? (p.status === 'gone' ? '' : '<p class="ft-sys pad">로얄매칭 중이라 연락할 수 없어요</p>') : p.status === 'knock' ? `<div class="ft-two"><button class="ft-cta" data-act="accept" data-k="${p.id}">받기</button><button class="ft-quiet" data-act="leave" data-k="${p.id}">거절</button></div>` : footOf(p) };
     }
     const all = Object.values(d.people).sort((a, b) => (b.pin ?? 0) - (a.pin ?? 0) || (b.unread ? 1 : 0) - (a.unread ? 1 : 0) || (b.at ?? 0) - (a.at ?? 0));
@@ -2343,7 +2362,7 @@ const cNoteBtn = (x, pid, ci, ri) => (x.me || x.man || x.sex === 'f' ? '' : ` <b
 const manBtn = (x) => (x.man ? ` <button class="ft-reb" data-act="man" data-k="${esc(x.man)}">👤 프로필</button>` : '');
 // ---------- 📋 the board screen: 🔥 Hot · 🆕 New · 🔖 Saved · 🔔, a post opens on its own page, ✏️ writes ----------
 // 말머리: the English goes to the AI, the Korean is the small label on the post
-const BTAGS = [['chat', '잡담', 'small talk'], ['review', '후기', 'a recap of a date or a match'], ['q', '질문', 'a question to the board'], ['help', '고민', 'asking for advice'], ['vent', '빡침', 'a rant'], ['tea', '🍵 티', 'asking whether anyone knows a man'], ['19', '19', 'explicit, adults only']];
+const BTAGS = [['chat', '잡담', 'small talk'], ['review', '후기', 'a recap of a date or a match'], ['q', '질문', 'a question to the board'], ['help', '고민', 'asking for advice'], ['vent', '빡침', 'a rant'], ['tea', '🍵 티', 'asking whether anyone knows a man'], ['jadu', '🤫 자두', 'from someone secretly taken (married or in a relationship) who dates on the side; Korean users call them "자두"'], ['19', '19', 'explicit, adults only']];
 const tagKo = (k) => BTAGS.find((x) => x[0] === k)?.[1] ?? '';
 const tagOf = (v) => (BTAGS.some((x) => x[0] === v) ? v : '');
 // 🪪 my board ID: one handle for everything I write without my name, so I look like everyone else there; changeable any time
@@ -2481,27 +2500,27 @@ function myPicsView(d) {
 }
 // 💔 the section: who waits in the story, how Fling may reach them, where things stand
 function relView(d, top) {
-    const r = relOf(d), s = cfg(), mode = r.mode, sus = Math.round(r.sus ?? 0), st = stageOf(sus);
+    const r = relOf(d), s = cfg(), mode = r.mode, sus = Math.round(r.sus ?? 0), st = stageOf(sus), sneak = r.has && (mode === 'secret' || mode === 'caught');
     const pick = (act, list, on) => `<span class="ft-tags">${list.map(([k, l]) => `<button class="ft-chip${on(k) ? ' on' : ''}" data-act="${act}" data-k="${k}">${l}</button>`).join('')}</span>`;
     const men = Object.values(d.people).filter((p) => p.status !== 'gone' && p.msgs.some((m) => !m.sys));
-    const plans = Object.values(d.people).filter((p) => p.status === 'story' && !metUp(p));
-    const status = r.has && (mode === 'secret' || mode === 'caught') ? `<div class="ft-rel"><div class="ft-relh"><b>${r.res === 'end' ? '💔 헤어짐' : r.open ? '💥 들킴' : st[1]}</b><small>${esc(relWho(d))}의 의심</small><em>${sus}</em></div><div class="ft-sus"><i style="width:${sus}%"></i></div>${(r.why ?? []).length && !r.open ? `<small class="ft-relw">눈치챈 것: ${(r.why ?? []).map((x) => esc(x.ko)).join(' · ')}</small>` : ''}${(r.traces ?? []).length ? `<small class="ft-relw">👀 남은 흔적: ${r.traces.map((t) => `${TRACES.find((x) => x[0] === t.k)?.[1]}(${esc(nm(d.people[t.who]) || '?')})`).join(' · ')}</small>` : ''}${r.pend ? '<small class="ft-relw">⚠️ 다음 본편 답에서 들켜요</small>' : ''}${r.caught?.[0] ? `<small class="ft-relw">💥 ${esc(r.caught[0].name)} 일로 들킴${r.res ? ` · ${REL_RES.find((x) => x[0] === r.res)?.[1] ?? ''}` : ''}</small>` : ''}${r.open ? `<p class="ft-sys">본편에서 어떻게 됐는지 골라 주세요. 그대로 기억돼요</p>${pick('rel-res', REL_RES, () => false)}` : ''}</div>` : '';
-    const alibi = r.has && (mode === 'secret' || mode === 'caught') && plans.length ? `<p class="ft-label" data-tip="상대가 이 핑계를 알고 있어요. 의심이 높으면 확인하려 들어요. 핑계가 있으면 의심이 덜 올라요">🕵️ 데이트 핑계</p>${plans.map((p) => `<label class="ft-field"><span>${esc(nm(p))}${p.date?.when ? ` · ${esc(p.date.v?.when ?? p.date.when)}` : ''}</span><input data-alibi="${p.id}" value="${esc(p.alibi ?? '')}" placeholder="야근, 친구 생일, 헬스…" autocomplete="off"></label>`).join('')}` : '';
-    const knows = r.has && mode !== 'apart' && mode !== 'open' && men.length ? `<p class="ft-label" data-tip="알면 그도 그걸 알고 행동해요: 질투하거나, 조르거나, 비밀을 지켜 주거나">플링 사람들은 내 상대를 알까</p>${men.map((p) => `<button class="ft-line" data-act="rel-knows" data-k="${p.id}"><span>${esc(nm(p))} <small>${p.status === 'story' ? (metUp(p) ? '만난 사이' : '만남 약속') : '대화 중'}</small></span><b>${knowsOf(p, d) ? '알아요' : '몰라요'}</b><i class="ft-sw${knowsOf(p, d) ? ' on' : ''}"></i></button>`).join('')}` : '';
-    const fine = `<details class="ft-relfine"${ui.relFine ? ' open' : ''}><summary data-act="rel-fine">세부 설정</summary>
-${r.has && (mode === 'secret' || mode === 'caught') ? `<p class="ft-label">의심 속도</p>${pick('rel-speed', [['slow', '느리게'], ['normal', '보통'], ['fast', '빠르게']], (k) => r.speed === k)}<p class="ft-label">흔적</p>${pick('rel-trace', [['none', '안 남음'], ['some', '가끔'], ['often', '자주']], (k) => r.trace === k)}` : ''}
-${r.has && mode !== 'apart' && mode !== 'open' ? `<p class="ft-label" data-tip="새로 만나는 사람이 처음부터 내 상대를 알지">플링 사람이 내 상대를 아는지 (기본)</p>${pick('rel-kdef', [['no', '모름'], ['half', '반반'], ['yes', '앎']], (k) => r.kdef === k)}` : ''}
-${!r.has ? `<label class="ft-field"><span data-tip="호감 쌓인 사람이 있으면 가끔 본편의 옆 사람(가족 · 질투할 사람)이 알림을 봐요">폰 검사 연출</span><select data-cfg="peek">${[['off', '끔'], ['some', '가끔'], ['often', '자주']].map(([k, l]) => `<option value="${k}"${s.peek === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}
-${mode === 'apart' && r.has ? '<p class="ft-sys">완전 별개라 둘만 만나기가 항상 켜져 있어요</p>' : `<button class="ft-line" data-act="rel-alone"><span>👥 둘만 만나기 기본</span><b>${s.alone ? '켬' : '끔'}</b><i class="ft-sw${s.alone ? ' on' : ''}"></i></button>`}
-<label class="ft-field"><span data-tip="만나는 장면에서 본편 캐릭터를 얼마나 세게 빼낼지">👥 둘만 만나기 강도</span><select data-cfg="aloneLv">${Object.entries(ALONE_LV).map(([k, l]) => `<option value="${k}"${(s.aloneLv ?? 'firm') === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
-<label class="ft-field"><span data-tip="그 지시가 본편 대화 몇 개 위에 들어갈지. 0이면 답 바로 앞이라 가장 세게 먹혀요">👥 둘만 만나기 깊이</span><input data-cfg="aloneDepth" type="number" min="0" max="10" value="${clamp(Math.round(Number(s.aloneDepth ?? 1)), 0, 10)}"></label></details>`;
-    return { body: `${top('💔 본편과의 관계', '', '본편 이야기에 내 상대가 있으면, 플링 일이 그 사람에게 어떻게 닿을지 정해요')}
-<p class="ft-label">본편에 내 상대</p>${pick('rel-has', [['no', '없음'], ['yes', '있음']], (k) => (k === 'yes') === !!r.has)}
-${r.has ? `<label class="ft-field"><span>누구</span><input data-rel="who" value="${esc(r.who ?? '')}" placeholder="${esc(ctx().name2 ?? '이름')}" autocomplete="off"></label>
-<p class="ft-label">관계</p>${pick('rel-kind', REL_KIND.map(([k, l]) => [k, l]), (k) => r.kind === k)}
-<p class="ft-label">플링과 본편</p><div class="ft-relms">${REL_MODE.map(([k, l, tip]) => `<button class="ft-relm${mode === k ? ' on' : ''}" data-act="rel-mode" data-k="${k}"><b>${l}</b><small>${tip}</small></button>`).join('')}</div>
-${status}${alibi}${knows}` : '<p class="ft-sys">본편에 연인 · 배우자가 있으면 「있음」을 골라 주세요. 의심 · 흔적 · 들킴이 생겨요</p>'}
-${fine}` };
+    // who: one card
+    const who = `<div class="ft-relcard"><div class="ft-relrow"><b>본편에 내 상대</b>${pick('rel-has', [['no', '없음'], ['yes', '있음']], (k) => (k === 'yes') === !!r.has)}</div>${r.has ? `<div class="ft-relrow"><input data-rel="who" value="${esc(r.who ?? '')}" placeholder="${esc(ctx().name2 ?? '이름')}" autocomplete="off" aria-label="누구">${pick('rel-kind', REL_KIND.map(([k, l]) => [k, l]), (k) => r.kind === k)}</div>` : ''}</div>`;
+    // where things stand: a track of the five stages, the gauge, and why
+    const track = REL_STAGE.map(([n, l]) => `<span class="${(r.open ? 100 : sus) >= n ? 'on' : ''}${st[0] === n && !r.open ? ' now' : ''}">${l}</span>`).join('');
+    const status = sneak ? `<div class="ft-relcard ft-relst${sus >= 75 || r.open ? ' hot' : ''}"><div class="ft-relh"><b>${r.res === 'end' ? '💔 헤어짐' : r.open ? '💥 들켰어요' : `${esc(relWho(d))}의 의심`}</b><em>${r.res === 'end' ? '' : sus}</em></div>${r.res === 'end' ? '' : `<div class="ft-sus"><i style="width:${r.open ? 100 : sus}%"></i></div><div class="ft-track">${track}</div>`}
+${(r.why ?? []).length && !r.open && r.res !== 'end' ? `<small class="ft-relw">👁 ${(r.why ?? []).map((x) => esc(x.ko)).join(' · ')}</small>` : ''}${(r.traces ?? []).length ? `<small class="ft-relw">👀 ${r.traces.map((t) => `${TRACES.find((x) => x[0] === t.k)?.[1]} (${esc(nm(d.people[t.who]) || '?')})`).join(' · ')}</small>` : ''}${r.pend ? '<small class="ft-relw warn">⚠️ 다음 본편 답에서 들켜요</small>' : ''}${r.caught?.[0] && !r.open ? `<small class="ft-relw">💥 ${esc(r.caught[0].name)} 일로 들킴 · ${REL_RES.find((x) => x[0] === r.res)?.[1] ?? ''}</small>` : ''}${r.open ? `<small class="ft-relw">💥 ${esc(r.caught?.[0]?.name ?? '')} 일로 들켰어요. 본편에서 어떻게 됐는지 골라 두면 그대로 기억돼요</small>${pick('rel-res', REL_RES, () => false)}` : ''}</div>` : '';
+    // how Fling and the story mix: four tiles, the chosen one explained under them
+    const modes = r.has ? `<p class="ft-label">플링과 본편</p><div class="ft-relms">${REL_MODE.map(([k, l]) => `<button class="ft-relm${mode === k ? ' on' : ''}" data-act="rel-mode" data-k="${k}"><span>${l.split(' ')[0]}</span><b>${l.split(' ').slice(1).join(' ')}</b></button>`).join('')}</div><p class="ft-reldesc">${REL_MODE.find((x) => x[0] === mode)?.[2] ?? ''}</p>` : '';
+    // the men on Fling: does he know, and the excuse for a date that is coming
+    const people = r.has && mode !== 'apart' && mode !== 'open' && men.length ? `<p class="ft-label" data-tip="모르면 그는 나를 싱글로 알아요. 데이트하다 들통나면 그때 알게 되고 바로 반응해요">플링 사람들</p><div class="ft-relcard ft-relmen">${men.map((p) => { const plan = sneak && p.status === 'story' && !metUp(p); return `<div class="ft-relman"><div class="ft-relrow"><span class="ft-av sm">${pic(p, true)}</span><b>${esc(nm(p))}</b><small>${p.status === 'story' ? (metUp(p) ? '만난 사이' : '만남 약속') : '대화 중'}</small><button class="ft-chip${knowsOf(p, d) ? ' on' : ''}" data-act="rel-knows" data-k="${p.id}">${knowsOf(p, d) ? '내 상대를 앎' : '싱글로 앎'}</button></div>${plan ? `<input data-alibi="${p.id}" value="${esc(p.alibi ?? '')}" placeholder="🕵️ ${esc(relWho(d))}에게 댈 핑계 (야근, 친구 생일…)" autocomplete="off">` : ''}</div>`; }).join('')}</div>` : '';
+    const fine = `<details class="ft-relfine"${ui.relFine ? ' open' : ''}><summary data-act="rel-fine">세부 설정</summary><div class="ft-relcard">
+${sneak ? `<div class="ft-relrow"><b>의심 속도</b>${pick('rel-speed', [['slow', '느리게'], ['normal', '보통'], ['fast', '빠르게']], (k) => r.speed === k)}</div><div class="ft-relrow"><b>흔적</b>${pick('rel-trace', [['none', '안 남음'], ['some', '가끔'], ['often', '자주']], (k) => r.trace === k)}</div>` : ''}
+${r.has && mode !== 'apart' && mode !== 'open' ? `<div class="ft-relrow"><b data-tip="새로 만나는 사람이 처음부터 내 상대를 알지">새 사람이 아는지</b>${pick('rel-kdef', [['no', '모름'], ['half', '반반'], ['yes', '앎']], (k) => r.kdef === k)}</div>` : ''}
+${!r.has ? `<div class="ft-relrow"><b data-tip="호감 쌓인 사람이 있으면 가끔 본편의 옆 사람(가족 · 질투할 사람)이 알림을 봐요">폰 검사 연출</b>${pick('rel-peek', [['off', '끔'], ['some', '가끔'], ['often', '자주']], (k) => (s.peek ?? 'some') === k)}</div>` : ''}
+<div class="ft-relrow"><b>👥 둘만 만나기</b>${mode === 'apart' && r.has ? '<small>완전 별개라 항상 켜짐</small>' : pick('rel-alone', [['0', '끔'], ['1', '켬']], (k) => (k === '1') === !!s.alone)}</div>
+<div class="ft-relrow"><b data-tip="만나는 장면에서 본편 캐릭터를 얼마나 세게 빼낼지">강도</b>${pick('rel-alv', Object.entries(ALONE_LV), (k) => (s.aloneLv ?? 'firm') === k)}</div>
+<div class="ft-relrow"><b data-tip="본편 대화 몇 개 위에 들어갈지. 0이면 답 바로 앞이라 가장 세게 먹혀요">깊이</b><input data-cfg="aloneDepth" type="number" min="0" max="10" value="${clamp(Math.round(Number(s.aloneDepth ?? 1)), 0, 10)}"></div></div></details>`;
+    return { body: `${top('💔 본편과의 관계', '', '본편 이야기에 내 상대가 있으면, 플링 일이 그 사람에게 어떻게 닿을지 정해요')}${who}${status}${modes}${people}${r.has ? '' : '<p class="ft-sys">본편에 연인 · 배우자가 있으면 「있음」을 골라 주세요. 의심 · 흔적 · 들킴이 생겨요</p>'}${fine}` };
 }
 function meView(d) {
     const s = cfg(), c = ctx(), top = (t, sub = '', tip = '') => `<div class="ft-sub"><button class="ft-back" data-act="edit" data-k="" aria-label="뒤로">‹</button><b${tip ? ` data-tip="${esc(tip)}"` : ''}>${t}</b><small>${sub}</small></div>`;
@@ -2895,7 +2914,9 @@ function onClick(e) {
     else if (act === 'rel-trace') { relOf(d).trace = k; save(); }
     else if (act === 'rel-kdef') { relOf(d).kdef = k; save(); }
     else if (act === 'rel-fine') { e.preventDefault(); ui.relFine = !ui.relFine; }
-    else if (act === 'rel-alone') { const s = cfg(); s.alone = !s.alone; saveCfg(); setStory(); }
+    else if (act === 'rel-alone') { const s = cfg(); s.alone = k ? k === '1' : !s.alone; saveCfg(); setStory(); }
+    else if (act === 'rel-alv') { cfg().aloneLv = k; saveCfg(); setStory(); }
+    else if (act === 'rel-peek') { cfg().peek = k; saveCfg(); }
     else if (act === 'rel-knows' && d?.people?.[k]) { const p = d.people[k]; ui.menu = false; p.knows = !knowsOf(p, d); save(); toast(p.knows ? `💔 ${nm(p)}님이 내 상대를 알아요` : `${nm(p)}님은 내 상대를 몰라요`); }
     else if (act === 'rel-res') { const r = relOf(d); r.res = k; r.open = false; if (k === 'forgive') r.sus = 55; else if (k === 'hide') r.sus = 65; else if (k === 'open') { r.mode = 'open'; r.sus = 0; } else if (k === 'end') r.sus = 0; r.why = []; r.traces = []; save(); setStory(); }
     else if (act === 'alone' && d?.people?.[k]) { const p = d.people[k]; ui.menu = false; p.alone = !aloneOf(p); save(); setStory(); toast(p.alone ? `👥 ${nm(p)}님과의 만남엔 본편 캐릭터가 안 끼어들어요` : `본편 캐릭터가 다시 끼어들 수 있어요`); }
