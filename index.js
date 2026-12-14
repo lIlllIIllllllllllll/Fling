@@ -242,6 +242,9 @@ function tick(d, a, b) { if (d && cfg().clock !== 'real') d.clock = now(d) + Mat
 function stamp(d) { const t = now(d); for (const list of [...Object.values(d.people ?? {}).map((x) => x.msgs), ...Object.values(d.notes ?? {}).map((x) => x.msgs), d.surf?.msgs]) for (const m of list ?? []) m.w ??= t; }
 const durEn = (ms) => { const m = Math.round(ms / MIN); return m < 60 ? `${m} minutes` : m < 1440 ? `${Math.round(m / 60)} hours` : `${Math.round(m / 1440)} days`; };
 const durKo = (ms) => { const m = Math.round(ms / MIN); return m < 1 ? '방금' : m < 60 ? `${m}분` : m < 1440 ? `${Math.floor(m / 60)}시간` : `${Math.floor(m / 1440)}일`; };
+// 🕒 every AI call knows what time it is on Fling, so a 3 a.m. text reads like one
+const partEn = (h) => (h < 5 ? 'the middle of the night' : h < 9 ? 'early morning' : h < 12 ? 'morning' : h < 14 ? 'around lunch' : h < 18 ? 'afternoon' : h < 22 ? 'evening' : 'late at night');
+const timeLine = () => { const x = new Date(now(data(false))), h = x.getHours(); return `The time right now on Fling: ${h % 12 || 12}:${String(x.getMinutes()).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}, ${partEn(h)}. People text, sleep, work and go out by it, and say so when it matters (a late-night text reads differently from a lunch-break one); never mention the time for no reason.`; };
 const clockKo = (t) => { const x = new Date(t), h = x.getHours(); return `${h < 12 ? '오전' : '오후'} ${h % 12 || 12}:${String(x.getMinutes()).padStart(2, '0')}`; };
 // when he was last on Fling, as his status line shows it
 function seenKo(p, d) {
@@ -291,7 +294,7 @@ const NOTE_TAB = { meet: '만나기', talk: '대화', surf: '서핑', board: '�
 const noteFor = (cat, p) => { const n = cfg().notes ?? {}, a = n[cat]?.en || n[cat]?.t, b = p?.noteEn || p?.noteT; return [a ? `Extra instructions from the user for this part of Fling: ${a}` : '', b ? `Extra instructions from the user about ${p.name}: ${b}` : ''].filter(Boolean).join('\n'); };
 async function ask(sys, prompt, more = '') {
     const c = ctx(), pid = cfg().aux, svc = c.ConnectionManagerRequestService; ownCall++;
-    sys = veil([sys, TIER_NOTE, (TONES[cfg().tone] ?? TONES.normal)[1], heatLine(), String(cfg().extra ?? '').trim(), more].filter(Boolean).join('\n')); prompt = veil(prompt);
+    sys = veil([sys, TIER_NOTE, timeLine(), (TONES[cfg().tone] ?? TONES.normal)[1], heatLine(), String(cfg().extra ?? '').trim(), more].filter(Boolean).join('\n')); prompt = veil(prompt);
     const ac = new AbortController(); let stop; const halt = new Promise((_, no) => { stop = () => { ac.abort(); no(new Error(STOP)); }; }); stoppers.add(stop); halt.catch(() => {});
     if (ui.open) render();
     try {
@@ -1703,7 +1706,8 @@ function bubbles(msgs, p, job = p ? p.id : 'surf') {
         const sel = pickOn ? ` data-del="${i}"` : '', on = span && i >= span[0] && i <= span[1] ? ' pick' : '';
         if (m.sys || m.kind === 'skip') { out += `<p class="ft-sys${on}"${sel}>${esc(m.sys ? m.t : sh(m))}</p>`; return; }
         const nx = msgs[i + 1], last = !nx || nx.sys || nx.kind === 'skip' || !!nx.me !== !!m.me;
-        out += `<div class="ft-msg${m.me ? ' me' : ''}${last ? ' last' : ''}${on}"${sel}>${m.me ? '' : last ? `<span class="ft-av sm">${p ? pic(p, true) : anon}</span>` : '<span class="ft-av-gap"></span>'}${body(m, p, i)}</div>`;
+        const tm = last && m.w ? `<small class="ft-time">${clockKo(m.w)}</small>` : '';
+        out += `<div class="ft-msg${m.me ? ' me' : ''}${last ? ' last' : ''}${on}"${sel}>${m.me ? tm : last ? `<span class="ft-av sm">${p ? pic(p, true) : anon}</span>` : '<span class="ft-av-gap"></span>'}${body(m, p, i)}${m.me ? '' : tm}</div>`;
     });
     const lm = msgs.filter((m) => !m.sys).at(-1);
     return lm?.me && lm.kind !== 'skip' ? `${out}<p class="ft-read">${busy(job) ? '읽음' : '전송됨'}</p>` : out;
@@ -1993,7 +1997,7 @@ function render() {
     const v = first || ce || (wide && ui.view === 'talk') || v0.head || !TITLE[ui.view] || (ui.view === 'me' && ui.edit) ? v0 : { ...v0, body: `<h2 class="ft-title">${TITLE[ui.view]}</h2>${v0.body}` };
     const head = v.head ?? `<span class="ft-logo">fling<svg viewBox="0 0 34 20" aria-hidden="true"><path d="M1 14c6 0 7-10 13-10 5 0 5 7 1 7-4 0-3-8 4-8 6 0 8 9 14 9"/></svg><small class="ft-clock">${clockKo(now(d))}</small></span>${likers(d).length && !d.royal ? `<button class="ft-likes${ui.view === 'likes' ? ' on' : ''}" data-act="view" data-k="likes" aria-label="나를 좋아한 사람">💗 ${likers(d).length}</button>` : ''}${NOTE_TAB[ui.view] ? `<button class="ft-mini ft-pen${cfg().notes?.[ui.view]?.t ? ' on' : ''}" data-act="inote" data-k="${ui.view}" title="${NOTE_TAB[ui.view]} 추가 지시" aria-label="${NOTE_TAB[ui.view]} 추가 지시">✎</button>` : ''}${stoppers.size ? '<button class="ft-stop" data-act="stop" title="생성 중지" aria-label="생성 중지">■ 중지</button>' : ''}<button class="ft-ruby${ui.view === 'ruby' ? ' on' : ''}" data-act="view" data-k="ruby" aria-label="루비 ${d.rubies}개">${ruby(d.rubies)}</button>`;
     const ICON = { meet: '<path d="M12 21s-7-4.6-7-10.2A4.2 4.2 0 0 1 12 8a4.2 4.2 0 0 1 7 2.8C19 16.4 12 21 12 21z"/>', talk: '<path d="M4 5h16v11H10l-6 4z"/>', surf: '<path d="M2 9c3-3 5 3 8 0s5 3 8 0 3 0 4 0M2 15c3-3 5 3 8 0s5 3 8 0 3 0 4 0"/>', board: '<path d="M5 4h14v16H5zM9 9h6M9 13h6"/>', me: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/>' };
-    const nav = v.head && !wide ? '' : `<nav>${wide ? '<span class="ft-logo">fling</span>' : ''}${[['meet', '만나기'], ['talk', '대화'], ['surf', '서핑'], ['board', '게시판'], ['me', '나']].map(([k, l]) => `<button class="${ui.view === k || (k === 'board' && (ui.view === 'inbox' || ui.view === 'note')) ? 'on' : ''}" data-act="view" data-k="${k}" data-lbl="${l}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>${l}${(k === 'talk' && unreadAll()) || (k === 'board' && noteUnread(d)) || (k === 'surf' && d.surf?.unread) ? '<i class="ft-dot"></i>' : ''}</button>`).join('')}${wide ? navSide(d) : ''}</nav>`;
+    const nav = v.head && !wide ? '' : `<nav>${wide ? `<span class="ft-logo">fling<small class="ft-clock">${clockKo(now(d))}</small></span>` : ''}${[['meet', '만나기'], ['talk', '대화'], ['surf', '서핑'], ['board', '게시판'], ['me', '나']].map(([k, l]) => `<button class="${ui.view === k || (k === 'board' && (ui.view === 'inbox' || ui.view === 'note')) ? 'on' : ''}" data-act="view" data-k="${k}" data-lbl="${l}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>${l}${(k === 'talk' && unreadAll()) || (k === 'board' && noteUnread(d)) || (k === 'surf' && d.surf?.unread) ? '<i class="ft-dot"></i>' : ''}</button>`).join('')}${wide ? navSide(d) : ''}</nav>`;
     const keep = !!document.activeElement?.closest?.('#fate .ft-send');
     // what is being typed survives a redraw (an answer arriving, a menu opening): the message draft, and the field the cursor is in
     const where = [ui.view, ui.who, ui.note, ui.edit, ui.attach, ui.inote, ui.post, ui.cedit].join('|'), draftOf = () => box.querySelector('form[data-act="send"] input, form[data-act="post"] input:not([type="file"])');

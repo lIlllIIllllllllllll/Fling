@@ -370,7 +370,7 @@
 #fate .ft-line.wishes .ft-chips { gap: 6px; }
 #fate .ft-line.wishes .ft-chip { padding: 5px 11px; font-size: .86em; }
 #fate .ft-time { text-align: center; font-size: .72em; opacity: .45; margin: 10px 0 4px; letter-spacing: .3px; }
-#fate .ft-clock { margin-left: 8px; font-size: .42em; font-weight: 700; letter-spacing: 0; opacity: .55; align-self: center; }
+#fate .ft-clock { margin-left: 8px; font-size: .46em; font-weight: 700; letter-spacing: 0; opacity: .7; align-self: center; white-space: nowrap; }
 #fate .ft-row.note { padding: 8px 12px; border-style: dashed; }
 #fate .ft-row.note .ft-dot { left: 40px; }
 #fate .ft-row.note.on { border-style: solid; border-color: var(--pink, #ff5c8a); }
@@ -800,6 +800,8 @@
 @media (max-width: 1050px) {
     #fate.wide nav { width: 78px; padding: 14px 8px; align-items: stretch; }
     #fate.wide nav .ft-logo { padding: 4px 0 14px; font-size: 20px; justify-content: center; }
+    #fate.wide nav .ft-logo { flex-direction: column; }
+    #fate.wide nav .ft-logo .ft-clock { margin: 2px 0 0; font-size: .5em; }
     #fate.wide nav button { font-size: 0; justify-content: center; padding: 13px 0; position: relative; }
     #fate.wide nav .ft-dot { position: absolute; top: 8px; right: 14px; margin: 0; }
     #fate.wide header { padding-left: 20px; padding-right: 20px; }
@@ -1099,3 +1101,6 @@
 #fate .ft-him .ft-rank { justify-content: flex-start; }
 #fate .ft-him small { font-size: .8em; opacity: .75; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #fate .ft-him .ft-cta { flex: none; padding: 6px 12px; font-size: .8em; }
+
+#fate .ft-time { flex: none; align-self: flex-end; font-size: .66em; opacity: .5; white-space: nowrap; padding-bottom: 2px; }
+#fate.wide nav .ft-logo .ft-clock { font-size: .45em; }
