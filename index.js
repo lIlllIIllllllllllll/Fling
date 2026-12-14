@@ -748,6 +748,8 @@ function cardPic(id, url) {
     const d = data(); if (!d) return;
     for (const c of cardsOf(d, id)) { if (url) c.img = url; else delete c.img; delete c.faces; mark(c, 'img'); }
     save(); render();
+    // what the new photo shows becomes his looks, so his texts and selfies match the picture
+    if (url) { const cid = here(); see(url).then((v) => { if (!v || here() !== cid) return; for (const c of cardsOf(d, id)) if (c.img === url) { c.sheet = { ...(c.sheet ?? {}), appearance: cut(v, 600) }; c.picSeen = cut(v, 600); } save(); }); }
 }
 function cardEditView(c, d) {
     const pf = banPicOf(c), bf = banBotOf(c);
@@ -1006,7 +1008,7 @@ JSON: ${p.botFile ? `{"job":"his job in a few words, in ${outLang()}","bio":"the
 }
 
 // ---------- 👀 seeing photos: a real photo that goes up is looked at once through SillyTavern's image captioning, so the AI knows what it really shows ----------
-const SEE_ASK = 'This photo is being shared on a dating app. In two or three plain English sentences, say what it actually shows: the looks of each person in it (hair, face, build, skin), clothes, expression and pose, the place, the light and the mood. Describe only what is visible: no names, no guesses about who it is, no opinions.';
+const SEE_ASK = 'This photo is being shared on a dating app. In two or three plain English sentences, say what it actually shows: the looks of each person in it (hair, face, build, skin), clothes, expression and pose, the place, the light and the mood, and any readable text in it. If it is a selfie or a mirror shot, say so. Describe only what is visible: no names, no guesses about who it is, no opinions.';
 const seeOn = () => cfg().see !== false;
 const seeing = new Map();
 // SillyTavern's captioning needs a multimodal API picked in its Image Captioning settings; without one Fling does not even try
@@ -1020,8 +1022,8 @@ function see(url) {
     if (!seeReady()) { seeFail('연결된 멀티모달 없음'); return Promise.resolve(''); }
     if (!seeing.has(url)) seeing.set(url, (async () => {
         try {
-            const [{ getMultimodalCaption }, blob] = await Promise.all([import('/scripts/extensions/shared.js'), fetch(url).then((r) => r.blob())]);
-            const b64 = await new Promise((ok, no) => { const f = new FileReader(); f.onload = () => ok(String(f.result)); f.onerror = no; f.readAsDataURL(blob); });
+            const [{ getMultimodalCaption }, blob] = await Promise.all([import('/scripts/extensions/shared.js'), fetch(url).then((r) => { if (!r.ok) throw new Error(`사진을 못 불러옴 ${r.status}`); return r.blob(); })]);
+            const b64 = await smallPic(blob, 1024, 0.85, 'image/jpeg').catch(() => new Promise((ok, no) => { const f = new FileReader(); f.onload = () => ok(String(f.result)); f.onerror = no; f.readAsDataURL(blob); }));
             const got = String(await getMultimodalCaption(b64, SEE_ASK) ?? '').trim();
             // a refusal ("I'm sorry, I can't…") is not a look at the photo
             if (!got || refused(got)) { seeing.delete(url); seeFail(got ? '모델이 이 사진 설명을 거절함' : '빈 답'); return ''; }
@@ -3154,11 +3156,17 @@ async function addMine(f) {
     const ref = await refText(), descEn = /[가-힣]/.test(desc) ? await toEn(desc.slice(0, 2000)) : '';
     d.mine.push({ name: name.slice(0, 24), desc: desc.slice(0, 2000), ...(descEn ? { descEn } : {}), avatar, ...(look ? { look } : {}), ...(ref ? { ref } : {}) }); save(); makeOwn(`m:${d.mine.length - 1}`);
 }
-// the picture is shrunk and kept in SillyTavern's own image folder, so the chat stays small
+// a picture as a small data URL: the longest side at most `side`, webp (jpeg where the browser cannot make webp), phone photos the right way up
+async function smallPic(src, side = 768, q = 0.72, type = 'image/webp') {
+    let img; try { img = await createImageBitmap(src, { imageOrientation: 'from-image' }); } catch (e) { throw new Error('이 사진 형식은 못 읽어요 (jpg · png · webp로 올려 주세요)'); }
+    const k = Math.min(1, side / Math.max(img.width, img.height)), cv = document.createElement('canvas');
+    cv.width = Math.max(1, Math.round(img.width * k)); cv.height = Math.max(1, Math.round(img.height * k)); cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); img.close?.();
+    let url = cv.toDataURL(type, q); if (!url.startsWith(`data:${type}`)) url = cv.toDataURL('image/jpeg', q);
+    return url;
+}
+// the picture is shrunk to a light webp and kept in SillyTavern's own image folder, so the chat stays small
 async function upPic(file, tag = 'mine') {
-    const img = await createImageBitmap(file), k = Math.min(1, 832 / img.width), cv = document.createElement('canvas');
-    cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k); cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
-    const url = cv.toDataURL('image/webp', 0.86), format = url.startsWith('data:image/webp') ? 'webp' : 'png';
+    const url = await smallPic(file), format = url.startsWith('data:image/webp') ? 'webp' : 'jpg';
     const r = await fetch('/api/images/upload', { method: 'POST', headers: ctx().getRequestHeaders(), body: JSON.stringify({ image: url.split(',')[1], format, ch_name: 'fate', filename: `${tag}-${Date.now()}-${Math.floor(Math.random() * 1e4)}` }) });
     if (!r.ok) throw new Error(`${r.status}`);
     const path = String((await r.json())?.path ?? '').replace(/\\/g, '/').replace(/^\/+/, ''); if (!path) throw new Error('경로 없음');
@@ -3242,7 +3250,11 @@ function mount() {
     const menu = $('extensionsMenu');
     if (menu && !$('fate-open')) { menu.insertAdjacentHTML('beforeend', '<div id="fate-open" class="list-group-item flex-container flexGap5 interactable" tabindex="0"><div class="fa-solid fa-heart extensionsMenuExtensionButton"></div><span>플링</span></div>'); $('fate-open').addEventListener('click', () => toggle(true)); }
 }
-function toggle(on = !ui.open) { ui.open = on; render(); if (on && ui.view === 'meet') { const d = data(false); if (d?.judge && d.midDay !== dayOf(d)) later0(midCard); } if (on) mend().then((c) => c && render()).then(koCatchUp).then((c) => c && render()).catch(() => {}); }
+function seeMyPics() {
+    const d = data(false); if (!d || !seeOn() || !seeReady()) return; const cid = here();
+    for (const x of d.me?.pics ?? []) if (x.img && !x.seen) see(x.img).then((v) => { if (v && here() === cid) { x.seen = v; save(); } });
+}
+function toggle(on = !ui.open) { ui.open = on; render(); if (on) seeMyPics(); if (on && ui.view === 'meet') { const d = data(false); if (d?.judge && d.midDay !== dayOf(d)) later0(midCard); } if (on) mend().then((c) => c && render()).then(koCatchUp).then((c) => c && render()).catch(() => {}); }
 
 (function init() {
     const { eventSource, event_types } = ctx();
