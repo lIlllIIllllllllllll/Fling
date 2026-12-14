@@ -1089,7 +1089,6 @@
 /* ■ stop while generating; 🗑 ✕ deleting board posts, comments and replies */
 #fate .ft-stop { flex: none; font-size: .8em; font-weight: 800; padding: 5px 11px; border-radius: 99px; background: #2b1d2f; color: #fff; border: 1.5px solid rgb(255 255 255 / .5); animation: ft-stop-blink 1.2s ease-in-out infinite; }
 @keyframes ft-stop-blink { 50% { opacity: .65; } }
-#fate .ft-yn .ft-bdel { margin-left: auto; padding: 4px 9px; }
 #fate .ft-cdel { font-size: .72em; color: var(--sub); opacity: .55; padding: 0 4px; margin-left: 2px; background: none; border: 0; }
 #fate .ft-cdel:hover { opacity: 1; color: var(--red); }
 
@@ -1251,8 +1250,6 @@
 #fate .ft-bcref button { position: absolute; right: 6px; top: 6px; border: 0; background: none; cursor: pointer; }
 #fate .ft-bcpoll { display: flex; flex-direction: column; gap: 6px; }
 #fate .ft-bcpoll > div { display: flex; gap: 6px; }
-#fate .ft-bcfoot { padding: 10px 14px 14px; }
-#fate .ft-bcfoot .ft-cta { width: 100%; }
 #fate .ft-poll { display: flex; flex-direction: column; gap: 5px; }
 #fate .ft-pollb { padding: 8px 12px; border: 1.5px solid rgb(255 92 147 / .4); border-radius: 12px; background: rgb(255 255 255 / .8); color: var(--ink); font-weight: 700; text-align: left; cursor: pointer; }
 #fate .ft-pollr { position: relative; display: flex; justify-content: space-between; padding: 7px 12px; border-radius: 12px; overflow: hidden; background: rgb(255 255 255 / .6); font-size: .9em; }
