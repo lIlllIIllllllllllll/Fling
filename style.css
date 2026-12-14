@@ -1294,3 +1294,8 @@
 #fate .ft-relw { opacity: .75; font-size: .82em; }
 #fate .ft-relfine { margin-top: 12px; }
 #fate .ft-relfine summary { cursor: pointer; font-weight: 800; opacity: .7; padding: 6px 0; }
+#fate .ft-relms { display: flex; flex-direction: column; gap: 6px; margin-bottom: 6px; }
+#fate .ft-relm { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 14px; border: 1.5px solid transparent; border-radius: 16px; background: rgb(255 255 255 / .8); color: var(--ink); text-align: left; cursor: pointer; }
+#fate .ft-relm b { font-size: .98em; }
+#fate .ft-relm small { opacity: .6; font-size: .8em; }
+#fate .ft-relm.on { border-color: var(--pink); background: #fff; box-shadow: 0 6px 16px -10px rgb(255 60 120 / .7); }
