@@ -184,7 +184,7 @@ const OLD_PROMPTS = [`Texting style on Fling:
 - He leads as often as he follows: asks, teases, suggests, makes a move.
 - He stays inside what a stranger on a dating app could know.`, 'Texting style on Fling:\n- Fling is an adults-only dating app and nobody is here to be polite. People flirt openly, tease, push, brag, test each other; some want a fling tonight, some want attention or money, a few want something real.\n- He is a person with his own day, wants and moods. He does not exist to please the user and is not easily won.\n- Short, natural texts, the way people really type: slang, bluntness, innuendo where it suits him. No narration, no actions in asterisks.\n- He leads as often as he follows: makes a move, dares, changes the subject, sometimes replies late or dryly.\n- He stays inside what a stranger on a dating app could know.', 'Texting style on Fling:\n- He is a person with his own day, work and moods. He does not exist to please the user and is not easily won.\n- Short, natural texts, the way people really type. No narration, no actions in asterisks.\n- He leads as often as he follows: asks, teases, changes the subject, sometimes replies late or dryly.\n- He stays inside what a stranger on a dating app could know.'];
 // an empty prompt means "the default", so a better default reaches everyone who never changed it
-const DEFAULTS = { orient: false, boardN: 8, boardC: 8, cmtOpen: false, alone: false, aloneLv: 'firm', aloneDepth: 1, bfun: [], hotCut: 40, jaduCmt: true, origin: '', aux: '', lang: '한국어', tone: 'normal', extra: '', tr: 'off', chatN: 6, prompt: '', peek: 'some', ping: true, leave: true, welcome: false, botsOnly: false, eventAt: 50, place: 'center', clock: 'app', font: '', fontName: '', useCard: true, heat: 5, autopic: false, see: true, crossed: false, solo: false, judgeLv: 'normal', mood: {} };
+const DEFAULTS = { orient: false, boardN: 8, boardC: 8, cmtOpen: false, alone: false, aloneLv: 'firm', aloneDepth: 1, bfun: [], hideDate: true, hotCut: 40, jaduCmt: true, origin: '', aux: '', lang: '한국어', tone: 'normal', extra: '', tr: 'off', chatN: 6, prompt: '', peek: 'some', ping: true, leave: true, welcome: false, botsOnly: false, eventAt: 50, place: 'center', clock: 'app', font: '', fontName: '', useCard: true, heat: 5, autopic: false, see: true, crossed: false, solo: false, judgeLv: 'normal', mood: {} };
 const MOOD0 = { fwd: 'normal', hard: 'normal', len: 'normal', speech: 'auto', emoji: 'some', swear: 'some' };
 const PEEK = { off: 0, some: .06, often: .18 };
 // a phone check needs someone worth hiding, and after one it stays quiet for a while
@@ -1110,7 +1110,8 @@ ${p.my != null ? `How into you ${u} is right now: ${p.my}/100${p.myD ? ` — ${p
 }
 // a man who is in the story reads its latest turns, so his texts follow what really happened when they met
 function storySeen(p) {
-    const n = clamp(Number(cfg().chatN) || 0, 0, 8), last = n ? (ctx().chat ?? []).filter((m) => !m.is_system).slice(-n).map((m) => `${m.name}: ${cut(m.mes, 400)}`) : [];
+    const n = clamp(Number(cfg().chatN) || 0, 0, 8), mine = (i) => Array.isArray(p.hid) && i >= p.hid[0] && i <= p.hid[1];
+    const last = n ? (ctx().chat ?? []).filter((m, i) => !m.is_system || mine(i)).slice(-n).map((m) => `${m.name}: ${cut(m.mes, 400)}`) : [];
     return last.length ? `\nWhat has been happening around ${ctx().name1} lately (the story, latest last). You know only the parts you were present for or were told about; if you appear in it, that is what happened between you two in person, and your texts follow from it:\n${veil(last.join('\n'))}` : '';
 }
 async function reply(id, nudge = false, wantMission = false) {
@@ -1330,6 +1331,7 @@ function review(id, text) {
         p.review = { n, t: en || v, v }; for (const k of [...p.tags, p.type].filter(Boolean)) d.taste[k] = (d.taste[k] ?? 0) + (n >= 4 ? 2 : n <= 2 ? -2 : 0);
         p.msgs.push({ sys: true, t: `📝 후기 ${'★'.repeat(n)}${'☆'.repeat(5 - n)}${v ? ` · ${v}` : ''} (상대에겐 안 보여요)` });
         if (!p.met) { susUp(d, p.alibiEn ? 6 : 12, `${myName()} coming home late without much of an explanation`, '늦게 들어옴'); leaveTrace(d, p); if (sneaking(d) && !knowsOf(p, d) && Math.random() < (d.rel.mode === 'caught' ? .3 : .12)) { const h = LEARN_HOW[Math.floor(Math.random() * LEARN_HOW.length)]; heLearns(d, p, h[0].replace('{who}', relWho(d)), h[1]); } }
+        if (!p.met) hideDate(d, p);
         p.afterDate = true; p.met = true; ui.review = ''; ui.stars = 0; save(); setStory(); render(); reply(id, true);
     });
 }
@@ -2020,7 +2022,7 @@ async function invite(id) {
     p.ask = false; render();
     try {
         await detail(id); still(cid); stillHim(d, p);
-        if (p.date?.when) { const when = await tr(p.date.when) || p.date.when, where = await tr(p.date.where) || p.date.where; still(cid); stillHim(d, p); p.status = 'story'; p.msgs.push({ sys: true, t: `📅 ${when}${where ? ` · ${where}` : ''}` }, { sys: true, t: aloneOf(p) ? `${STORY_HOW}. 👥 둘만 만나기라 본편 캐릭터는 이 만남에 안 끼어들어요` : STORY_HOW }); toast(`${nm(p)}님이 스토리에 들어와요`); done(id, job); save(); setStory(); return render(); }
+        if (p.date?.when) { const when = await tr(p.date.when) || p.date.when, where = await tr(p.date.where) || p.date.where; still(cid); stillHim(d, p); p.status = 'story'; p.storyAt = (ctx().chat ?? []).length; p.msgs.push({ sys: true, t: `📅 ${when}${where ? ` · ${where}` : ''}` }, { sys: true, t: aloneOf(p) ? `${STORY_HOW}. 👥 둘만 만나기라 본편 캐릭터는 이 만남에 안 끼어들어요` : STORY_HOW }); toast(`${nm(p)}님이 스토리에 들어와요`); done(id, job); save(); setStory(); return render(); }
         const res = await ask('You plan a first date inside a story world. Answer with JSON only, no other text.', `[Story world]
 ${worldText()}
 [/Story world]
@@ -2035,7 +2037,7 @@ JSON: {"when":"the time, in ${outLang()}","where":"the place, in ${outLang()}","
         still(cid); stillHim(d, p); const o = jsonOf(res); if (!o?.when || !o?.where) throw new Error('약속을 못 잡았어요');
         const when = String(o.when).slice(0, 60), where = String(o.where).slice(0, 80);
         p.date = { when, where, plan: String(o.plan ?? '').slice(0, 400) };
-        p.status = 'story'; if (o.text) p.msgs.push(await seen(String(o.text).slice(0, 6000))); later0(() => remember(id));
+        p.status = 'story'; p.storyAt = (ctx().chat ?? []).length; if (o.text) p.msgs.push(await seen(String(o.text).slice(0, 6000))); later0(() => remember(id));
         p.msgs.push({ sys: true, t: `📅 ${await tr(when) || when} · ${await tr(where) || where}` }, { sys: true, t: aloneOf(p) ? `${STORY_HOW}. 👥 둘만 만나기라 본편 캐릭터는 이 만남에 안 끼어들어요` : STORY_HOW });
         toast(`${nm(p)}님이 스토리에 들어와요`);
     } catch (e) { p.ask = true; if (e?.message !== LEFT) toast(`${e?.message ?? e}. 다시 눌러 주세요.`); }
@@ -2146,6 +2148,22 @@ function relText(d, u) {
     const alibis = Object.values(d.people).filter((p) => p.status === 'story' && !metUp(p) && p.alibiEn).map((p) => `for the date with ${p.name}, ${u} told ${who}: "${p.alibiEn}"`);
     const last = r.caught?.[0], base = last && r.open ? `${who} is ${u}'s ${kind} and has just found out about ${last.name} from Fling (${last.how}); nothing is settled yet, and the story decides what ${who} does next.` : last && r.res === 'forgive' ? `${who} is ${u}'s ${kind}. ${who} once found out about ${last.name} from Fling and forgave ${u}; the trust is fragile, they watch more closely now, and they cannot be sure it is really over.` : last && r.res === 'hide' ? `${who} is ${u}'s ${kind} and does not really know about ${u}'s Fling dating: they once caught wind of ${last.name}, but ${u} talked their way out of it, and ${who} only half believes it.` : `${who} is ${u}'s ${kind} and does not know about ${u}'s dating on Fling.`;
     return `[${base} ${r.open ? '' : stage}${traces.length ? ` If ${who} gets close to ${u}, they may notice: ${traces.join('; ')}.` : ''}${alibis.length ? ` ${alibis.join('; ')}${st >= 50 ? ` — ${who} may check it.` : ` — ${who} believes it.`}` : ''}]`;
+}
+// 🙈 완전 별개: when the date is over, the story's messages from where he first turns up to now are hidden from the story's AI
+// (SillyTavern's own hide, the ghost icon: still on screen, left out of every prompt), so the partner's side of the story never sees it
+const hideOn = (d) => relMode(d) === 'apart' && cfg().hideDate !== false;
+async function hideDate(d, p) {
+    if (!hideOn(d)) return;
+    const c = ctx(), chat = c.chat ?? [], from = Math.max(0, Number(p.storyAt) || 0), first = String(p.name ?? '').split(/\s+/)[0];
+    const hit = (m) => !!first && new RegExp(`(^|[^\\p{L}])${first.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'iu').test(String(m?.mes ?? ''));
+    let a = -1; for (let i = from; i < chat.length; i++) if (hit(chat[i])) { a = i; break; }
+    const b = chat.length - 1; if (a < 0 || b < a) return toast(`🙈 본편에서 ${nm(p)}님이 나온 장면을 못 찾아서 숨기지 못했어요`);
+    try {
+        if (c.executeSlashCommandsWithOptions) await c.executeSlashCommandsWithOptions(`/hide ${a}-${b}`, { handleExecutionErrors: false });
+        else if (c.executeSlashCommands) await c.executeSlashCommands(`/hide ${a}-${b}`);
+        else throw new Error('no slash');
+        p.hid = [a, b]; save(); toast(`🙈 본편에서 ${nm(p)}님과의 데이트 장면(${a}~${b}번)을 숨겼어요 · 실리태번 메시지의 👻 아이콘으로 되돌릴 수 있어요`);
+    } catch (e) { toast(`🙈 데이트 장면을 숨기지 못했어요: ${e?.message ?? e}`); }
 }
 // 👥 a date of two: until they have met (the date review), the story's own characters keep out of that scene
 const metUp = (p) => !!(p.review || p.rated || p.met);
@@ -2608,6 +2626,7 @@ ${(r.why ?? []).length && !r.open && r.res !== 'end' ? `<div class="ft-relbits">
 ${sneak ? `<div class="ft-relrow"><b>의심 속도</b>${pick('rel-speed', [['slow', '느리게'], ['normal', '보통'], ['fast', '빠르게']], (k) => r.speed === k)}</div><div class="ft-relrow"><b>흔적</b>${pick('rel-trace', [['none', '안 남음'], ['some', '가끔'], ['often', '자주']], (k) => r.trace === k)}</div>` : ''}
 ${r.has && mode !== 'apart' && mode !== 'open' ? `<div class="ft-relrow"><b data-tip="새로 만나는 사람이 처음부터 내 상대를 알지">새 사람이 아는지</b>${pick('rel-kdef', [['no', '모름'], ['half', '반반'], ['yes', '앎']], (k) => r.kdef === k)}</div>` : ''}
 ${!r.has ? `<div class="ft-relrow"><b data-tip="호감 쌓인 사람이 있으면 가끔 본편의 옆 사람(가족 · 질투할 사람)이 알림을 봐요">폰 검사 연출</b>${pick('rel-peek', [['off', '끔'], ['some', '가끔'], ['often', '자주']], (k) => (s.peek ?? 'some') === k)}</div>` : ''}
+${mode === 'apart' && r.has ? `<div class="ft-relrow"><b data-tip="데이트 후기를 쓰면, 본편에서 그가 처음 나온 곳부터 지금까지를 실리태번 숨기기(👻)로 본편 AI가 못 보게 해요. 그는 데이트를 그대로 기억해요">🙈 데이트 장면 숨기기</b>${pick('hide-date', [['0', '끔'], ['1', '켬']], (k) => (k === '1') === (s.hideDate !== false))}</div>` : ''}
 <div class="ft-relrow"><b>👥 둘만 만나기</b>${mode === 'apart' && r.has ? '<small>완전 별개라 항상 켜짐</small>' : pick('rel-alone', [['0', '끔'], ['1', '켬']], (k) => (k === '1') === !!s.alone)}</div>
 <div class="ft-relrow"><b data-tip="만나는 장면에서 본편 캐릭터를 얼마나 세게 빼낼지">강도</b>${pick('rel-alv', Object.entries(ALONE_LV), (k) => (s.aloneLv ?? 'firm') === k)}</div>
 <div class="ft-relrow"><b data-tip="본편 대화 몇 개 위에 들어갈지. 0이면 답 바로 앞이라 가장 세게 먹혀요">깊이</b><input data-cfg="aloneDepth" type="number" min="0" max="10" value="${clamp(Math.round(Number(s.aloneDepth ?? 1)), 0, 10)}"></div></div></details>`;
@@ -2924,6 +2943,7 @@ function onClick(e) {
     else if (act === 'm-claim' || act === 'm-pass') { ui.menu = false; return missionClaim(k, act === 'm-pass'); }
     else if (act === 'date-yes' || act === 'date-no') return dateAnswer(ui.who, k, act === 'date-yes');
     else if (act === 'bset') ui.bset = !ui.bset;
+    else if (act === 'hide-date') { cfg().hideDate = k === '1'; saveCfg(); }
     else if (act === 'h-set') {
         const v = String(ui.newH ?? $('fate')?.querySelector('[data-handle]')?.value ?? '').replace(/\s+/g, '_').replace(/[<>"']/g, '').trim().slice(0, 20), first = !handleSet(d);
         if (!v) return toast('아이디를 적어 주세요');
