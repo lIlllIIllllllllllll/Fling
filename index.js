@@ -931,6 +931,11 @@ function likeRoll(c, d, plus = 0) {
 async function gen(n, knock, force = null) {
     const d = data(), u = myName(), t = tasteWords(d), taken = [...Object.values(d.people).map((p) => p.name), ...d.deck.map((x) => x.name), ...(d.passed ?? []).map((x) => x.name)];
     await packReady(); recycle(d);
+    // 🎁 the first real search of a chat deals every donated man at once, whomever he is into (his orientation only shows as a tag);
+    // after that, donations added later still come in on their own (freshBots)
+    const here0 = new Set([...d.deck, ...(d.passed ?? []), ...Object.values(d.people)].map((c) => c.botFile).filter(Boolean));
+    const deal = n > 1 && !force && !d.botsSeen ? pack.bots.filter((b) => !b.lib && okBot(b) && !here0.has(b.file)) : [];
+    taken.push(...deal.map((b) => b.name));
     // what I put in myself waits here until the AI writes his profile once; then he turns up as a card
     const queue = [...d.mine.filter((m) => !m.used), ...pack.bots.filter((b) => b.lib && !(d.libUsed ?? []).includes(b.file)).map((b) => ({ name: b.name, desc: b.brief, avatar: b.file, botFile: b.file }))];
     const own = force ?? (n && queue.length && Math.random() < .5 ? queue[Math.floor(Math.random() * queue.length)] : null), lucky = n && d.lucky, cid = here();
@@ -955,6 +960,11 @@ JSON: {"world":"one English sentence naming the setting and era","app":{"what":"
     if (own) { const mine = cards.find((x) => x.mine) ?? cards.find((x) => x.name === own.name); if (mine) { mine.name = own.name; if (own.avatar) { const i = String(mine.img ?? '').indexOf('/pack/'); if (i >= 0) { let f = ''; try { f = decodeURIComponent(mine.img.slice(i + 6)); } catch (e) { /* odd address */ } d.usedPics = (d.usedPics ?? []).filter((x) => x !== f); } mine.img = own.avatar; delete mine.by; delete mine.faces; } if (own.ref) mine.ref = cut(own.ref, 6000); if (own.botFile) { mine.botFile = own.botFile; (d.libUsed ??= []).push(own.botFile); } else own.used = true; } }
     if (lucky && cards.length) d.lucky = false;
     for (const c of cards) { if (c.mine) { c.liked = intoMe(c, d); c.shown = c.liked && Math.random() < .6; } else likeRoll(c, d, c.lucky ? .3 : 0); }
+    if (deal.length || (n > 1 && !force && !d.botsSeen)) {
+        const dealt = await showCards(deal.map((b, i) => { const x = ranking(d).find((y) => y.bot === b.file); if (x) { const r = rankCard(d, x); if (r) return r; } const c = botCard(b, i); delete c.mine; return likeRoll(c, d); }));   // an ordinary card: passing him lets him come round again
+        d.botsSeen = pack.bots.filter((b) => !b.lib).map((b) => b.file);
+        for (const c of dealt) cards.splice(Math.floor(Math.random() * (cards.length + 1)), 0, c);
+    }
     for (const k of knocks) { d.people[k.id] = { ...k, like: clamp(12 + 3 * fitOf(k, d) + play().start, 6, 28), msgs: [{ t: k.opener || '…', ...(k.v?.opener ? { v: k.v.opener } : {}) }], status: 'knock', unread: 1, since: now(d), sinceTurn: turnNo() }; if (k.botFile) setTimeout(() => detail(k.id), 0); toast(`💌 ${nm(k)}님이 먼저 연락했어요`); }
     return cards;
 }
@@ -1008,7 +1018,7 @@ function rankDrop(d) {
 }
 // a donated card added after I looked through them comes to the front of that deck on its own
 async function freshBots(d) {
-    if (!d.deck.some((c) => c.mine && /^bots\//.test(c.botFile ?? ''))) return false;
+    if (!d.botsSeen) return false;
     const met = new Set(Object.values(d.people).map((p) => p.botFile)), seen = new Set(d.botsSeen ?? [...d.deck, ...Object.values(d.people)].map((c) => c.botFile).filter(Boolean));
     const fresh = pack.bots.filter((b) => !b.lib && okBot(b) && !seen.has(b.file) && !met.has(b.file)).map((b, i) => likeRoll(botCard(b, i), d));
     d.botsSeen = [...seen, ...fresh.map((c) => c.botFile)];
