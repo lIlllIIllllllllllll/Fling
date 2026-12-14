@@ -1041,7 +1041,8 @@ async function setupRun(board = true) {
     const d = data(false); if (busy('setup')) return;
     const bots = pack.bots.filter((b) => !b.lib && okBot(b) && (board || !cfg().quick?.[b.file])); if (!board && !bots.length) return;
     const job = begin('setup'); toast(board ? `⚡ 게시판 첫 글${bots.length ? `과 기부 캐릭터 ${bots.length}명 프로필` : ''}을 만드는 중이에요` : `⚡ 기부 캐릭터 ${bots.length}명 간단 프로필을 만드는 중이에요`);
-    const src = (b) => [b.brief, b.pers && `Personality: ${b.pers}`, b.likes && `Likes: ${b.likes}`, b.dislikes && `Dislikes: ${b.dislikes}`].filter(Boolean).join('\n');
+    // the start of each card (name, age, job, the first lines about him) and his personality line; likes and dislikes show from the card anyway
+    const src = (b) => [cut(String(b.brief ?? '').replace(/\s+/g, ' '), 700), b.pers && `Personality: ${b.pers}`].filter(Boolean).join('\n');
     const evs = Object.keys(EVENTS), ev = evs[Math.floor(Math.random() * evs.length)];
     const bp = board && boardPrompt(d, { first: true, many: Math.max(12, clamp(Number(cfg().boardN) || 8, 3, 15)), all: [], hot: [], ev, sc: null, mem: [], askable: false, rank: false });
     const cardsAsk = bots.length ? `
