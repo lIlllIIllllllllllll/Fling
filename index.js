@@ -987,7 +987,9 @@ async function gen(n, knock, force = null) {
     if (d.botsDealt === undefined && d.botsSeen) d.botsDealt = !d.deck.some((c) => c.browse);
     // browse cards are about to be replaced by this search, so they do not count as already here
     const here0 = new Set([...d.deck.filter((c) => !c.browse), ...(d.passed ?? []), ...Object.values(d.people)].map((c) => c.botFile).filter(Boolean));
-    const dealNow = n > 1 && !force && !d.botsDealt, deal = dealNow ? pack.bots.filter((b) => !b.lib && okBot(b) && !here0.has(b.file) && !blockedBy(d, { botFile: b.file, name: b.name })) : [];
+    // 🎁 donated men come a couple per search, like any other card; one with no short card yet gets it written in this same call (kept for every chat)
+    const got0 = new Set(d.botsGot ?? []), dealNow = n > 1 && !force, deal = dealNow ? some(pack.bots.filter((b) => !b.lib && okBot(b) && !here0.has(b.file) && !got0.has(b.file) && !blockedBy(d, { botFile: b.file, name: b.name })), BOT_DEAL) : [];
+    const need = deal.filter((b) => !cfg().quick?.[b.file]);
     taken.push(...(d.blocks ?? []).map((x) => x.name).filter(Boolean));
     taken.push(...deal.map((b) => b.name));
     // what I put in myself waits here until the AI writes his profile once; then he turns up as a card
@@ -1004,11 +1006,12 @@ ${u} is looking for men${d.want.ages.length ? ` in their ${d.want.ages.map((a) =
 ${d.me.area ? `${u} set Fling's search area to "${d.me.areaEn || d.me.area}": the men live there or are there now, and km is how far that is from ${u}.\n` : ''}Learned from ${u}'s swipes — keeps liking: ${list(t.up)}; keeps passing on: ${list(t.down)}.${wishOf(d.me.wish) ? `\n${u} is on Fling for ${wishOf(d.me.wish)[2]}: most of the men want the same, one or two want something else.${d.me.wish === 'deal' ? ` In an arrangement one side gives and the other receives: the men who want one with ${u} are the ones who give the gifts or money, never men looking to be paid themselves.` : ''}` : ''}\nNobody is a copy of ${u}: the men do not share ${u}'s own traits, temperament or looks just because ${u} has them. Opposites attract here — a calm man for a lively ${u}, a loud one for a quiet ${u}, a different face from ${u}'s — and at least one card is a type ${u} never asked for but could fall for at first sight.
 
 Invent ${n ? `${n} men ${u} could come across` : own ? 'the man described below' : `the ${knock || 'men'} asked for in "knocks" below`}: background people who live in this world, near where ${u} is now, none of them anyone from the story so far (not: ${list(taken)}). ${n ? `Three lean toward what ${u} is drawn to and has been liking; two are different on purpose. ` : ''}Model each on a recognisable kind of figure from well-known dramas, films, novels or games of this genre, the sort a fan would place at once, with a new name and a life of his own; no existing character appears as himself. Names, jobs, money and details belong to this world. The story decides only the world itself (its era, rules and what exists in it), not who these men are: do not build them around the story's own plot, workplace, organisations, themes or recent scenes. At most one card has a job or life that touches the places and people of the recent story; the rest come from all over that world's everyday life, each from a different trade, class, neighbourhood and walk of life, the wider the spread the better. They are strangers: none of them knows anything about ${u}'s private life, the main characters' secrets, or what has happened in the story. Fling is adults-only: every man is 20 or older. Flirts, players, smooth talkers, shy ones, lonely ones and sincere ones all mix, and they want to be liked: bios and openers are friendly and inviting, never cold or rude unless that is truly who he is. ${flawLine()} Bios read like real dating-profile lines, no two built the same way: a small fact, a preference, a joke at his own expense, a mild demand. Never a sales pitch, a list of virtues, a promise to treat them well, or a wink about what he is like in bed.${own ? `\nOne of the cards is this specific person, fitted into this world but keeping his name, looks and nature; mark him "mine":true — ${own.name}: ${cut(own.descEn || own.desc, 1500)}${own.avatar ? (own.look ? ` (he has his own photo, which shows: ${cut(own.look, 600)} — his looks follow the photo)` : ' (he has his own photo; take his looks only from this description)') : ''}${own.ref ? `\n[Reference the user linked for him — draw his background, the people and places he belongs to, and details from it where they fit]\n${cut(own.ref, 8000)}\n[/Reference]` : ''}` : ''}${lucky ? `\nOne of the cards is an unusually strong fit for everything ${u} is drawn to; mark him "lucky":true.` : ''}
-${originLine()}${packText(d, taken)}
+${originLine()}${packText(d, taken)}${need.length ? `\n\nAlso write a short card for each of these men, who already exist (they are not among the cards above). ${quickAsk(need)}` : ''}
 Write name, job, bio, badges, opener and app.what in ${outLang()}. Keep every card short; no two men alike.
-JSON: {"world":"one English sentence naming the setting and era","app":{"what":"what Fling is in this world, under 12 words"},"cards":[${n ? cardJson(u) : ''}]${knock ? `,"knocks":[${knock}${n ? ' in the same card format' : `, each in this card format: ${cardJson(u)} —`} who already swiped right on ${u} and write first without waiting for a match; opener is that first message${oriOn() ? `; each of them is into ${u}, never one whose orient rules ${u} out` : ''}]` : ''}}`, noteFor('meet'));
+JSON: {"world":"one English sentence naming the setting and era","app":{"what":"what Fling is in this world, under 12 words"},"cards":[${n ? cardJson(u) : ''}]${knock ? `,"knocks":[${knock}${n ? ' in the same card format' : `, each in this card format: ${cardJson(u)} —`} who already swiped right on ${u} and write first without waiting for a match; opener is that first message${oriOn() ? `; each of them is into ${u}, never one whose orient rules ${u} out` : ''}]` : ''}${need.length ? ',"quick":[one short card per existing man, in the short card format]' : ''}}`, noteFor('meet'));
     still(cid);
-    const o = jsonOf(res), arr = (v) => (Array.isArray(v) ? v : []).filter((x) => x?.name).slice(0, 6).map(norm).map((x) => dress(x, d));
+    const o = jsonOf(res); if (need.length) await quickKeep(o?.quick, need);
+    const arr = (v) => (Array.isArray(v) ? v : []).filter((x) => x?.name).slice(0, 6).map(norm).map((x) => dress(x, d));
     const off = new Set(d.want.off ?? []), clean = (l) => l.filter((x) => x.mine || !off.has(x.type)).map((x) => { if (!x.mine) x.tags = x.tags.filter((k) => !off.has(k)); return x; });
     const cards = await showCards(clean(arr(o?.cards))), knocks = await showCards(clean(arr(o?.knocks)).filter((k) => intoMe(k, d)).slice(0, 2));
     if (o?.world) { d.world = String(o.world).slice(0, 300); d.worldSolo = !!cfg().solo; }
@@ -1016,15 +1019,15 @@ JSON: {"world":"one English sentence naming the setting and era","app":{"what":"
     if (own) { const mine = cards.find((x) => x.mine) ?? cards.find((x) => x.name === own.name); if (mine) { mine.name = own.name; if (own.avatar) { const i = String(mine.img ?? '').indexOf('/pack/'); if (i >= 0) { let f = ''; try { f = decodeURIComponent(mine.img.slice(i + 6)); } catch (e) { /* odd address */ } d.usedPics = (d.usedPics ?? []).filter((x) => x !== f); } mine.img = own.avatar; delete mine.by; delete mine.faces; } if (own.ref) mine.ref = cut(own.ref, 6000); if (own.botFile) { mine.botFile = own.botFile; (d.libUsed ??= []).push(own.botFile); } else own.used = true; } }
     if (lucky && cards.length) d.lucky = false;
     for (const c of cards) { if (c.mine) { c.liked = intoMe(c, d); c.shown = c.liked && Math.random() < .6; } else likeRoll(c, d, c.lucky ? .3 : 0); }
-    if (dealNow) {
+    if (deal.length) {
         const dealt = (deal.map((b, i) => { const x = ranking(d).find((y) => y.bot === b.file); if (x) { const r = rankCard(d, x); if (r) return r; } const c = botCard(b, i); delete c.mine; return likeRoll(c, d); }));   // an ordinary card: passing him lets him come round again
-        d.botsSeen = pack.bots.filter((b) => !b.lib).map((b) => b.file); d.botsDealt = true;
+        d.botsGot = [...got0, ...deal.map((b) => b.file)];
         for (const c of dealt) cards.splice(Math.floor(Math.random() * (cards.length + 1)), 0, c);
     }
     for (const k of knocks) { d.people[k.id] = { ...k, like: clamp(12 + 3 * fitOf(k, d) + play().start, 6, 28), msgs: [{ t: k.opener || '…', ...(k.v?.opener ? { v: k.v.opener } : {}) }], status: 'knock', unread: 1, since: now(d), sinceTurn: turnNo() }; if (k.botFile) setTimeout(() => detail(k.id), 0); toast(`💌 ${nm(k)}님이 먼저 연락했어요`); }
     return cards;
 }
-// ⚡ 플링 세팅: one call writes every donated man a short card from his own sheet; kept in the settings, so every chat uses it.
+// 🎁 a donated man's short card, written the first time a search deals him; kept in the settings, so every chat uses it.
 // Without it (or with no AI at all) they show what their cards say; the full sheet still comes after a few turns either way.
 function applyQuick(c) {
     // a card made by an earlier 플링 세팅 takes the new one, unless we are already talking
@@ -1040,15 +1043,31 @@ function applyQuick(c) {
 const seedWorld = () => { const c = ctx(), d = data(false), t = `${cfg().solo ? '' : (c.characters?.[c.characterId]?.avatar ?? c.groupId ?? '')}|${d?.bible ?? ''}`; let h = 7; for (const ch of t) h = (h * 31 + ch.codePointAt(0)) % 1e9; return h; };
 const seedKey = () => `${cfg().lang ?? ''}|${trOn() ? 1 : 0}|${cfg().solo ? 'solo' : 'story'}|${seedWorld()}`;
 const seedFor = () => { const x = cfg().seedBoard; return x?.o?.posts?.length && x.key === seedKey() ? x : null; };
-// ⚡ 플링 세팅's one call: a short card for every donated man and the board's first page, both kept for every chat
-// board: false makes only the cards (for the men who still have none); the board page is left as it is
+// 🎁 how many donated men a search brings at most
+const BOT_DEAL = 2;
+// a donated man's short card: written once from the start of his own sheet, the first time he is dealt; kept in the settings for every chat
+const quickSrc = (b) => [cut(String(b.brief ?? '').replace(/\s+/g, ' '), 700), b.pers && `Personality: ${b.pers}`].filter(Boolean).join('\n');
+const quickAsk = (bots) => `Each comes with notes from his own character sheet. His card is a faithful condensation of who he is there: keep his nature, voice and situation; nothing about {{user}} in the notes applies here.
+
+${bots.map((b, i) => `#${i} ${b.name}${b.age ? `, ${b.age}` : ''}\n${quickSrc(b)}`).join('\n\n')}
+
+Short card format: {"i":the number,"job":"his job in a few words, in ${outLang()}","bio":"the line he would write on his own Fling profile, short and offhand, in his voice, in ${outLang()}","tags":[3 of: ${keys(TRAITS).join(', ')}],"on":[2 or 3 kinds of people he is drawn to, from the same list],"off":[1 or 2 that put him off, from the same list],"hobbies":[up to 4 of: ${keys(HOBBY).join(', ')}],"wish":"one of: ${WISH.map((w) => w[0]).join(', ')}"}`;
+async function quickKeep(list, bots) {
+    const q = {};
+    for (const x of Array.isArray(list) ? list : []) {
+        const b = bots[Number(x?.i)]; if (!b) continue;
+        const n = norm({ name: b.name, ...x }, 0), [vj, vb] = await dispAll([n.job, n.bio]);
+        q[b.file] = { at: Date.now(), job: n.job, bio: n.bio, tags: n.tags, on: n.on, off: n.off, hobbies: n.hobbies, wish: n.wish, ...(vj || vb ? { v: { ...(vj ? { job: vj } : {}), ...(vb ? { bio: vb } : {}) } } : {}) };
+    }
+    if (Object.keys(q).length) { cfg().quick = { ...(cfg().quick ?? {}), ...q }; saveCfg(); }
+}
+// ⚡ 플링 세팅's one call, on the very first setup only: the board's first page, kept for every chat
 async function setupRun(board = true) {
     await packReady();
-    const d = data(false); if (busy('setup')) return;
-    const bots = pack.bots.filter((b) => !b.lib && okBot(b) && (board || !cfg().quick?.[b.file])); if (!board && !bots.length) return;
-    const job = begin('setup'); toast(board ? `⚡ 게시판 첫 글${bots.length ? `과 기부 캐릭터 ${bots.length}명 프로필` : ''}을 만드는 중이에요` : `⚡ 기부 캐릭터 ${bots.length}명 간단 프로필을 만드는 중이에요`);
-    // the start of each card (name, age, job, the first lines about him) and his personality line; likes and dislikes show from the card anyway
-    const src = (b) => [cut(String(b.brief ?? '').replace(/\s+/g, ' '), 700), b.pers && `Personality: ${b.pers}`].filter(Boolean).join('\n');
+    const d = data(false); if (busy('setup') || !board) return;
+    const bots = [];
+    const job = begin('setup'); toast('⚡ 게시판 첫 글을 만드는 중이에요');
+    const src = quickSrc;
     const evs = Object.keys(EVENTS), ev = evs[Math.floor(Math.random() * evs.length)];
     // with the donated men's cards in the same answer, the page keeps to the usual size so the whole answer fits the preset's length
     const bp = board && boardPrompt(d, { first: true, many: bots.length ? clamp(Number(cfg().boardN) || 8, 3, 15) : Math.max(12, clamp(Number(cfg().boardN) || 8, 3, 15)), all: [], hot: [], ev, sc: null, mem: [], askable: false, rank: false });
@@ -1093,10 +1112,9 @@ Keep every card short. Card format: {"i":the number,"job":"his job in a few word
 // ⚡ donated men with no short card yet (setup done before they came, or a cut-off answer): made on their own, once a session
 let quickTried = false;
 function quickMissing() {
-    if (quickTried || !cfg().setupDone || cfg().lite || busy('setup')) return;
-    quickTried = true; packReady().then(() => { if (pack.bots.some((b) => !b.lib && okBot(b) && !cfg().quick?.[b.file])) setupRun(false); });
+    quickTried = true;   // nothing is called on its own any more: a donated man without a short card gets it the first time a search deals him
 }
-// ⚡ 플링 세팅: four taps set the defaults for every chat; one optional call readies the donated men
+// ⚡ 플링 세팅: four taps set the defaults for every chat; one call, on the very first setup only, writes the board's first page
 const SPICE = { mild: ['🍬 순한맛', { tone: 'mild', heat: 3, flaw: 'few', surfy: 'mild' }], normal: ['🌶️ 기본', { tone: 'normal', heat: 5, flaw: 'some', surfy: 'normal' }], hot: ['🔥 매운맛', { tone: 'hot', heat: 8, flaw: 'many', surfy: 'wild' }] };
 const SPEED = { serious: ['🐢 천천히', 'serious'], normal: ['🚶 보통', 'normal'], fun: ['🚀 빠르게', 'fun'] };
 // every question of 플링 세팅, with what each answer shows; the 🎲 dice picks one of each
@@ -1123,10 +1141,10 @@ function setupView(d) {
     return { head: `<span class="ft-logo">fling</span>`, body: `<div class="ft-empty ft-first ft-setup"><h3>⚡ 플링 세팅</h3><p class="ft-sys">${once ? '바꿀 것만 고르면 돼요' : '처음 한 번만 하면 모든 챗에 그대로 남아요'}</p>
 <button class="ft-chip" data-act="su-dice" data-tip="성별 · 세계를 뺀 나머지를 무작위로 골라요. 마음에 안 드는 것만 바꾸면 돼요">🎲 전부 주사위</button>
 ${['world', 'sex', 'ori', ...(su.ori === 'on' ? ['pos'] : []), 'lang', 'spice', 'speed', 'flaw', 'surfy', 'block', 'welcome', ...(d ? ['prof'] : [])].map(q).join('\n')}
-<button class="ft-cta wide" data-act="su-go">${busy('setup') ? '만드는 중…' : call ? '⚡ 세팅하고 시작' : once ? '저장하기' : '시작하기'}</button>${call ? `<small class="ft-sys">게시판 첫 글${n ? `과 기부 캐릭터 ${n}명 간단 프로필` : ''}을 한 번에 만들어요 (AI 호출 1번)</small><button class="ft-quiet" data-act="su-lite">호출 없이 그냥 둘러볼래요</button>` : ''}</div>` };
+<button class="ft-cta wide" data-act="su-go">${busy('setup') ? '만드는 중…' : call ? '⚡ 세팅하고 시작' : once ? '저장하기' : '시작하기'}</button>${call ? `<small class="ft-sys">게시판 첫 글을 만들어요 (처음 한 번만 AI 호출 1번)</small><button class="ft-quiet" data-act="su-lite">호출 없이 그냥 둘러볼래요</button>` : ''}</div>` };
 }
 // the AI is called only on the very first setup, and only while the donated men still lack their short cards; after that it just saves
-const setupCalls = () => !cfg().setupDone && (!pack.okBots || pack.bots.some((b) => !b.lib && okBot(b) && !cfg().quick?.[b.file]));   // the pack not read yet: ask, the call waits for it
+const setupCalls = () => !cfg().setupDone && !cfg().seedBoard;   // only the very first setup calls (the board's first page); never again after
 function setupSave() {
     // the first time every answer counts; later only what I changed, so fine settings made since are kept
     const s = cfg(), su = ui.su ?? {}, all = !s.worldPicked, did = (k) => all || (su.touched ?? []).includes(k);
@@ -1199,7 +1217,7 @@ function rankDrop(d) {
 async function freshBots(d) {
     if (!d.botsSeen) return false;
     const met = new Set(Object.values(d.people).map((p) => p.botFile)), seen = new Set(d.botsSeen ?? [...d.deck, ...Object.values(d.people)].map((c) => c.botFile).filter(Boolean));
-    const browse = d.deck.some((c) => c.browse);
+    const browse = d.deck.some((c) => c.browse); if (!browse) return false;
     const fresh = pack.bots.filter((b) => !b.lib && okBot(b) && !seen.has(b.file) && !met.has(b.file)).map((b, i) => { const c = likeRoll(botCard(b, i), d); if (browse) c.browse = true; else delete c.mine; return c; });
     d.botsSeen = [...seen, ...fresh.map((c) => c.botFile)];
     if (!fresh.length) return false;
