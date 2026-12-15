@@ -251,7 +251,7 @@ const OLD_PROMPTS = [`Texting style on Fling:
 - He leads as often as he follows: asks, teases, suggests, makes a move.
 - He stays inside what a stranger on a dating app could know.`, 'Texting style on Fling:\n- Fling is an adults-only dating app and nobody is here to be polite. People flirt openly, tease, push, brag, test each other; some want a fling tonight, some want attention or money, a few want something real.\n- He is a person with his own day, wants and moods. He does not exist to please the user and is not easily won.\n- Short, natural texts, the way people really type: slang, bluntness, innuendo where it suits him. No narration, no actions in asterisks.\n- He leads as often as he follows: makes a move, dares, changes the subject, sometimes replies late or dryly.\n- He stays inside what a stranger on a dating app could know.', 'Texting style on Fling:\n- He is a person with his own day, work and moods. He does not exist to please the user and is not easily won.\n- Short, natural texts, the way people really type. No narration, no actions in asterisks.\n- He leads as often as he follows: asks, teases, changes the subject, sometimes replies late or dryly.\n- He stays inside what a stranger on a dating app could know.'];
 // an empty prompt means "the default", so a better default reaches everyone who never changed it
-const DEFAULTS = { orient: false, boardN: 8, boardC: 8, cmtOpen: false, alone: false, aloneLv: 'firm', aloneDepth: 1, bfun: ['tea', 'funny'], play: 'normal', block: true, flaw: 'some', surfy: 'normal', hideDate: true, hotCut: 40, jaduCmt: true, origin: '', aux: '', lang: '한국어', tone: 'normal', extra: '', tr: 'off', chatN: 6, prompt: '', peek: 'some', ping: true, leave: true, welcome: false, wait: 'short', eventAt: 50, place: 'center', clock: 'app', font: '', fontName: '', useCard: true, heat: 5, autopic: false, see: true, crossed: false, solo: false, judgeLv: 'normal', mood: {} };
+const DEFAULTS = { orient: false, boardN: 8, boardC: 8, cmtOpen: false, alone: false, aloneLv: 'firm', aloneDepth: 1, bfun: ['tea', 'funny'], play: 'normal', block: true, flaw: 'some', surfy: 'normal', guests: 'some', hideDate: true, hotCut: 40, jaduCmt: true, origin: '', aux: '', lang: '한국어', tone: 'normal', extra: '', tr: 'off', chatN: 6, prompt: '', peek: 'some', ping: true, leave: true, welcome: false, wait: 'short', eventAt: 50, place: 'center', clock: 'app', font: '', fontName: '', useCard: true, heat: 5, autopic: false, see: true, crossed: false, solo: false, judgeLv: 'normal', mood: {} };
 const MOOD0 = { fwd: 'normal', hard: 'normal', len: 'normal', speech: 'auto', emoji: 'some', swear: 'some' };
 const PEEK = { off: 0, some: .06, often: .18 };
 // a phone check needs someone worth hiding, and after one it stays quiet for a while
@@ -291,6 +291,61 @@ const SURFY = {
     normal: ['보통', 'Hardly anyone there is decent. Most are foul-mouthed, horny, drunk, bored, trolling, creepy, unhinged, preachy, running a scam or spoiling for a fight, and they open with whatever is on their mind, however outrageous; some start sweet and turn on a dime — needy, nasty or creepy — once they do not get what they want; one in ten is disarmingly sincere.'],
     wild: ['막장', 'It is the bottom of the internet. Nearly everyone is trash: misogynists, scammers, love-bombers who flip into rage the moment they are turned down, men who are charming for three lines and then switch to vile, entitled or unhinged, trolls who only want a reaction. Decency is the rare surprise.'],
 };
+// 🎪 odd guests on Surf: who the stranger is gets rolled here, so each chat is its own surprise
+const GUESTS = {
+    bot: '👻 유령계',
+    married: ['💍 유부남', 'He is married (or long taken) and on Surf behind his partner\'s back. He plays single, but it slips: "my wife— my friend", a ring he forgot to take off in a photo, going quiet when someone at home calls, texting only at odd hours, begging her to keep it secret. Caught out, he turns defensive, pathetic or brazen.'],
+    player: ['🎭 바람둥이', 'He is a player working several women at once: smooth copy-paste lines and compliments that would fit anyone, now and then he calls her by the wrong name or answers a text meant for someone else, and he keeps pushing to move to another app or meet tonight.'],
+    gigolo: ['💸 제비', 'He is a sweet-talking gigolo after rubies (Fling\'s currency): pretty words, needy and flattering, then he asks her to send rubies with sob stories or cute begging ("just 50, I\'ll pay you back with a date"), thanks her lavishly when she does and soon asks again; refused, he sulks, guilt-trips or leaves. He never sends rubies himself.'],
+    influencer: ['📣 인플루언서', 'He is a self-styled influencer who is really here to promote himself: he slips his channel, follower count, a group-buy link, a discount code or his new product into everything, asks her to follow, like and share, and treats the chat as content ("can I post this convo?").'],
+    stalker: '👀 스토커',
+    known: '😳 아는 사람',
+};
+const GUEST_RATE = { off: 0, some: .35, often: .65 };
+// someone from the main story who could turn up: the partner, else the main character; none in a 🔌 world of its own
+function knownOf(d) {
+    if (cfg().solo) return null;
+    const c = ctx(), ch = c.characters?.[c.characterId], name = (relOn(d) && d.rel?.has ? relWho(d) : '') || ch?.name || ''; if (!name) return null;
+    const card = ch && ch.name === name ? cut(`${ch.description ?? ''} ${ch.personality ?? ''}`.replace(/\s+/g, ' '), 700) : '';
+    return { name, card, partner: relOn(d) && !!d.rel?.has && name === relWho(d) };
+}
+function rollGuest(d) {
+    if (Math.random() >= (GUEST_RATE[cfg().guests ?? 'some'] ?? .35)) return '';
+    const pool = ['bot', 'bot', 'married', 'married', 'player', 'player', 'gigolo', 'gigolo', 'influencer', 'influencer', 'stalker', ...(knownOf(d) ? ['known'] : [])];
+    if (d.stalker && !d.stalker.off) pool.push('stalker', 'stalker'); else if (d.stalker?.off) pool.splice(pool.indexOf('stalker'), 1);
+    return pool[Math.floor(Math.random() * pool.length)];
+}
+// the last stretch of the main story, for a stalker who knows too much
+const storyPeek = (n = 6) => (cfg().solo ? '' : (ctx().chat ?? []).filter((m) => !m.is_system).slice(-n).map((m) => `${m.name}: ${cut(String(m.mes ?? '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' '), 260)}`).join('\n'));
+// 👀 the man who has latched onto me: on Surf, under my posts, in my notes
+function stalkerLine(d, place = 'surf') {
+    const s = d.stalker, u = myName(), peek = storyPeek(); if (!s && place !== 'surf') return '';
+    const who = s ? `He is "${s.h}", the man who has latched onto ${u} on Fling (${s.core}). ${place === 'surf' ? `This is not the first time: you have crossed paths ${s.n} time${s.n > 1 ? 's' : ''} already, and he recognizes ${u} at once, by how they type, and lets them know it ("we meet again", "I knew it was you").` : ''}` : `He is a stalker: he has fixated on the stranger and will not let go, sweet and polite on the surface and deeply unsettling underneath.`;
+    return `${who} He turns up wherever ${u} is on Fling — Surf, their posts, their notes — and acts as if they share something. ${peek ? `He knows things about ${u}'s offline life he should not know. From what he has watched, he knows this much of their life lately:\n${peek}\nHe drops one such detail now and then, casually, as if it were nothing — where they were, who they were with, what they wore or said — never all at once, and never explains how he knows.` : 'He hints that he knows more about them than he should, and never explains how.'} Creepy, never violent; no threats spelled out.`;
+}
+function guestLine(d, b) {
+    const k = b?.kind; if (!k || k === 'bot') return '';
+    if (k === 'stalker') return stalkerLine(d, 'surf');
+    if (k === 'known') {
+        const x = b.known ?? knownOf(d); if (!x) return '';
+        return `You are not a random stranger: you are ${x.name}, someone from ${myName()}'s own life in the main story${x.partner ? ` — their partner` : ''}.${x.card ? ` Who you are: ${x.card}` : ''} You are on Surf anonymously yourself, for your own reasons, and at first you do not know the stranger is ${myName()}. As the chat goes on, tells pile up (a phrase, a habit, a detail of their life you know) and it dawns on you: "…wait. Is that you? What are you doing here?!" Let it land when it fits, never in your first texts; once you know, say so and set "knows": true. React as ${x.name} truly would${x.partner ? ': you are their partner and just found them on a dating app\'s random chat' : ''}.`;
+    }
+    return (GUESTS[k] ?? [])[1] ?? '';
+}
+// 👻 a ghost account is a bot: canned spam, no call; after a few lines it is banned
+const BOT_SPAM = {
+    ko: [['ㅎㅇ 혼자예요?ㅎㅎ', '프로필 보고 연락드려요^^ 여기선 대화가 잘 끊겨서요 ▶ fIing-chat.♡'], ['오빠 나 기억나?ㅋㅋ', '아 아닌가 ㅎㅎ 그냥 대화해요~ 여기로 와요 ▶ ★1:1 무료★'], ['안녕하세요 투자에 관심 있으세요?', '하루 30분으로 월 300 만드는 리딩방 ▶ 오늘만 무료 입장'], ['심심하면 영상통화 할래요?ㅎ', '여긴 앱이 이상해서… 제 번호로 문자 주세요 010-****-****']],
+    en: [['hey u alone? lol', 'saw ur profile :) this app keeps cutting out, chat with me here ▶ fIing-chat.xyz'], ['hiii do u remember me?? haha', 'nvm lol just talk to me here ▶ FREE 1:1 ★'], ['Hello are you interested in investing?', 'Make $3000 a month in 30 minutes a day ▶ free entry today only'], ['bored? wanna video call', 'app is weird here… text me on my number +1 ***-****']],
+    again: { ko: ['ㅎㅎ 네 ㅎㅎ 여기서 얘기해요 ▶ fIing-chat.♡', '답장 감사해요^^ 링크 눌러 주세요~', '저 기다릴게요~♡ ▶ ★무료★'], en: ['haha yes :) talk to me here ▶ fIing-chat.xyz', 'thx for replying :) click the link~', 'ill be waiting ♡ ▶ ★FREE★'] },
+};
+const botLang = () => (outLang() === 'Korean' ? 'ko' : 'en');
+async function botReply(key) {
+    const d = data(), b = blindOf(d, key); if (!b || b.gone) return;
+    const L = BOT_SPAM.again[botLang()]; b.n = (b.n ?? 0) + 1; b.ask = '';
+    b.msgs.push(await seen(L[(b.n - 1) % L.length]));
+    if (b.n >= 2) { b.gone = true; b.msgs.push({ sys: true, t: '🚫 이 계정은 스팸으로 신고되어 이용이 정지되었어요 · 알고 보니 👻 유령계였어요' }); }
+    save(); render();
+}
 const likeCap = () => Math.max(1, (({ easy: 5, normal: 3, hard: 2, brutal: 2 })[cfg().mood.hard] ?? 3) + play().cap);
 // the like level where he wants to meet in person, moved by how I play
 const evAt = () => clamp(Math.round((Number(cfg().eventAt) || 50) * play().date), 15, 100);
@@ -440,7 +495,7 @@ const NOTE_TAB = { meet: '만나기', talk: '대화', surf: '서핑', board: '�
 const noteFor = (cat, p) => { const n = cfg().notes ?? {}, a = n[cat]?.en || n[cat]?.t, b = p?.noteEn || p?.noteT; return [a ? `Extra instructions from the user for this part of Fling: ${a}` : '', b ? `Extra instructions from the user about ${p.name}: ${b}` : ''].filter(Boolean).join('\n'); };
 async function ask(sys, prompt, more = '') {
     const c = ctx(), pid = cfg().aux, svc = c.ConnectionManagerRequestService; ownCall++;
-    sys = veil([sys, TIER_NOTE, FIC_NOTE, PIC_NOTE, timeLine(), (TONES[cfg().tone] ?? TONES.normal)[1], heatLine(), String(cfg().extra ?? '').trim(), more].filter(Boolean).join('\n')); prompt = veil(prompt);
+    sys = veil([sys, TIER_NOTE, JADU_NOTE, FIC_NOTE, PIC_NOTE, timeLine(), (TONES[cfg().tone] ?? TONES.normal)[1], heatLine(), String(cfg().extra ?? '').trim(), more].filter(Boolean).join('\n')); prompt = veil(prompt);
     const ac = new AbortController(); let stop; const halt = new Promise((_, no) => { stop = () => { ac.abort(); no(new Error(STOP)); }; }); stoppers.add(stop); halt.catch(() => {});
     if (ui.open) render();
     try {
@@ -810,6 +865,17 @@ function recycle(d) {
     const held = new Set([...Object.values(d.people), ...d.deck, ...(d.passed ?? [])].map((x) => packFile(x.img)).filter(Boolean));
     d.usedPics = (d.usedPics ?? []).filter((f) => held.has(f));
 }
+// 🙈 now and then a new man keeps his face off Fling: his photo is locked, and his tier is low for it
+const DULL_RATE = .12;
+function dull(c, d) {
+    if (c.mine || c.botFile || c.rank || c.kept || Math.random() >= DULL_RATE) return c;
+    const f = String(c.img ?? '').indexOf('/pack/') >= 0 ? (() => { try { return decodeURIComponent(c.img.slice(c.img.indexOf('/pack/') + 6)); } catch (e) { return ''; } })() : '';
+    if (f) d.usedPics = (d.usedPics ?? []).filter((x) => x !== f);   // the portrait he would have had goes back to the pool
+    delete c.img; delete c.faces; delete c.by; delete c.pics;
+    c.rating = Math.round((1.5 + Math.random() * 1.3) * 10) / 10; c.hidePic = true;
+    c.core = `${c.core ?? ''} He keeps his profile photo locked and hidden; people judge him for it, and he shows it only to someone he likes.`.trim();
+    return c;
+}
 function dress(c, d) {
     const b = Number.isInteger(c.bot) && okBot(pack.bots[c.bot]) ? pack.bots[c.bot] : null, free = () => { const l = pack.pics.filter((x) => okPic(x) && !(d.usedPics ?? []).includes(x.file)), ok = l.filter((x) => !(x.keys ?? []).some((k) => (d.want?.off ?? []).includes(k))); return some(ok.length ? ok : l, 1)[0] ?? null; };
     const offPic = (x) => (x?.keys ?? []).some((k) => (d.want?.off ?? []).includes(k));   // the AI may name a picture it was not offered: one with a look I am put off by is refused
@@ -861,6 +927,14 @@ function keepCard(id) {
     const d = data(), c = d?.people?.[id] ?? [...(d?.deck ?? []), ...(d?.passed ?? [])].find((x) => x.id === id); if (!c) return;
     const s = cfg(), card = JSON.parse(JSON.stringify(Object.fromEntries(KEEP.filter((k) => c[k] != null).map((k) => [k, c[k]]))));
     s.cardSaved = [{ ...card, at: Date.now() }, ...(s.cardSaved ?? []).filter((x) => !sameCard(x, card))].slice(0, 40); saveCfg(); toast(`💾 ${nm(c)}님 카드를 저장했어요`);
+}
+// 🚫 a card blocked by me: out of the deck, never back in this chat; a man I was talking to is closed too
+function cardBlock(id) {
+    const d = data(); if (!d) return; const p = d.people?.[id], c = p ?? [...(d.deck ?? []), ...(d.passed ?? [])].find((x) => x.id === id); if (!c) return;
+    d.blocks = [...(d.blocks ?? []).filter((x) => x.id !== c.id), { id: c.id, name: c.name, ...(c.botFile ? { botFile: c.botFile } : {}), me: true }];
+    d.deck = (d.deck ?? []).filter((x) => x.id !== c.id && x.name !== c.name); d.passed = (d.passed ?? []).filter((x) => x.name !== c.name); d.pins = (d.pins ?? []).filter((x) => x.id !== c.id);
+    if (p && p.status !== 'gone') { p.was = p.status; p.status = 'gone'; p.blocked = true; p.iBlocked = true; p.msgs.push({ sys: true, t: '내가 차단했어요' }); if (d.royal === p.id) d.royal = ''; if (ui.who === p.id) { ui.who = ''; ui.view = 'talk'; } }
+    save(); setStory(); toast(`🚫 ${nm(c)}님을 차단했어요`);
 }
 function loadCard(i) {
     const d = data(), x = cfg().cardSaved?.[i]; if (!d || !x) return;
@@ -923,6 +997,7 @@ function cardEditView(c, d) {
     return { head: '<button class="ft-back" data-act="cedit-x" aria-label="뒤로">‹</button><b class="ft-name">✏️ 카드 수정</b>',
         body: `<div class="ft-cedit"><span class="ft-big sm">${pic(c, true)}</span><div><label class="ft-pic"><span>${busy('cpic') ? '올리는 중…' : '🖼 사진 바꾸기'}</span><input type="file" accept="image/*" data-cpic hidden></label>${c.img ? '<button class="ft-quiet" data-act="cpic-x">사진 빼기</button>' : ''}</div></div>
 <form class="ft-form" data-act="cedit-save"><label class="ft-field"><span>이름</span><input name="name" value="${esc(nm(c))}" autocomplete="off"></label><label class="ft-field"><span>나이</span><input name="age" type="number" min="20" max="99" value="${esc(c.age || '')}"></label><label class="ft-field"><span>하는 일</span><input name="job" value="${esc(shc(c, 'job'))}" autocomplete="off"></label><label class="ft-field col"><span>한 줄 소개</span><input name="bio" value="${esc(shc(c, 'bio'))}" autocomplete="off"></label><label class="ft-field col"><span data-tip="AI가 이 사람을 연기할 때 읽는 글이에요. 한국어로 적어도 영어로 바뀌어 들어가요">성격 · 말투</span><textarea name="core" rows="4">${esc(c.core ?? '')}</textarea></label><button class="ft-cta">${busy('cedit') ? '저장하는 중…' : '저장'}</button></form>
+<p class="ft-label">🚫 차단</p><span class="ft-tags"><button class="ft-chip" data-act="card-block" data-k="${esc(c.id)}">이 사람 차단</button></span><p class="ft-sys left">이 챗에서 다시 안 떠요. 대화 중이면 대화방도 닫혀요</p>
 ${pf || bf ? `<p class="ft-label">🚫 다시 안 뜨게</p><span class="ft-tags">${pf ? '<button class="ft-chip" data-act="ban-pic">이 그림 다시 안 뜨게</button>' : ''}${bf ? '<button class="ft-chip" data-act="ban-bot">이 사람 다시 안 뜨게</button>' : ''}</span><p class="ft-sys left">모든 챗에 적용돼요. 설정 맨 아래에서 풀 수 있어요</p>` : ''}` };
 }
 // a day's worth of free searches; more cost a few rubies
@@ -1040,7 +1115,7 @@ Write name, job, bio, badges, opener and app.what in ${outLang()}. Keep every ca
 JSON: {"world":"one English sentence naming the setting and era","app":{"what":"what Fling is in this world, under 12 words"},"cards":[${n ? cardJson(u) : ''}]${knock ? `,"knocks":[${knock}${n ? ' in the same card format' : `, each in this card format: ${cardJson(u)} —`} who already swiped right on ${u} and write first without waiting for a match; opener is that first message${oriOn() ? `; each of them is into ${u}, never one whose orient rules ${u} out` : ''}]` : ''}${need.length ? ',"quick":[one short card per existing man, in the short card format]' : ''}}`, noteFor('meet'));
     still(cid);
     const o = jsonOf(res); if (need.length) await quickKeep(o?.quick, need);
-    const arr = (v) => (Array.isArray(v) ? v : []).filter((x) => x?.name).slice(0, 6).map(norm).map((x) => dress(x, d));
+    const arr = (v) => (Array.isArray(v) ? v : []).filter((x) => x?.name).slice(0, 6).map(norm).map((x) => dull(dress(x, d), d));
     const off = new Set(d.want.off ?? []), clean = (l) => l.filter((x) => x.mine || !off.has(x.type)).map((x) => { if (!x.mine) x.tags = x.tags.filter((k) => !off.has(k)); return x; });
     const cards = await showCards(clean(arr(o?.cards))), knocks = await showCards(clean(arr(o?.knocks)).filter((k) => intoMe(k, d)).slice(0, 2));
     if (o?.world) { d.world = String(o.world).slice(0, 300); d.worldSolo = !!cfg().solo; }
@@ -1755,14 +1830,19 @@ function review(id, text) {
 // ---------- 🌊 surf: two strangers, no profiles, no manners ----------
 async function surfStart() {
     const d = data(); if (!d || busy('surf') || d.royal) return;
+    const g = rollGuest(d), known = g === 'known' ? knownOf(d) : null;
+    // 👻 the bot answers from its script: no call at all
+    if (g === 'bot') { const sp = BOT_SPAM[botLang()][Math.floor(Math.random() * 4)]; d.surf = { kind: 'bot', bot: true, core: '', msgs: [await seen(sp[0]), await seen(sp[1])], ask: '', n: 0 }; save(); return render(); }
     const job = begin('surf'), cid = here(); d.surf = null; render();
     try {
+        const gl = guestLine(d, { kind: g, known }), newStalker = g === 'stalker' && (!d.stalker || d.stalker.off);
         const res = await ask('You play an anonymous stranger on Surf, the random chat inside the dating app Fling. Answer with JSON only, no other text.', `Setting: ${worldOf(d) ?? cut(worldText(), 600)}
-Surf is the lawless corner of an adults-only app: two people paired at random, no names, no profiles, no moderation, nothing to lose. ${(SURFY[cfg().surfy] ?? SURFY.normal)[1]} Invent one such adult man who lives in this world.${sexSeen(d) ? ` Surf shows each side only the other's sex: the other person is ${sexSeen(d)}. Give him his own orientation and say it in core; if he is not into ${mySex(d) === 'm' ? 'men' : 'women'}, he may say so, joke about it or skip.` : ''} He usually speaks first, with whatever is on his mind and not with an advert for himself. Write his texts in ${outLang()}.
+Surf is the lawless corner of an adults-only app: two people paired at random, no names, no profiles, no moderation, nothing to lose. ${(SURFY[cfg().surfy] ?? SURFY.normal)[1]} ${gl ? `This time the stranger is a particular kind of man. ${gl}` : 'Invent one such adult man who lives in this world.'}${sexSeen(d) ? ` Surf shows each side only the other's sex: the other person is ${sexSeen(d)}. Give him his own orientation and say it in core; if he is not into ${mySex(d) === 'm' ? 'men' : 'women'}, he may say so, joke about it or skip.` : ''} He usually speaks first, with whatever is on his mind and not with an advert for himself. Write his texts in ${outLang()}.
 ${NET_VOICE}${moodText() ? `\n${moodText()}` : ''}
-JSON: {"core":"two English sentences: who he is, his mood, what he wants from Surf right now, and — if he is the kind who turns — what flips him","say":[zero to two opening texts]}`, noteFor('surf'));
+JSON: {"core":"two English sentences: who he is, his mood, what he wants from Surf right now, and — if he is the kind who turns — what flips him",${newStalker ? '"handle":"the nickname he goes by on Fling, in the language of the setting",' : ''}"say":[zero to two opening texts]}`, noteFor('surf'));
         still(cid); const o = jsonOf(res); if (!o?.core) throw new Error('연결 실패');
-        d.surf = { core: String(o.core).slice(0, 400), msgs: [], ask: '' };
+        d.surf = { core: String(o.core).slice(0, 400), msgs: [], ask: '', ...(g ? { kind: g } : {}), ...(known ? { known } : {}) };
+        if (g === 'stalker') { if (newStalker) d.stalker = { h: String(o.handle ?? '').trim().slice(0, 24) || '익명의 팬', core: String(o.core).slice(0, 300), n: 1 }; else d.stalker.n = (d.stalker.n ?? 1) + 1; }
         for (const t of (Array.isArray(o.say) ? o.say : []).slice(0, 2)) if (String(t).trim()) d.surf.msgs.push(await seen(String(t).slice(0, 6000)));
     } catch (e) { toast(`${e?.message ?? e}. 다시 눌러 주세요.`); }
     done('surf', job); if (here() === cid) save(); render();
@@ -1797,14 +1877,15 @@ const blindThread = (b, me, him) => b.msgs.filter((m) => !m.sys).slice(-30).map(
 const blindLive = (b) => b.msgs.filter((m) => !m.sys).length;
 async function blindReply(key) {
     const d = data(), b = blindOf(d, key); if (!b || b.gone) return;
+    if (b.bot) return botReply(key);
     const surf = key === 'surf', job = begin(blindJob(key)), cid = here(); render();
     try {
         const who = surf ? `You: ${b.core}
 You know nothing about the other person except what they type${sexSeen(d) ? ` and that they are ${sexSeen(d)}` : ''}. No names unless given.
-You owe them nothing and hold nothing back: swear, proposition, insult, mock, overshare, ramble, flirt badly, go cold, or warm up if they somehow earn it. You do not turn polite because they are. When you are bored, offended or done, leave mid-conversation, often with a parting shot; most chats here end that way.\n${NET_VOICE}` : `${b.mine && b.pub ? `${myName()} wrote this post openly on Fling's board, under their own profile: "${b.post}". You read it, looked at their profile (${meLine(d)}) and sent them a note. You know their name and everything on that profile, so you never ask what it already says; you react to it. You yourself stay anonymous to them for now.` : b.mine ? `The other person wrote this on Fling's board: "${b.post}".${b.hisPost ? ` It was under your own post: "${b.hisPost}".` : ''}${b.hisCmt ? ` You had commented there yourself, as "${b.who}": "${b.hisCmt}" — you remember it, and so may they.` : ''} You read it and sent them a blind note.` : b.cmt ? `On Fling's board, under the post "${b.post}", you wrote this anonymous comment as "${b.who}": "${b.cmt}".${b.said ? `\nThe comments there (the user commented anonymously too):\n${b.said}` : ''}\nThe other person read it and sent you a blind note.` : `You wrote this ${b.hisPub ? 'post openly, under your own name,' : 'anonymous post'} on Fling's board as "${b.who}": "${b.post}". The other person read it and sent you a blind note${b.hisPub ? '; they know your name from the post, but neither of you sees the other\'s profile' : ''}.`}${b.meOpen && !(b.mine && b.pub) ? `\nThey have just chosen to show you their Fling profile, so now you know who they are: ${myName()}: ${meLine(d)}. React to it honestly, and never ask what it already says. Your own profile stays hidden.` : ''}${b.core ? `\nWho you really are: ${b.core}` : ''}
+You owe them nothing and hold nothing back: swear, proposition, insult, mock, overshare, ramble, flirt badly, go cold, or warm up if they somehow earn it. You do not turn polite because they are. When you are bored, offended or done, leave mid-conversation, often with a parting shot; most chats here end that way.${guestLine(d, b) ? `\n${guestLine(d, b)}` : ''}\n${NET_VOICE}` : `${b.mine && b.pub ? `${myName()} wrote this post openly on Fling's board, under their own profile: "${b.post}". You read it, looked at their profile (${meLine(d)}) and sent them a note. You know their name and everything on that profile, so you never ask what it already says; you react to it. You yourself stay anonymous to them for now.` : b.mine ? `The other person wrote this on Fling's board: "${b.post}".${b.hisPost ? ` It was under your own post: "${b.hisPost}".` : ''}${b.hisCmt ? ` You had commented there yourself, as "${b.who}": "${b.hisCmt}" — you remember it, and so may they.` : ''} You read it and sent them a blind note.` : b.cmt ? `On Fling's board, under the post "${b.post}", you wrote this anonymous comment as "${b.who}": "${b.cmt}".${b.said ? `\nThe comments there (the user commented anonymously too):\n${b.said}` : ''}\nThe other person read it and sent you a blind note.` : `You wrote this ${b.hisPub ? 'post openly, under your own name,' : 'anonymous post'} on Fling's board as "${b.who}": "${b.post}". The other person read it and sent you a blind note${b.hisPub ? '; they know your name from the post, but neither of you sees the other\'s profile' : ''}.`}${b.meOpen && !(b.mine && b.pub) ? `\nThey have just chosen to show you their Fling profile, so now you know who they are: ${myName()}: ${meLine(d)}. React to it honestly, and never ask what it already says. Your own profile stays hidden.` : ''}${b.core ? `\nWho you really are: ${b.core}` : ''}
 ${b.mine && b.pub ? (b.him ? `You have since shown ${myName()} your real profile too, so you both know who the other is. Be who you are.` : `Your own name, profile and photo stay hidden from ${myName()}; they know only what you type, and you may be making some of it up. Be who you are: curious, flirty, guarded, teasing, honest or not.`) : b.him || b.meOpen ? `Blind notes started with both of you hidden. ${b.him ? 'You have since shown them your real profile' : 'You are still hidden from them'}; ${b.meOpen ? `they have since shown you theirs: ${myName()} — ${meLine(d)}` : (b.mine ? `they are still hidden from you; all you saw was how they show on the board: ${meOnBoard(d, false, b.myH)} — you know that much, and never ask what you could already see` : 'they are still hidden from you, so you do not know their tier or anything else on their profile; never guess it')}.${b.him ? ` What they see on your profile: ${b.him.name}${b.him.age ? `, ${b.him.age}` : ''}${b.him.job ? `, ${b.him.job}` : ''}; your ${tierEn(Number(b.him.rating) || handleScore(b.him.name))}${b.him.bio ? `; your line: "${cut(b.him.bio, 150)}"` : ''}.` : ''} Be who you are: curious, flirty, guarded, teasing, honest or not.` : 'Blind notes hide everything: neither of you sees the other\'s name, profile or photo. You know only what they type, and they may be making all of it up; so may you. Be who you are: curious, flirty, guarded, teasing, honest or not.'}\n${NET_VOICE}`;
         const res = await ask(surf ? 'You play an anonymous stranger on Surf, the random chat inside the dating app Fling. Stay him. Answer with JSON only, no other text.' : 'You are an anonymous man trading blind notes with a stranger on the anonymous board of the dating app Fling. Stay him. Answer with JSON only, no other text.', `Setting: ${worldOf(d) ?? cut(worldText(), 600)}
-${who}${moodText() ? `\n${moodText()}` : ''}
+${who}${!surf && b.stalk ? `\n${stalkerLine(d, 'note')}` : ''}${moodText() ? `\n${moodText()}` : ''}
 
 Thread (oldest first):
 ${blindThread(b, 'Stranger', 'You') || '(nothing yet)'}
@@ -1813,7 +1894,7 @@ ${['emoji', 'swear'].map(moodLine).filter(Boolean).join(' ')}
 Reply with ${moodLine('len')} in ${outLang()}${surf ? ', or none if you just leave' : ''}.
 Fling lets either side offer to reveal profiles; once both agree, each sees the other's real profile and the chat moves to a normal room. ${b.ask === 'him' ? 'You have offered to reveal profiles and are waiting for their answer; do not offer again. ' : ''}${b.ask === 'me' ? 'The stranger has just offered to reveal profiles. Decide as you really would: accept only if you are curious enough to want to see who they are. Set "reveal" to "accept" or "decline" and react in your texts.' : 'If, after a real back-and-forth, you are curious enough to want to see who they are, you may offer it yourself: "reveal":"offer" (rarely, never in your first few texts). Otherwise "reveal":null.'}
 interest = how much you want to know who they are, 0 to 100.
-JSON: {${b.core ? '' : '"core":"two English sentences: who you really are, and what you want from this chat",'}"say":["..."],"photo":null or "what a photo you attach shows — now and then, when it fits the moment (a selfie, a body shot, what you are doing right now), in ${outLang()}",${apOn() ? `"art":null or ${ART_JSON},` : ''}"leave":false,"heart":false,"reveal":null,"interest":0,"gift":0${surf || b.him ? '' : ',"show":false'}}${surf || b.him ? '' : '\nshow = true only if you decide, on your own, to show them your real Fling profile now while they stay anonymous — to prove you are real, because you like them, or to make a move. Rarely, never in your first couple of notes, and only once.'}${b.him ? `\nYou already chose to show them your real Fling profile, so they know who you are: ${b.him.name}${b.him.age ? `, ${b.him.age}` : ''}${b.him.job ? `, ${b.him.job}` : ''} — "${cut(b.him.bio ?? '', 200)}". They are still anonymous to you unless they show theirs.` : ''}${'\nheart = true to ♥-react to their latest note when you really like it; not every time.\nRubies are Fling\'s currency. gift = rubies you send them: 0 almost always; a few (1 to 10) only when you really want to — to thank them for rubies they sent, to sweeten an ask, or because they delighted you.'}${apOn() ? `\n${ART_RULE}` : ''}`, noteFor(surf ? 'surf' : 'board'));
+JSON: {${b.core ? '' : '"core":"two English sentences: who you really are, and what you want from this chat",'}${b.kind === 'known' && !b.knows ? '"knows":false,' : ''}"say":["..."],"photo":null or "what a photo you attach shows — now and then, when it fits the moment (a selfie, a body shot, what you are doing right now), in ${outLang()}",${apOn() ? `"art":null or ${ART_JSON},` : ''}"leave":false,"heart":false,"reveal":null,"interest":0,"gift":0${surf || b.him ? '' : ',"show":false'}}${surf || b.him ? '' : '\nshow = true only if you decide, on your own, to show them your real Fling profile now while they stay anonymous — to prove you are real, because you like them, or to make a move. Rarely, never in your first couple of notes, and only once.'}${b.him ? `\nYou already chose to show them your real Fling profile, so they know who you are: ${b.him.name}${b.him.age ? `, ${b.him.age}` : ''}${b.him.job ? `, ${b.him.job}` : ''} — "${cut(b.him.bio ?? '', 200)}". They are still anonymous to you unless they show theirs.` : ''}${'\nheart = true to ♥-react to their latest note when you really like it; not every time.\nRubies are Fling\'s currency. gift = rubies you send them: 0 almost always; a few (1 to 10) only when you really want to — to thank them for rubies they sent, to sweeten an ask, or because they delighted you.'}${apOn() ? `\n${ART_RULE}` : ''}`, noteFor(surf ? 'surf' : 'board'));
         still(cid); const o = jsonOf(res), say = (Array.isArray(o?.say) ? o.say : o?.say ? [o.say] : sayOf(res)).map((x) => String(x ?? '').trim()).filter(Boolean).slice(0, 12);
         if (!o && !say.length) throw new Error('답을 못 읽었어요');
         if (!say.length && !surf && !o?.leave && !o?.reveal && !String(o?.photo ?? '').trim()) throw new Error('빈 답장');
@@ -1824,6 +1905,8 @@ JSON: {${b.core ? '' : '"core":"two English sentences: who you really are, and w
         const bph = String(o?.photo ?? '').trim(); if (bph && bph.toLowerCase() !== 'null') { b.msgs.push(snap({ kind: 'photo', t: aiText('photo', bph.slice(0, 600)), v: (await tr(bph)) || bph }, o.art)); if (!(ui.open && ((surf && ui.view === 'surf') || (ui.view === 'note' && ui.note === key)))) b.unread = (b.unread ?? 0) + 1; }
         const bg = clamp(Math.round(Number(o?.gift)) || 0, 0, 10); if (bg) { d.rubies += bg; b.msgs.push({ sys: true, t: `◆ 상대가 루비 ${bg}개를 보냈어요` }); }
         if (Number.isFinite(Number(o?.interest))) b.interest = clamp(Math.round(Number(o.interest)), 0, 100);
+        // 😳 he realized who the stranger is
+        if (b.kind === 'known' && !b.knows && o?.knows === true) { b.knows = true; b.msgs.push({ sys: true, t: `😳 상대가 나를 알아본 것 같아요` }); if (b.known?.partner) susUp(d, 18, `${relWho(d)} ran into ${myName()} on Fling's random chat`, '서핑에서 마주침'); }
         if (!(ui.open && ((surf && ui.view === 'surf') || (ui.view === 'note' && ui.note === key))) && say.length) b.unread = (b.unread ?? 0) + say.length;
         if (!surf && !b.him && o?.show === true && blindLive(b) >= 3 && !d.royal) { done(blindJob(key), job); if (here() === cid) save(); himShow(key); return; }
         const rv = String(o?.reveal ?? '').toLowerCase().trim();
@@ -1832,7 +1915,7 @@ JSON: {${b.core ? '' : '"core":"two English sentences: who you really are, and w
         if (b.ask === 'me' && rv === 'decline') { b.ask = ''; b.msgs.push({ sys: true, t: '🤝 상대가 프로필 공개를 거절했어요' }); }
         else if (!b.ask && rv === 'offer' && blindLive(b) >= 4 && !d.royal) b.ask = 'him';
         if (here0()) stagger(blindJob(key), len0, b.msgs);
-        if ((o?.leave && surf) || (surf && !say.length)) { b.gone = true; b.msgs.push({ sys: true, t: '상대가 나갔어요' }); }
+        if ((o?.leave && surf) || (surf && !say.length)) { b.gone = true; b.msgs.push({ sys: true, t: `상대가 나갔어요${b.kind && GUESTS[b.kind] ? ` · 정체는 ${Array.isArray(GUESTS[b.kind]) ? GUESTS[b.kind][0] : GUESTS[b.kind]}${b.kind === 'known' && b.known ? ` ${b.known.name}` : ''}` : ''}` }); }
         else if (o?.leave) { b.gone = true; b.msgs.push({ sys: true, t: '상대가 쪽지를 그만 보냈어요' }); }
     } catch (e) { toast(`답장을 못 받았어요: ${e?.message ?? e}`); }
     if (b.msgs.length > 200) b.msgs = b.msgs.slice(-200);
@@ -2090,7 +2173,7 @@ const BFUN = [
     ['advice', '🆘 고민 상담', 'Many posts ask for dating advice, and the comments give blunt, conflicting advice.'],
     ['poll', '📊 밸런스 게임', 'Some posts are polls or would-you-rather questions ("A vs B"), and the comments vote and argue.'],
     ['rate', '💯 얼평', 'Some users post a photo of themselves (described) asking to be rated, and the comments rate them bluntly out of 10.'],
-    ['jadu', '🤫 자두 토크', 'Many posts come from users who are secretly taken (in Korean slang "자두": married or in a relationship, dating on the side): alibis that worked or nearly failed, close calls with a partner checking the phone, guilt, thrill, tips for hiding the app, and other users judging, envying or egging them on.'],
+    ['jadu', '🤫 자두 토크', 'Many posts come from users who are secretly taken (called "자두", plums, in Fling slang: married or in a relationship, dating on the side): alibis that worked or nearly failed, close calls with a partner checking the phone, guilt, thrill, tips for hiding the app, and other users judging, envying or egging them on.'],
     ['tier', '💎 티어 자랑', 'People brag about, show off or mock Fling tiers: Diamonds flex, Bronzes vent, everyone argues about whether tiers mean anything.'],
     ['ghost', '👻 잠수 · 읽씹', 'Ghosting everywhere: people vanish after great dates, leave others on read, come back months later with "hey stranger"; the board dissects every case.'],
     ['ex', '💔 전 애인 · 재회', 'Exes keep turning up: running into an ex on Fling, getting back together or regretting it, comparing new dates to old ones.'],
@@ -2155,6 +2238,9 @@ function mergeNotes(d) {
     }
     return n;
 }
+const stalkerIs = (d, who) => !!d.stalker && !d.stalker.off && who === d.stalker.h;
+// 👀 he turns up under my posts now and then, and writes to me
+const stalkerBoard = (d) => (d.stalker && !d.stalker.off && Math.random() < .5 ? `One of the commenters is "${d.stalker.h}", and he is very likely to send one of the notes too (his note does not count toward the limit). ${stalkerLine(d, 'board')} In public he keeps it to hints that only the writer would understand.` : '');
 function notesIn(d, ns, post, pub, said = [], writer = null) {
     let n = 0;
     for (const [i, x] of ns.entries()) {
@@ -2165,7 +2251,7 @@ function notesIn(d, ns, post, pub, said = [], writer = null) {
         const old = sameNote(d, who);
         if (old) { if (old._t != null) continue; if (his) his.noted = old.id; if (!String(old.post ?? '').includes(cut(post, 80))) old.post = cut(`${old.post ?? ''} / then: ${cut(post, 300)}`, 900); if (his) old.hisCmt = cut(his.t, 400); old._ph = ph && ph.toLowerCase() !== 'null' ? ph : ''; old._art = x.art; old._t = String(x.text); old.at = Date.now(); n++; continue; }
         if (his) his.noted = id;
-        d.notes ??= {}; d.notes[id] = { id, who, post: cut(post, 600), mine: true, myH: myHandle(d), ...(altOf(d, who) ? { core: altCore(altOf(d, who)) } : {}), ...(pub ? { pub: true } : {}), ...(his ? { hisCmt: cut(his.t, 400) } : {}), ...(wrote ? { hisPost: cut(wrote.t, 600) } : {}), msgs: [], ask: '', unread: 0, at: Date.now(), _ph: ph && ph.toLowerCase() !== 'null' ? ph : '', _art: x.art, _t: String(x.text) };
+        d.notes ??= {}; d.notes[id] = { id, who, post: cut(post, 600), mine: true, myH: myHandle(d), ...(altOf(d, who) ? { core: altCore(altOf(d, who)) } : {}), ...(stalkerIs(d, who) ? { stalk: true, core: d.stalker.core } : {}), ...(pub ? { pub: true } : {}), ...(his ? { hisCmt: cut(his.t, 400) } : {}), ...(wrote ? { hisPost: cut(wrote.t, 600) } : {}), msgs: [], ask: '', unread: 0, at: Date.now(), _ph: ph && ph.toLowerCase() !== 'null' ? ph : '', _art: x.art, _t: String(x.text) };
         n++;
     }
     return n;
@@ -2189,7 +2275,7 @@ The board is where Fling's users post without names: confessions, rants about ba
 ${boardVoice()} Comments under posts are mostly one-liners.
 ${BOARD_MIX}${first ? `
 The user is opening the board for the first time, but it is an old, busy board: these posts went up over the last day or so, a few of them already popular, and the regulars clearly know each other and the board's running jokes.` : ''}
-Men on Fling lately, whose cards everyone has been swiping on: ${list(hot)}.${rank && ranking(d).length ? ` Fling's weekly popularity ranking, which the board loves to argue about (rigged, deserved, who they matched): ${ranking(d).slice(0, 5).map((x) => `#${x.n} ${x.en}`).join(', ')}.` : ''} Only one or two posts are about one of them by name — gushing over a hot one, a date that went well or badly, a warning, a sighting around town, a fight in the comments over who saw him first — written by other users who matched or met him. All the other posts are about people who are not on that list at all (unnamed dates, exes, strangers, the writers themselves) and about life on the app in general. No post ever mentions ${u}.
+Men on Fling lately, whose cards everyone has been swiping on: ${list(hot)}.${rank && ranking(d).length ? ` Fling's weekly popularity ranking, which the board loves to argue about (rigged, deserved, who they matched): ${ranking(d).slice(0, 5).map((x) => `#${x.n} ${x.en}`).join(', ')}.` : ''} Only one or two posts are about one of them by name — gushing over a hot one, a date that went well or badly, a warning, a sighting around town, a fight in the comments over who saw him first — written by other users who matched or met him. All the other posts are about people who are not on that list at all (unnamed dates, exes, strangers, the writers themselves) and about life on the app in general. No post ever mentions ${u}.${d.stalker && !d.stalker.off && Math.random() < .3 ? ` One post this time may be by "${d.stalker.h}", a man who has latched onto someone on Fling: a creepy post about a person he is "keeping an eye on", never naming them${storyPeek(4) ? `, but echoing a detail or two that only ${u} would recognize from their own life lately:\n${storyPeek(4)}\n` : '. '}` : ''}
 At most one post, and often none, is written openly by one of those men himself, under his own name (bragging, venting, asking for advice, looking for someone): give it "by": his exact name; every other post has "by": null and an invented handle.
 ${mem.length ? `What has been on the board lately — everyone here has read it, best posts and team notices most of all (never repeat a post; some new posts and comments may follow up on these, quote them, argue about them, mock or defend their writers, post an update, or say what happened next):\n${boardMemN(mem)}` : 'The board was quiet until now.'}
 Regulars use every tool the board has, the way people on a real board do: ${mem.length ? `now and then a post quotes one of those earlier posts to answer, mock or build on it ("ref": {"p": its P-number, "kind": "quote"}), and now and then the writer of one of them comes back under the same handle with an update or a Part 2 ("ref": {"p": its P-number, "kind": "part"}); every other post has "ref": null. ` : ''}${all.length ? 'Now and then a post is an "Any tea?" asking whether anyone knows one of the men on Fling: "tag": "tea", "tea": his exact name (else "tea": null); comments under it that tell something about him carry "flag": "red" or "green". ' : ''}Comments point at earlier comments with >>number, quote a line back, tag someone with @handle, and now and then carry a photo ("photo": what it shows, else null).${cfg().jaduCmt ? ' Like attracts like: each post\'s comments come mostly from people it draws — fellow 자두 under a "jadu" post, people with their own dates under a review, the same grudge under a vent, the horny under a 19 post — plus a few outsiders who judge.' : ''}
@@ -2288,6 +2374,7 @@ async function post(text, pub = false, o = {}) {
             ref ? (o.ref.kind === 'part' ? `It is part 2 of their earlier post: "${cut(ref.t, 500)}" — people who were there come back for the update, and some ask for part 3.` : `It quotes another post by "${ref.man || ref.who}": "${cut(ref.t, 400)}" — comments react to both, and that writer may turn up.`) : '',
             asked ? `It answers a question someone sent anonymously to the writer's Ask box: "${asked.ask}" — people react to the question and to the answer, and guess who sent it.` : '',
             teaMan ? `It is an "Any tea?" post asking whether anyone knows ${teaMan.name}${teaMan.age ? `, ${teaMan.age}` : ''}${teaMan.job ? `, ${teaMan.job}` : ''} (who he really is: ${cut(teaMan.core, 300)}). Commenters who matched, dated, worked with or only heard of him answer: stories that fit who he really is, mixed with hearsay, jealousy and some that are plainly wrong; each such comment carries "flag": "red" (a warning) or "green" (vouching) or null.` : '',
+            stalkerBoard(d),
             pollEn.length ? `It has a poll: ${pollEn.map((x, i) => `${i + 1}. ${x}`).join(' / ')}; give "votes": how many readers picked each, in that order, and some comments say what they picked.` : '',
         ].filter(Boolean).join(' ');
         const res = await ask('You write the reactions to a post on the anonymous board of the dating app Fling. Answer with JSON only, no other text.', `Setting: ${worldOr(d)}
@@ -2307,7 +2394,7 @@ JSON: {"likes":0-40,"comments":[{"who":"an invented handle","by":null,"sex":"m|f
         if (draw) myDraw(bp, capEn || look); d.board.unshift(bp); if (draw) apGo(bp); ui.bPic = ''; ui.bLook = ''; ui.bPh = false; ui.bDraw = false; d.board = d.board.slice(0, 60); d.rubies += got; bestUp(d);
         if (asked) asked.done = true;
         if (got) toast(`◆ 루비 ${got}개가 들어왔어요`);
-        const ns = (Array.isArray(o2?.notes) ? o2.notes : o2?.note ? [o2.note] : []).filter((x) => x?.text).slice(0, cap);
+        const ns0 = (Array.isArray(o2?.notes) ? o2.notes : o2?.note ? [o2.note] : []).filter((x) => x?.text), ns = [...ns0.filter((x) => stalkerIs(d, String(x.who ?? ''))).slice(0, 1), ...ns0.filter((x) => !stalkerIs(d, String(x.who ?? ''))).slice(0, cap)];
         notesIn(d, ns, `${m.t}${hasPh ? ` [photo: ${lookEn}]` : ''}`, pub, bp.comments); await notesFill(d);
         if (ns.length) { toast(ns.length > 1 ? `✉️ 익명 쪽지가 ${ns.length}통 왔어요` : '✉️ 익명 쪽지가 왔어요'); }
         ok = true;
@@ -2422,6 +2509,8 @@ const BOARD_GEM = 'On this board every handle, anonymous or open, shows its writ
 const FIC_NOTE = 'The people of this story may be adapted from an existing anime, manga, game, film or novel into this setting. In this world that source work does not exist: nobody has heard of it, nobody compares anyone to its characters or quotes it, and its title and fandom never come up. Names, looks and habits are just a person\'s own here. The one exception: when the story itself is about that work (its fans, its making), it exists as the story says.';
 // 🖼 every picture on Fling is a photo of a real person, whatever style it was drawn in
 const PIC_NOTE = 'Every picture on Fling, a profile picture or a photo sent in a chat, is a real photo of a real person in this world. Never call it a drawing, anime, a cartoon, an illustration, AI art or a fake, never mention its art style, and never mention a watermark, signature, logo, stamp or text added on top of it; ignore those as if they were not there.';
+// 🍑 자두: the board's slang word, the plum fruit; models read it as a name or a romanization unless told
+const JADU_NOTE = 'Fling slang: "자두" is the Korean word for the plum (the fruit). On Fling it is what people call someone who is taken (married or in a relationship) and secretly dating on the side; "자두끼리" means among such people, "자두 글" a post by one. It is never a name and never written "jadu": in Korean write 자두, in any other language use that language\'s word for plum (English: "plum") in this sense.';
 const TIER_NOTE = 'On Fling, "tier" (티어) or "member grade" (등급) means Fling\'s own member tiers, shown as a gem on every profile: Bronze (members rated the profile 3.5+ out of 5), Silver (4.0+), Gold (4.4+), Diamond (4.8+). A tier given anywhere below is exact: never call anyone by a different tier, never round it up or down, and never invent the tier of someone whose tier is not given. People brag about, tease, envy or ask about each other\'s tier. It never means a rank in League of Legends or any other game, unless someone plainly says they are talking about a game.';
 // 🧐 how hard the crowd is to please: [label, how members score, nudge to every score]
 const JUDGE_LV = {
@@ -2552,7 +2641,7 @@ function relMan(p, d) {
     if (!relOn(d) || d.rel.res === 'end') return relOn(d) && d.rel.res === 'end' && knowsOf(p, d) ? ` You know ${myName()} recently broke up with their ${relKind(d)} over Fling.` : '';
     const who = relWho(d), kind = relKind(d), hit = d.rel.caught?.find((c) => c.id === p.id);
     if (d.rel.mode === 'open') return ` You know ${myName()} has a ${kind}, ${who}, and that the two agreed to an open relationship; how you feel about that is up to you.`;
-    const slang = outLang() === 'Korean' ? ' (On Fling, taken people who date on the side are called "자두" in Korean slang; you may use the word.)' : '';
+    const slang = ' (On Fling, taken people who date on the side are called "자두", plums; you may use the word.)';
     if (!knowsOf(p, d)) return ` As far as you know, ${myName()} is single: they have never mentioned anyone, and you have no reason to think otherwise.`;
     const fresh = (p.learned ?? 0) > 0 ? ` You have only just found out (${p.learnedHow || 'by chance'}) that ${myName()} has a ${kind}, ${who}, and kept it from you: this is on your mind right now, and your next texts react to it as you would — hurt, angry, cold, oddly thrilled, or calling it off.` : '';
     if (fresh) p.learned -= 1;
@@ -2731,7 +2820,8 @@ async function onStoryReply(mid, type) {
 const mood = (p) => (!p.faces ? '' : p.status === 'gone' || p.last < 0 ? '_angry' : p.last > 0 ? '_smile' : p.like >= evAt() ? '_shy' : '');
 // no picture: an anonymous dark photo, a plain silhouette with a question mark
 const face = () => '<svg viewBox="0 0 100 130" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg"><rect width="100" height="130" fill="#26202b"/><circle cx="50" cy="52" r="20" fill="#3a3140"/><path d="M14 130c2-30 17-44 36-44s34 14 36 44z" fill="#3a3140"/><text x="50" y="53" text-anchor="middle" dominant-baseline="central" font-size="24" font-weight="800" fill="#cdbfd6">?</text></svg>';
-const pic = (p, crop = false, live = false, i = 0) => (i && photos(p)[i] ? `<img src="${esc(photos(p)[i])}" alt="" draggable="false">` : p.img ? `<img src="${esc(live ? p.img.replace(/(\.\w+)$/, `${mood(p)}$1`) : p.img)}" alt="" draggable="false">` : face(p.look, p.name, crop));
+const lockPic = () => '<svg viewBox="0 0 100 130" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="lk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9c9d3"/><stop offset="1" stop-color="#b9a5b3"/></linearGradient></defs><rect width="100" height="130" fill="url(#lk)"/><rect x="36" y="58" width="28" height="22" rx="4" fill="#fff" opacity=".9"/><path d="M42 58 v-7 a8 8 0 0 1 16 0 v7" stroke="#fff" stroke-width="4" fill="none" opacity=".9"/><text x="50" y="98" text-anchor="middle" font-size="7.5" font-weight="700" fill="#fff">사진 비공개</text></svg>';
+const pic = (p, crop = false, live = false, i = 0) => (!p?.img && p?.hidePic ? lockPic() : i && photos(p)[i] ? `<img src="${esc(photos(p)[i])}" alt="" draggable="false">` : p.img ? `<img src="${esc(live ? p.img.replace(/(\.\w+)$/, `${mood(p)}$1`) : p.img)}" alt="" draggable="false">` : face(p.look, p.name, crop));
 // 📸 a man with more than one photo: tap the bars on top to flip through them, the way dating apps do
 const photos = (p) => [p.img, ...(p.pics ?? [])].filter(Boolean);
 const phAt = (p) => { const n = photos(p).length; return n > 1 ? (ui.ph?.[p.id] ?? 0) % n : 0; };
@@ -3189,7 +3279,7 @@ ${l.bots.map((x) => `<div class="ft-line static"><img class="ft-thumb" src="${es
 ${l.pics.map((x) => `<div class="ft-line static"><img class="ft-thumb" src="${esc(x.img)}" alt=""><input data-lib="${x.id}" value="${esc(x.look)}" placeholder="어떤 그림인지 (머리색 · 분위기)"><button class="ft-mini" data-act="lib-del" data-k="${x.id}" aria-label="빼기">✕</button></div>`).join('')}
 ${d.mine.map((m, i) => `<div class="ft-line static">${m.avatar ? `<img class="ft-thumb" src="${esc(m.avatar)}" alt="">` : `<span class="ft-thumb ft-noimg">${face()}</span>`}<b>${esc(nm(m))}<small> ${m.used ? '카드로 나왔어요' : '기다리는 중'}</small></b>${m.used ? '' : `<button class="ft-chip on" data-act="own-now" data-k="m:${i}">${busy('find') ? '만드는 중…' : '지금 만들기'}</button>`}<button class="ft-mini" data-act="mine-del" data-k="${i}" aria-label="빼기">✕</button></div>`).join('')}` };
     }
-    if (ui.edit === 'mood') return { body: `${top('분위기')}<p class="ft-label" data-tip="불장난은 빨리 친해지고 여러 명과 가볍게, 진지는 천천히 까다롭게 한 사람에게. 이어질 확률 · 호감 오르는 속도 · 약속 시점 · 질투 · 까다로움이 같이 바뀌어요">🎮 놀이 방식</p>${chips('play', Object.entries(PLAY).map(([k, v]) => [k, v[0]]), (k) => (s.play ?? 'normal') === k)}<p class="ft-label" data-tip="켜면 선을 넘거나 계속 매달릴 때 상대가 차단할 수 있어요. 끄면 경고까지만 해요">🚫 선 넘으면 상대가 차단</p>${chips('block', [['on', '켬'], ['off', '끔']], (k) => (s.block !== false) === (k === 'on'))}<p class="ft-label" data-tip="번듯한 프로필 뒤에 진짜 결점(잠수, 러브바밍, 거짓말, 몰래 애인 있음, 집착 등)을 숨긴 남자가 얼마나 섞일지. 대화하다 보면 드러나요">🃏 결점 숨긴 남자</p>${chips('flaw', Object.entries(FLAW).map(([k, v]) => [k, v[0]]), (k) => (s.flaw ?? 'some') === k)}<p class="ft-label" data-tip="랜덤챗 서핑에서 만나는 사람들. 막장은 거의 다 쓰레기거나 갑자기 돌변해요">🌊 서핑 상대</p>${chips('surfy', Object.entries(SURFY).map(([k, v]) => [k, v[0]]), (k) => (s.surfy ?? 'normal') === k)}<p class="ft-label" data-tip="0은 전혀 없음, 5는 대놓고 플러팅, 10은 다들 대놓고 밝힘">달아오른 정도 <b data-heat>${s.heat}</b> / 10</p><input class="ft-range" data-cfg="heat" type="range" min="0" max="10" step="1" value="${s.heat}"><p class="ft-label">말의 수위</p>${chips('mood', Object.entries(TONES).map(([k, v]) => [`tone:${k}`, v[0]]), (k) => `tone:${s.tone}` === k)}${Object.entries(MOODS).map(([key, [label, opts]]) => `<p class="ft-label">${label}</p>${chips('mood', Object.entries(opts).map(([k, v]) => [`${key}:${k}`, v[0]]), (k) => `${key}:${s.mood[key]}` === k)}`).join('')}` };
+    if (ui.edit === 'mood') return { body: `${top('분위기')}<p class="ft-label" data-tip="불장난은 빨리 친해지고 여러 명과 가볍게, 진지는 천천히 까다롭게 한 사람에게. 이어질 확률 · 호감 오르는 속도 · 약속 시점 · 질투 · 까다로움이 같이 바뀌어요">🎮 놀이 방식</p>${chips('play', Object.entries(PLAY).map(([k, v]) => [k, v[0]]), (k) => (s.play ?? 'normal') === k)}<p class="ft-label" data-tip="켜면 선을 넘거나 계속 매달릴 때 상대가 차단할 수 있어요. 끄면 경고까지만 해요">🚫 선 넘으면 상대가 차단</p>${chips('block', [['on', '켬'], ['off', '끔']], (k) => (s.block !== false) === (k === 'on'))}<p class="ft-label" data-tip="번듯한 프로필 뒤에 진짜 결점(잠수, 러브바밍, 거짓말, 몰래 애인 있음, 집착 등)을 숨긴 남자가 얼마나 섞일지. 대화하다 보면 드러나요">🃏 결점 숨긴 남자</p>${chips('flaw', Object.entries(FLAW).map(([k, v]) => [k, v[0]]), (k) => (s.flaw ?? 'some') === k)}<p class="ft-label" data-tip="랜덤챗 서핑에서 만나는 사람들. 막장은 거의 다 쓰레기거나 갑자기 돌변해요">🌊 서핑 상대</p>${chips('surfy', Object.entries(SURFY).map(([k, v]) => [k, v[0]]), (k) => (s.surfy ?? 'normal') === k)}<p class="ft-label" data-tip="서핑에 가끔 이상한 손님이 걸려요. 👻 유령계(봇) · 💍 유부남 · 🎭 바람둥이 · 💸 루비 조르는 제비 · 📣 인플루언서 · 👀 따라다니는 스토커 · 😳 본편에서 아는 사람. 누군지는 나갈 때 알려 줘요">🎪 이상한 손님</p>${chips('guests', [['off', '끔'], ['some', '가끔'], ['often', '자주']], (k) => (s.guests ?? 'some') === k)}${d?.stalker && !d.stalker.off ? `<button class="ft-chip" data-act="stalker-off" data-tip="이 챗에서 스토커가 더는 안 나타나요">👀 ${esc(d.stalker.h)} 떼어내기</button>` : ''}<p class="ft-label" data-tip="0은 전혀 없음, 5는 대놓고 플러팅, 10은 다들 대놓고 밝힘">달아오른 정도 <b data-heat>${s.heat}</b> / 10</p><input class="ft-range" data-cfg="heat" type="range" min="0" max="10" step="1" value="${s.heat}"><p class="ft-label">말의 수위</p>${chips('mood', Object.entries(TONES).map(([k, v]) => [`tone:${k}`, v[0]]), (k) => `tone:${s.tone}` === k)}${Object.entries(MOODS).map(([key, [label, opts]]) => `<p class="ft-label">${label}</p>${chips('mood', Object.entries(opts).map(([k, v]) => [`${key}:${k}`, v[0]]), (k) => `${key}:${s.mood[key]}` === k)}`).join('')}` };
     if (ui.edit === 'bible') return { body: `${top('설정집', '', '플링 사람들이 아는 세계는 여기 적힌 것뿐이에요. 비밀 · 반전 · 주인공들의 사생활은 빼고 만들어요')}
 <textarea data-bible rows="12" placeholder="비어 있어요. 직접 쓰거나 아래 버튼으로 만들어요 (영어 권장)">${esc(d.bible ?? '')}</textarea>
 <span class="ft-tags"><button class="ft-cta" data-act="bible" data-tip="비밀 · 반전 · 주인공들의 사생활은 빼고 짧게 줄여요 (AI 호출 1번)">${busy('bible') ? '만드는 중…' : '요약해서 만들기'}</button><button class="ft-chip" data-act="bible-raw" data-tip="요약 없이 이 챗의 로어북 내용을 통째로 가져와요 (AI 호출 없음). 비밀까지 플링 사람들이 알 수 있고, 플링이 AI를 부를 때마다 전부 들어가요">📚 로어북 그대로 가져오기</button></span>
@@ -3483,6 +3573,8 @@ function onClick(e) {
     else if (act === 'flaw') { cfg().flaw = k; saveCfg(); }
     else if (act === 'block') { cfg().block = k === 'on'; saveCfg(); }
     else if (act === 'surfy') { cfg().surfy = k; saveCfg(); }
+    else if (act === 'guests') { cfg().guests = k; saveCfg(); }
+    else if (act === 'stalker-off') { if (d?.stalker && sure(`${d.stalker.h}을(를) 떼어낼까요? 이 챗에서 더는 안 나타나요`)) { d.stalker.off = true; save(); } }
     else if (act === 'bset') ui.bset = !ui.bset;
     else if (act === 'go-judge') { ui.view = 'me'; ui.edit = 'judge'; }
     else if (act === 'rank-open') {
@@ -3637,6 +3729,7 @@ function onClick(e) {
     else if (act === 'me-load') { const x = cfg().meSaved?.[Number(k)]; if (x && sure('이 챗의 내 프로필을 저장한 걸로 바꿀까요?')) { d.me = { ...d.me, ...JSON.parse(JSON.stringify(x.me)) }; d.want = { ...d.want, ...JSON.parse(JSON.stringify(x.want ?? {})) }; save(); setStory(); toast('불러왔어요'); ui.edit = ''; } }
     else if (act === 'me-del') { const s = cfg(); if (s.meSaved?.[Number(k)] && sure('저장한 프로필을 지울까요?')) { s.meSaved.splice(Number(k), 1); saveCfg(); } }
     else if (act === 'card-keep') { ui.menu = false; keepCard(k); }
+    else if (act === 'card-block') { if (sure('이 사람을 차단할까요? 이 챗에서 다시 안 떠요')) { cardBlock(k); ui.cedit = ''; } }
     else if (act === 'setup-open') { ui.setup = true; ui.su = null; }
     else if (act === 'cedit') { ui.menu = false; ui.cedit = k; }
     else if (act === 'cedit-x') ui.cedit = '';
