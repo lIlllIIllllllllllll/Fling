@@ -222,7 +222,7 @@ const OLD_PROMPTS = [`Texting style on Fling:
 - He leads as often as he follows: asks, teases, suggests, makes a move.
 - He stays inside what a stranger on a dating app could know.`, 'Texting style on Fling:\n- Fling is an adults-only dating app and nobody is here to be polite. People flirt openly, tease, push, brag, test each other; some want a fling tonight, some want attention or money, a few want something real.\n- He is a person with his own day, wants and moods. He does not exist to please the user and is not easily won.\n- Short, natural texts, the way people really type: slang, bluntness, innuendo where it suits him. No narration, no actions in asterisks.\n- He leads as often as he follows: makes a move, dares, changes the subject, sometimes replies late or dryly.\n- He stays inside what a stranger on a dating app could know.', 'Texting style on Fling:\n- He is a person with his own day, work and moods. He does not exist to please the user and is not easily won.\n- Short, natural texts, the way people really type. No narration, no actions in asterisks.\n- He leads as often as he follows: asks, teases, changes the subject, sometimes replies late or dryly.\n- He stays inside what a stranger on a dating app could know.'];
 // an empty prompt means "the default", so a better default reaches everyone who never changed it
-const DEFAULTS = { orient: false, boardN: 8, boardC: 8, cmtOpen: false, alone: false, aloneLv: 'firm', aloneDepth: 1, bfun: ['tea', 'funny'], play: 'normal', block: true, flaw: 'some', surfy: 'normal', hideDate: true, hotCut: 40, jaduCmt: true, origin: '', aux: '', lang: '한국어', tone: 'normal', extra: '', tr: 'off', chatN: 6, prompt: '', peek: 'some', ping: true, leave: true, welcome: false, eventAt: 50, place: 'center', clock: 'app', font: '', fontName: '', useCard: true, heat: 5, autopic: false, see: true, crossed: false, solo: false, judgeLv: 'normal', mood: {} };
+const DEFAULTS = { orient: false, boardN: 8, boardC: 8, cmtOpen: false, alone: false, aloneLv: 'firm', aloneDepth: 1, bfun: ['tea', 'funny'], play: 'normal', block: true, flaw: 'some', surfy: 'normal', hideDate: true, hotCut: 40, jaduCmt: true, origin: '', aux: '', lang: '한국어', tone: 'normal', extra: '', tr: 'off', chatN: 6, prompt: '', peek: 'some', ping: true, leave: true, welcome: false, wait: 'short', eventAt: 50, place: 'center', clock: 'app', font: '', fontName: '', useCard: true, heat: 5, autopic: false, see: true, crossed: false, solo: false, judgeLv: 'normal', mood: {} };
 const MOOD0 = { fwd: 'normal', hard: 'normal', len: 'normal', speech: 'auto', emoji: 'some', swear: 'some' };
 const PEEK = { off: 0, some: .06, often: .18 };
 // a phone check needs someone worth hiding, and after one it stays quiet for a while
@@ -1468,6 +1468,8 @@ function storySeen(p) {
     const last = n ? (ctx().chat ?? []).filter((m, i) => !m.is_system || mine(i)).slice(-n).map((m) => `${m.name}: ${cut(m.mes, 400)}`) : [];
     return last.length ? `\nWhat has been happening around ${ctx().name1} lately (the story, latest last). You know only the parts you were present for or were told about; if you appear in it, that is what happened between you two in person, and your texts follow from it:\n${veil(last.join('\n'))}` : '';
 }
+// how many of my texts sit after his last one
+const myRun = (p) => { const ms = p.msgs.filter((m) => !m.sys); let n = 0; for (let i = ms.length - 1; i >= 0 && ms[i].me; i--) n++; return n; };
 async function reply(id, nudge = false, wantMission = false) {
     const d = data(), p = d?.people?.[id]; if (!p || p.status === 'gone' || busy(id)) return;
     const u = myName();
@@ -1488,8 +1490,8 @@ Things sent besides words show in the thread in square brackets, like [sent a ph
 Thread (oldest first):
 ${thread(p.msgs, p.name, 30) || '(nothing yet)'}
 
-${wantMission ? `${u} tapped "give me a mission": put one up now and text a line with it.` : !nudge && quiet(p) ? `${u} has gone quiet on you (see the last line). You want them, so you do not let it slide: a double text, asking if you said something wrong, getting anxious, sulky, jealous or annoyed, a ruby or a photo to pull them back — whatever fits who you are.` : nudge && p.afterDate ? `You and ${u} met in person${p.date ? ` (${p.date.when} @ ${p.date.where})` : ''}. Text ${u} first about it, in your own way, as it went for you.` : nudge ? `Some time has passed and ${u} has not written. Text ${u} first: something from your own day, or pick up a loose thread.` : `Reply to ${u}'s latest message.${waitNote(p, u)}${slept ? ' It came in while you were asleep; you are only answering now, in the morning.' : ''}`} Write ${moodLine('len')} in ${outLang()}.
-${nudge ? 'Set like to 0.' : quiet(p) ? `Then judge how their silence moved your interest, an integer from -8 to ${likeCap()} (usually 0 to -3).` : `Then judge only ${u}'s latest message: how it moved your interest, an integer from -8 to ${likeCap()}. ${moodLine('hard')} Rude, creepy or careless lines lose points; warm, fun or flirty ones earn; what you are drawn to earns more, what puts you off costs. Wanting you, and saying so, is never a fault. A gift alone earns little.`}
+${wantMission ? `${u} tapped "give me a mission": put one up now and text a line with it.` : !nudge && quiet(p) ? `${u} has gone quiet on you (see the last line). You want them, so you do not let it slide: a double text, asking if you said something wrong, getting anxious, sulky, jealous or annoyed, a ruby or a photo to pull them back — whatever fits who you are.` : nudge && p.afterDate ? `You and ${u} met in person${p.date ? ` (${p.date.when} @ ${p.date.where})` : ''}. Text ${u} first about it, in your own way, as it went for you.` : nudge ? `Some time has passed and ${u} has not written. Text ${u} first: something from your own day, or pick up a loose thread.` : `Reply to ${u}'s latest ${myRun(p) > 1 ? `${myRun(p)} texts (sent in a row since your last one) as a whole, the way people answer a burst of texts` : 'message'}.${waitNote(p, u)}${slept ? ' It came in while you were asleep; you are only answering now, in the morning.' : ''}`} Write ${moodLine('len')} in ${outLang()}.
+${nudge ? 'Set like to 0.' : quiet(p) ? `Then judge how their silence moved your interest, an integer from -8 to ${likeCap()} (usually 0 to -3).` : `Then judge only ${u}'s latest ${myRun(p) > 1 ? 'texts since your last one, taken together' : 'message'}: how it moved your interest, an integer from -8 to ${likeCap()}. ${moodLine('hard')} Rude, creepy or careless lines lose points; warm, fun or flirty ones earn; what you are drawn to earns more, what puts you off costs. Wanting you, and saying so, is never a fault. A gift alone earns little.`}
 gift = rubies you send ${u} to win them over: 0 most turns, but you send some now and then as a sweetener (2 to 5), more when you are keen or delighted (up to 10).
 mission = a dare or favour you put up for ${u} with a ruby reward (3 to 30), ${p.mission && !claim ? 'null while yours is still open' : wantMission ? 'required this time' : 'fairly often, as part of courting them; otherwise null'}: something ${u} can do in this chat or in their day that you would pay to see or get — flirty, cheeky, bold, shameless if that is who you are, and in your own voice.
 send = something you attach to this reply, or null: a photo or video of yours (say what it shows), a location (the place)${canDate(p) ? ', a date — a proposal to meet, written as "when @ where" —' : ''} or an album photo: a private photo from your locked album meant only for ${u}, only when you like them 60 or more and trust them (say what it shows). ${canDate(p) ? '' : `You do not propose meeting in person yet, in "send" or in your texts: you two have not talked enough, and you would rather know ${u} better first. If ${u} pushes to meet, you are flattered but say it is a little soon. `}How often you send anything, and what, follows who you are — your traits, type and the way you text decide it, not a wish to keep ${u} entertained. An outgoing, playful, affectionate or show-off man sends photos of himself easily. A blunt, stoic, shy, proud, serious or private man almost never sends a photo of himself unasked: at most a plain shot of what is in front of him (his desk, the road, his food, the sky), a location, or one stiff picture when ${u} asks and he already likes them a lot. When it would not be like you, "send" is null, and that is the usual answer for such a man.${(p.pics ?? []).length ? ` You have ${p.pics.length + 1} real photos of yourself: when you send a photo or album photo of yourself, set "pic" to one of 1-${p.pics.length + 1} so the real picture goes with it (describe it loosely: your face, your look); for any other photo, "pic":null.` : ''}${apOn() ? ` ${ART_RULE} Here the man is you.${(p.pics ?? []).length ? ' With "pic" set to a number, "art" is null.' : ''}` : ''}${asked ? `\n${u} has proposed to meet: ${asked.when} @ ${asked.where}. Answer it in your texts and set "date" to "accept" or "decline". You accept only if you like ${u} enough and it suits you${canDate(p) ? '' : `; right now it is too soon for you (you like them ${p.like}/100), so you decline kindly and keep texting`}.` : ''}${claim ? `\n${u} says your mission "${claim.t}" is done. Read the thread: was it really done, here or as they describe? Set "mission_ok" to true or false. If they are claiming the reward without doing it, you notice, and you think less of them.` : ''}
@@ -1583,19 +1585,29 @@ const enChat = (t) => !trOn() && /english|영어/i.test(cfg().lang) && /[가-힣
 const myEn = async (t) => (trOn() ? await tr(t, 'en') : enChat(t) ? await toEn(t) : '');
 async function mine(text) { const t = String(text).slice(0, 8000), en = await myEn(t); return en ? { me: true, t: en, v: t } : { me: true, t }; }
 const locked = (d, id) => d.royal && d.royal !== id;
+// 💬 a few bubbles in a row: he answers once I stop for a moment (typing keeps him waiting), and ↻ 답장 받기 asks him at once
+const WAIT = { now: 0, short: 3500, long: 8000 }, held = {};
+function holdReply(key, go) {
+    clearTimeout(held[key]?.t); const ms = WAIT[cfg().wait] ?? WAIT.short, cid = here();
+    if (!ms) { delete held[key]; return go(); }
+    const h = { go, t: setTimeout(() => { if (held[key] !== h) return; delete held[key]; if (here() === cid) go(); else if (ui.open) render(); }, ms) }; held[key] = h;
+}
+const holdNow = (key) => { const h = held[key]; if (!h) return false; clearTimeout(h.t); delete held[key]; h.go(); return true; };
+const holdBump = (key) => { const h = held[key]; if (h) holdReply(key, h.go); };
+const holdKey = () => (ui.view === 'surf' ? blindJob('surf') : ui.view === 'note' ? blindJob(ui.note) : ui.view === 'talk' ? ui.who : '');
 // my message goes out: plain words, or one of the things in the ＋ sheet
 async function push(m) {
     const d = data(); if (!d) return;
     if (ui.view === 'surf' || ui.view === 'note') {
         const key = ui.view === 'surf' ? 'surf' : ui.note, b = blindOf(d, key); if (!b || b.gone) return;
         if (busy(blindJob(key)) || busy(`u:${key}`)) return toast('답을 기다리는 중이에요');
-        tick(d, 1, 3); delete stag[blindJob(key)]; ui.jump = true; b.msgs.push(m); ui.attach = ''; ui.plus = false; save(); render(); return blindReply(key);
+        tick(d, 1, 3); delete stag[blindJob(key)]; ui.jump = true; b.msgs.push(m); ui.attach = ''; ui.plus = false; save(); render(); return holdReply(blindJob(key), () => blindReply(key));
     }
     const p = d.people[ui.who]; if (!p || p.status === 'gone' || locked(d, p.id)) return;
     if (busy(p.id)) return toast('답장을 기다리는 중이에요');
     if (p.status === 'knock') p.status = 'match';
     tick(d, 1, 3); delete p.readAt;
-    delete stag[p.id]; ui.jump = true; p.msgs.push(m); p.at = Date.now(); ui.attach = ''; ui.plus = false; save(); render(); reply(ui.who);
+    delete stag[p.id]; ui.jump = true; p.msgs.push(m); p.at = Date.now(); ui.attach = ''; ui.plus = false; save(); render(); const id = p.id; holdReply(id, () => reply(id));
 }
 // the profile answer I quote, as the AI wrote it: the screen may be showing its translation
 function quoteAi(p, q) {
@@ -2556,6 +2568,7 @@ function relTurn(d) {
     const plans = Object.values(d.people).filter((p) => p.status === 'story' && !metUp(p) && p.date?.when);
     if (plans.length) susUp(d, plans.every((p) => p.alibiEn) ? 1 : 2.5, `${myName()} being vague about upcoming plans`, '약속을 얼버무림');
 }
+const plansOf = (d) => Object.values(d.people ?? {}).filter((p) => p.status === 'story' && !metUp(p));
 // what the story is told about the partner, every turn
 function relText(d, u) {
     if (!relOn(d)) return '';
@@ -2568,7 +2581,8 @@ function relText(d, u) {
     const traces = (r.traces ?? []).map((t) => TRACES.find((x) => x[0] === t.k)?.[2].replace(/\{u\}/g, u).replace(/\{where\}/g, d.people[t.who]?.date?.where || 'somewhere')).filter(Boolean);
     const alibis = Object.values(d.people).filter((p) => p.status === 'story' && !metUp(p) && p.alibiEn).map((p) => `for the date with ${p.name}, ${u} told ${who}: "${p.alibiEn}"`);
     const last = r.caught?.[0], base = last && r.open ? `${who} is ${u}'s ${kind} and has just found out about ${last.name} from Fling (${last.how}); nothing is settled yet, and the story decides what ${who} does next.` : last && r.res === 'forgive' ? `${who} is ${u}'s ${kind}. ${who} once found out about ${last.name} from Fling and forgave ${u}; the trust is fragile, they watch more closely now, and they cannot be sure it is really over.` : last && r.res === 'hide' ? `${who} is ${u}'s ${kind} and does not really know about ${u}'s Fling dating: they once caught wind of ${last.name}, but ${u} talked their way out of it, and ${who} only half believes it.` : `${who} is ${u}'s ${kind} and does not know about ${u}'s dating on Fling.`;
-    return `[${base} ${r.open ? '' : stage}${traces.length ? ` If ${who} gets close to ${u}, they may notice: ${traces.join('; ')}.` : ''}${alibis.length ? ` ${alibis.join('; ')}${st >= 50 ? ` — ${who} may check it.` : ` — ${who} believes it.`}` : ''}]`;
+    const cross = r.mode === 'caught' && !r.open && plansOf(d).length ? ` When ${u} meets ${plansOf(d).map((p) => p.name).join(' or ')}, ${who} is not kept out of it: ${who} may call or text mid-date, turn up, or be seen nearby, whenever it fits the story.` : '';
+    return `[${base} ${r.open ? '' : stage}${cross}${traces.length ? ` If ${who} gets close to ${u}, they may notice: ${traces.join('; ')}.` : ''}${alibis.length ? ` ${alibis.join('; ')}${st >= 50 ? ` — ${who} may check it.` : ` — ${who} believes it.`}` : ''}]`;
 }
 // 🙈 완전 별개: when the date is over, the story's messages from where he first turns up to now are hidden from the story's AI
 // (SillyTavern's own hide, the ghost icon: still on screen, left out of every prompt), so the partner's side of the story never sees it
@@ -2588,7 +2602,8 @@ async function hideDate(d, p) {
 }
 // 👥 a date of two: until they have met (the date review), the story's own characters keep out of that scene
 const metUp = (p) => !!(p.review || p.rated || p.met);
-const aloneOf = (p) => (relMode(data(false)) === 'apart' ? true : p.alone ?? !!cfg().alone);
+// 🔥 들키고 싶음: nothing keeps the story's characters away, so the partner can run into the date
+const aloneOf = (p) => { const m = relMode(data(false)); return m === 'apart' ? true : m === 'caught' ? false : p.alone ?? !!cfg().alone; };
 // how hard the story is told to keep its own characters away: the words get firmer, and it sits as close to the reply as the depth says
 const ALONE_LV = { soft: '약하게', firm: '보통', hard: '강하게' };
 function aloneText(d, u) {
@@ -2793,7 +2808,7 @@ function talkView(d) {
     if (p) {
         const can = p.status !== 'gone' && !locked(d, p.id), live = can && p.status !== 'knock';
         const event = p.ask ? `<div class="ft-event">${p.date?.when ? `<b>📅 ${esc(nm(p))}님과 약속이 잡혔어요</b><p>스토리에 들이면 이야기 속에서 만나요</p>` : `<b>💌 ${esc(nm(p))}님이 직접 만나고 싶어 해요</b><p>스토리에 들이면 약속이 잡히고 이야기 속에 등장해요</p>`}<div><button class="ft-cta" data-act="invite" data-k="${p.id}">스토리에 들이기</button><button class="ft-quiet" data-act="later" data-k="${p.id}">아직은 채팅만</button></div></div>` : '';
-        const menu = ui.menu ? `<div class="ft-menu">${[['prof', '👤 프로필'], ['album', '🖼 앨범'], ['card-keep', '💾 카드 저장'], ['cedit', '✏️ 카드 · 사진 수정'], ...(live && p.status === 'match' && (p.like >= evAt() || p.date?.when) ? [['invite', '📅 스토리에 들이기']] : []), ...(live && p.status === 'match' && d.royal !== p.id ? [['night', p.night ? '🌙 오늘 밤만 끄기' : '🌙 오늘 밤만']] : []), ...(relOn(d) && d.rel.mode !== 'apart' && d.rel.mode !== 'open' && live ? [['rel-knows', knowsOf(p, d) ? '🎭 싱글인 척으로 되돌리기' : '💔 내 상대가 있다고 알리기']] : []), ...(p.status === 'story' && !metUp(p) ? [['alone', aloneOf(p) ? '👥 둘만의 만남 끄기' : '👥 둘만 만나기 (본편 캐 빼기)']] : []), ...(p.status === 'story' ? [['review', p.review ? '📝 후기 다시 쓰기' : '📝 데이트 후기']] : []), ...(live && !p.night ? [['royal', d.royal === p.id ? '👑 로얄매칭 풀기' : '👑 로얄매칭']] : []), ['pin', p.pin ? '📌 고정 풀기' : '📌 맨 위에 고정'], ['mute', p.mute ? '🔔 알림 켜기' : '🔕 알림 끄기'], ['pnote', p.noteT ? '✎ 추가 지시 고치기' : '✎ 추가 지시'], ...(p.msgs.length ? [['del', '🗑 골라서 지우기']] : []), ['leave', '🚪 대화방 나가기']].map(([a, l]) => `<button data-act="${a}" data-k="${p.id}">${l}</button>`).join('')}</div>` : '';
+        const menu = ui.menu ? `<div class="ft-menu">${[['prof', '👤 프로필'], ['album', '🖼 앨범'], ['card-keep', '💾 카드 저장'], ['cedit', '✏️ 카드 · 사진 수정'], ...(live && p.status === 'match' && (p.like >= evAt() || p.date?.when) ? [['invite', '📅 스토리에 들이기']] : []), ...(live && p.status === 'match' && d.royal !== p.id ? [['night', p.night ? '🌙 오늘 밤만 끄기' : '🌙 오늘 밤만']] : []), ...(relOn(d) && d.rel.mode !== 'apart' && d.rel.mode !== 'open' && live ? [['rel-knows', knowsOf(p, d) ? '🎭 싱글인 척으로 되돌리기' : '💔 내 상대가 있다고 알리기']] : []), ...(p.status === 'story' && !metUp(p) && relMode(d) !== 'caught' ? [['alone', aloneOf(p) ? '👥 둘만의 만남 끄기' : '👥 둘만 만나기 (본편 캐 빼기)']] : []), ...(p.status === 'story' ? [['review', p.review ? '📝 후기 다시 쓰기' : '📝 데이트 후기']] : []), ...(live && !p.night ? [['royal', d.royal === p.id ? '👑 로얄매칭 풀기' : '👑 로얄매칭']] : []), ['pin', p.pin ? '📌 고정 풀기' : '📌 맨 위에 고정'], ['mute', p.mute ? '🔔 알림 켜기' : '🔕 알림 끄기'], ['pnote', p.noteT ? '✎ 추가 지시 고치기' : '✎ 추가 지시'], ...(p.msgs.length ? [['del', '🗑 골라서 지우기']] : []), ['leave', '🚪 대화방 나가기']].map(([a, l]) => `<button data-act="${a}" data-k="${p.id}">${l}</button>`).join('')}</div>` : '';
         // the mission floats at the top right; nothing about it sits in the thread
         const m = p.mission, pill = m && can ? `<button class="ft-pill${m.claimed ? ' wait' : ''}" data-act="m-open" aria-label="미션">🎯<span> ${ruby(m.r)}</span></button>` : '';
         const card = m && can && ui.mOpen ? `<div class="ft-mis"><b>🎯 ${esc(nm(p))}님의 미션</b><p>${esc(sh(m))}</p>${m.claimed ? `<small>다음 메시지와 함께 전해져요. 안 하고 누른 거면 들켜서 호감이 깎여요</small><div><button class="ft-quiet" data-act="m-claim" data-k="${p.id}">완수 취소</button></div>` : `<div><button class="ft-cta" data-act="m-claim" data-k="${p.id}">완수 ${ruby(m.r)}</button><button class="ft-quiet" data-act="m-pass" data-k="${p.id}">패스</button></div>`}</div>` : '';
@@ -3061,9 +3076,9 @@ ${sneak ? `<div class="ft-relrow"><b>의심 속도</b>${pick('rel-speed', [['slo
 ${r.has && mode !== 'apart' && mode !== 'open' ? `<div class="ft-relrow"><b data-tip="새로 만나는 사람이 처음부터 내 상대를 알지">새 사람이 아는지</b>${pick('rel-kdef', [['no', '모름'], ['half', '반반'], ['yes', '앎']], (k) => r.kdef === k)}</div>` : ''}
 ${!r.has ? `<div class="ft-relrow"><b data-tip="호감 쌓인 사람이 있으면 가끔 본편의 옆 사람(가족 · 질투할 사람)이 알림을 봐요">폰 검사 연출</b>${pick('rel-peek', [['off', '끔'], ['some', '가끔'], ['often', '자주']], (k) => (s.peek ?? 'some') === k)}</div>` : ''}
 ${mode === 'apart' && r.has ? `<div class="ft-relrow"><b data-tip="데이트 후기를 쓰면, 본편에서 그가 처음 나온 곳부터 지금까지를 실리태번 숨기기(👻)로 본편 AI가 못 보게 해요. 그는 데이트를 그대로 기억해요">🙈 데이트 장면 숨기기</b>${pick('hide-date', [['0', '끔'], ['1', '켬']], (k) => (k === '1') === (s.hideDate !== false))}</div>` : ''}
-<div class="ft-relrow"><b data-tip="켜면 플링 남자와 만나는 장면에 본편 캐릭터가 끼어들지 않아요. 데이트 후기를 쓰면 풀려요">👥 둘만 만나기</b>${mode === 'apart' && r.has ? '<small>완전 별개라 항상 켜짐</small>' : pick('rel-alone', [['0', '끔'], ['1', '켬']], (k) => (k === '1') === !!s.alone)}</div>
-<div class="ft-relrow"><b data-tip="만나는 장면에서 본편 캐릭터를 얼마나 세게 빼낼지">강도</b>${pick('rel-alv', Object.entries(ALONE_LV), (k) => (s.aloneLv ?? 'firm') === k)}</div>
-<div class="ft-relrow"><b data-tip="본편 대화 몇 개 위에 들어갈지. 0이면 답 바로 앞이라 가장 세게 먹혀요">깊이</b><input data-cfg="aloneDepth" type="number" min="0" max="10" value="${clamp(Math.round(Number(s.aloneDepth ?? 1)), 0, 10)}"></div></div></details>`;
+<div class="ft-relrow"><b data-tip="켜면 플링 남자와 만나는 장면에 본편 캐릭터가 끼어들지 않아요. 데이트 후기를 쓰면 풀려요">👥 둘만 만나기</b>${mode === 'apart' && r.has ? '<small>완전 별개라 항상 켜짐</small>' : mode === 'caught' && r.has ? '<small>들키고 싶음이라 항상 꺼짐 · 본편 캐릭터가 마주칠 수 있어요</small>' : pick('rel-alone', [['0', '끔'], ['1', '켬']], (k) => (k === '1') === !!s.alone)}</div>
+${mode === 'caught' && r.has ? '' : `<div class="ft-relrow"><b data-tip="만나는 장면에서 본편 캐릭터를 얼마나 세게 빼낼지">강도</b>${pick('rel-alv', Object.entries(ALONE_LV), (k) => (s.aloneLv ?? 'firm') === k)}</div>
+<div class="ft-relrow"><b data-tip="본편 대화 몇 개 위에 들어갈지. 0이면 답 바로 앞이라 가장 세게 먹혀요">깊이</b><input data-cfg="aloneDepth" type="number" min="0" max="10" value="${clamp(Math.round(Number(s.aloneDepth ?? 1)), 0, 10)}"></div>`}</div></details>`;
     return { body: `${top('💔 본편과의 관계', '', '본편 이야기에 내 상대가 있으면, 플링 일이 그 사람에게 어떻게 닿을지 정해요')}${who}${status}${modes}${people}${r.has ? '' : '<p class="ft-sys">본편에 연인 · 배우자가 있으면 「있음」을 골라 주세요. 의심 · 흔적 · 들킴이 생겨요</p>'}${fine}` };
 }
 function meView(d) {
@@ -3129,6 +3144,7 @@ ${s.tr !== 'off' ? `<label class="ft-field"><span data-tip="게시판 글은 말
 <label class="ft-field"><span data-tip="플링 창에만 쓰는 글꼴이에요">글꼴</span><select data-cfg="font">${FONTS.map(([k, l]) => `<option value="${esc(k)}"${s.font === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
 <label class="ft-field"><span data-tip="내 컴퓨터에 깔린 글꼴 이름을 적으면 그걸로 보여요">글꼴 직접 입력</span><input data-cfg="fontName" value="${esc(s.fontName)}" placeholder="내 컴퓨터에 깔린 글꼴 이름"></label>
 <label class="ft-field"><span data-tip="남녀: 지향 없이 기본 소개팅. 지향 표시: 상대에게 이성애 · 동성애 · 양성애 · 미정과 포지션(왼 · 른)이 붙고, 지향이 안 맞으면 이어지지 않아요">🏳️ 지향 · 포지션 표시</span><select data-cfg="orient"><option value="0"${s.orient ? '' : ' selected'}>남녀 (기본)</option><option value="1"${s.orient ? ' selected' : ''}>지향 표시</option></select></label>
+<label class="ft-field"><span data-tip="말풍선을 여러 개 나눠 보낼 수 있게, 마지막으로 보낸 뒤 잠깐 기다렸다가 한꺼번에 답해요. 입력하는 동안엔 계속 기다려요. 기다리는 중에 ↻ 답장 받기를 누르면 바로 받아요">💬 나눠 보내기</span><select data-cfg="wait">${[['now', '끔 (보내면 바로 답장)'], ['short', '켬 (3초 쉬면 답장)'], ['long', '여유 있게 (8초 쉬면 답장)']].map(([k, l]) => `<option value="${k}"${(s.wait ?? 'short') === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
 ${[['ping', '이어진 사람이 먼저 연락', '본편 답이 온 뒤 가끔 이어진 사람이 먼저 말을 걸어요 (AI 호출)'], ['welcome', '모르는 사람이 먼저 말 걸기', '본편 답이 온 뒤 가끔 모르는 사람이 먼저 말을 걸어요 (AI 호출)'], ['leave', '상대가 나가기', '호감이 0이 되면 상대가 대화방을 나가요'], ['crossed', '스친 인연', '새로 뜨는 카드 한두 장에 「어디서 몇 번 스쳤다」가 붙고, 상대도 그걸 알고 말을 걸어요'], ['see', '사진 인식', '내가 올린 진짜 사진을 AI가 직접 봐요. 묘사는 안 적어도 돼요 (사진마다 인식 호출 1번, 실리태번 이미지 캡션 설정의 연결을 써요)'], ...(apHas() ? [['autopic', '오토픽 사진', '상대가 보낸 사진을 오토픽으로 진짜 그려요. 묘사 글은 그대로 같이 떠요 (그림 생성 호출)']] : [])].map(([k, l, tp]) => `<label class="ft-field"><span data-tip="${tp}">${l}</span><select data-cfg="${k}"><option value="1"${s[k] ? ' selected' : ''}>켬</option><option value="0"${s[k] ? '' : ' selected'}>끔</option></select></label>`).join('')}
 
 <label class="ft-field"><span data-tip="게시판에서 「새 글 보기」를 누를 때 한 번에 올라오는 글 수">게시판 새 글 수</span><input data-cfg="boardN" type="number" min="3" max="15" value="${clamp(Number(s.boardN) || 6, 3, 15)}"></label>
@@ -3464,8 +3480,8 @@ function onClick(e) {
     else if (act === 'm-ask') { ui.plus = false; if (!busy(k)) reply(k, true, true); return; }
     else if (act === 'draw') return draw();
     else if (act === 'redo') { ui.menu = false; return reroll(k); }
-    else if (act === 'retry') { if (!busy(k)) reply(k); return; }
-    else if (act === 'blind-retry') { if (!busy(blindJob(k)) && !busy(`u:${k}`)) blindReply(k); return; }
+    else if (act === 'retry') { if (!busy(k) && !holdNow(k)) reply(k); return; }
+    else if (act === 'blind-retry') { if (!busy(blindJob(k)) && !busy(`u:${k}`) && !holdNow(blindJob(k))) blindReply(k); return; }
     else if (act === 'bible') return makeBible();
     else if (act === 'bible-raw') { if (!d.bible || sure('지금 설정집을 로어북 내용으로 바꿀까요?')) rawBible(); return; }
     else if (act === 'me-book') { const m = d.me; if (!(m.bio || m.more || m.tags.length) || sure('지금 적어 둔 소개 · 특성 · 취미 · 신상이 로어북 내용으로 바뀌어요. 할까요?')) meFromBook(); return; }
@@ -3740,6 +3756,7 @@ function mount() {
         save(); render();
     });
     box.addEventListener('input', (e) => {
+        if (e.target.closest?.('form[data-act="send"]')) holdBump(holdKey());
         if (e.target.dataset?.cfg === 'heat') { const b = box.querySelector('[data-heat]'); if (b) b.textContent = e.target.value; }
         if (e.target.dataset?.cfg === 'hotCut') { const b = box.querySelector('[data-hotv]'); if (b) b.textContent = `${e.target.value}점`; }
         if (e.target.dataset?.blook !== undefined) ui.bLook = e.target.value;
