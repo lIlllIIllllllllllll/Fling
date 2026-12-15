@@ -1448,3 +1448,11 @@
 #fate .ft-bubs { grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); }
 #fate .ft-bub { min-height: 96px; }
 #fate .ft-qgrid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+
+/* 📷 a profile picture that is not his face, before (or without) a drawing */
+#fate .ft-stock { width: 100%; height: 100%; min-height: 100%; box-sizing: border-box; container-type: size; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 18px; text-align: center; color: #5a4654;
+    background: radial-gradient(120% 90% at 30% 10%, #fff 0%, #ffe4ee 45%, #f4c9da 100%); }
+#fate .ft-stock i { font-style: normal; font-size: 2.2em; opacity: .75; }
+#fate .ft-stock span { font-weight: 800; font-size: 1.02em; line-height: 1.35; max-width: 90%; word-break: keep-all; }
+#fate .ft-stock small { font-size: .75em; opacity: .6; }
+@container (max-width: 110px) { #fate .ft-stock span, #fate .ft-stock small { display: none; } #fate .ft-stock i { font-size: 1.1em; } }
