@@ -928,6 +928,19 @@ function keepCard(id) {
     const s = cfg(), card = JSON.parse(JSON.stringify(Object.fromEntries(KEEP.filter((k) => c[k] != null).map((k) => [k, c[k]]))));
     s.cardSaved = [{ ...card, at: Date.now() }, ...(s.cardSaved ?? []).filter((x) => !sameCard(x, card))].slice(0, 40); saveCfg(); toast(`💾 ${nm(c)}님 카드를 저장했어요`);
 }
+// 💗 men I liked are kept for other chats of the same world: a later search there may bring one back, with no call and a new picture
+const POOL_MAX = 60, POOL_DEAL = 1;
+const worldKey = () => { if (cfg().solo) return 'solo'; const c = ctx(), ch = c.characters?.[c.characterId]; return `ch:${ch?.avatar || ch?.name || c.name2 || ''}`; };
+function poolKeep(c) {
+    if (!c || c.botFile || c.mine || c.kept || c.pooled || c.hidePic) return;
+    const card = JSON.parse(JSON.stringify(Object.fromEntries(KEEP.filter((k) => c[k] != null && !['img', 'pics', 'by', 'faces', 'link', 'ref', 'ed'].includes(k)).map((k) => [k, c[k]])))), s = cfg();
+    s.pool = [{ ...card, wk: worldKey(), from: here() ? ctx().chatId : '', at: Date.now() }, ...(s.pool ?? []).filter((x) => !(x.name === card.name && x.wk === worldKey()))].slice(0, POOL_MAX); saveCfg();
+}
+function poolDeal(d, taken) {
+    const wk = worldKey(), cid = ctx().chatId, names = new Set([...taken, ...Object.values(d.people ?? {}).map((p) => p.name), ...(d.deck ?? []).map((x) => x.name), ...(d.passed ?? []).map((x) => x.name)]);
+    const l = (cfg().pool ?? []).filter((x) => x.wk === wk && x.from !== cid && !names.has(x.name) && !blockedBy(d, x) && !(d.want?.off ?? []).includes(x.type));
+    return some(l, POOL_DEAL).map((x) => { const c = JSON.parse(JSON.stringify(x)); for (const k of ['wk', 'from', 'at']) delete c[k]; Object.assign(c, { id: `${Date.now().toString(36)}p${Math.floor(Math.random() * 999)}`, tags: c.tags ?? [], on: c.on ?? [], off: c.off ?? [], cx: {}, pooled: true }); delete c.liked; delete c.shown; return likeRoll(dress(c, d), d); });
+}
 // 🚫 a card blocked by me: out of the deck, never back in this chat; a man I was talking to is closed too
 function cardBlock(id) {
     const d = data(); if (!d) return; const p = d.people?.[id], c = p ?? [...(d.deck ?? []), ...(d.passed ?? [])].find((x) => x.id === id); if (!c) return;
@@ -1123,6 +1136,7 @@ JSON: {"world":"one English sentence naming the setting and era","app":{"what":"
     if (own) { const mine = cards.find((x) => x.mine) ?? cards.find((x) => x.name === own.name); if (mine) { mine.name = own.name; if (own.avatar) { const i = String(mine.img ?? '').indexOf('/pack/'); if (i >= 0) { let f = ''; try { f = decodeURIComponent(mine.img.slice(i + 6)); } catch (e) { /* odd address */ } d.usedPics = (d.usedPics ?? []).filter((x) => x !== f); } mine.img = own.avatar; delete mine.by; delete mine.faces; } if (own.ref) mine.ref = cut(own.ref, 6000); if (own.botFile) { mine.botFile = own.botFile; (d.libUsed ??= []).push(own.botFile); } else own.used = true; } }
     if (lucky && cards.length) d.lucky = false;
     for (const c of cards) { if (c.mine) { c.liked = intoMe(c, d); c.shown = c.liked && Math.random() < .6; } else likeRoll(c, d, c.lucky ? .3 : 0); }
+    if (dealNow && Math.random() < .5) for (const c of poolDeal(d, taken)) cards.splice(Math.floor(Math.random() * (cards.length + 1)), 0, c);
     if (deal.length) {
         const dealt = (deal.map((b, i) => { const x = ranking(d).find((y) => y.bot === b.file); if (x) { const r = rankCard(d, x); if (r) return r; } const c = botCard(b, i); delete c.mine; return likeRoll(c, d); }));   // an ordinary card: passing him lets him come round again
         d.botsGot = [...got0, ...deal.map((b) => b.file)];
@@ -1407,6 +1421,7 @@ function swipe(yes, sure = false, note = null) {
     tick(d, 1, 3); activeMe(d); ui.zap = false;
     learnLook(d, c, yes); const launch = fly(yes); d.deck.shift(); ui.more = false; ui.dealt = true; d.undo = yes ? null : c; d.cold = null;
     if (!yes && !(c.mine && /^bots\//.test(c.botFile ?? '')) && !c.kept) d.passed = [...(d.passed ?? []).filter((x) => x.id !== c.id), c].slice(-20);
+    if (yes) poolKeep(c);
     if (yes) {
         let liked = c.liked ?? (c.liked = intoMe(c, d) && Math.random() < oddsOf(c, d));
         if (sure && !liked) { d.zaps ??= {}; const n = d.zaps[c.id] = (d.zaps[c.id] ?? 0) + 1; liked = intoMe(c, d) && Math.random() < clamp(oddsOf(c, d) * (n > 1 ? .6 : 1.1) + (n > 1 ? 0 : .03), 0, .6); if (liked) c.liked = true; }
