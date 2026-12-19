@@ -1467,3 +1467,9 @@
 #fate .ft-ready em { font-style: normal; font-size: .8em; opacity: .55; }
 #fate .ft-ready em.ok { opacity: 1; font-weight: 700; }
 #fate .ft-quizfill { display: block; width: 100%; margin: -4px 0 10px; padding: 6px; border: 0; background: none; font-size: .84em; opacity: .7; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+
+/* 💬 a way into an empty room · 📍 where the unread texts start */
+#fate .ft-starts { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 10px; max-width: 100%; }
+#fate .ft-starts .ft-chip { padding: 5px 12px; font-size: .8em; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+#fate .ft-time.ft-unread { display: flex; align-items: center; gap: 8px; margin: 12px 4px 6px; color: var(--red); font-weight: 700; opacity: .8; }
+#fate .ft-time.ft-unread::before, #fate .ft-time.ft-unread::after { content: ''; flex: 1; height: 1px; background: currentColor; opacity: .35; }

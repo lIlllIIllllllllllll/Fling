@@ -11,14 +11,15 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 // 🔔 Fling's own notes, in Fling's look: over the Fling window while it is open, at the top of the screen while it is closed
-function toast(t) {
+// go: what a tap on the note does (open the room it is about); without it a tap just closes the note
+function toast(t, go = null) {
     if (String(t ?? '').includes(STOP)) return;   // a stopped call says nothing more than the stop itself
     try {
         let host = $('fate-toasts'); if (!host) { host = document.createElement('div'); host.id = 'fate-toasts'; document.body.appendChild(host); }
         const box = $('fate'), r = ui.open && box ? box.getBoundingClientRect() : null;
         Object.assign(host.style, r?.width ? { left: `${r.left + r.width / 2}px`, top: `${Math.max(0, r.top) + 14}px`, maxWidth: `${Math.min(380, r.width - 28)}px` } : { left: '50%', top: '14px', maxWidth: 'min(380px, calc(100vw - 24px))' });
         host.style.fontFamily = fontOf();
-        const el = document.createElement('div'); el.className = 'ft-toast'; el.textContent = String(t ?? ''); el.addEventListener('click', () => el.remove());
+        const el = document.createElement('div'); el.className = 'ft-toast'; el.textContent = String(t ?? ''); el.addEventListener('click', () => { el.remove(); if (typeof go === 'function') try { go(); } catch (e) { /* the room is gone */ } });
         host.appendChild(el); while (host.childElementCount > 3) host.firstElementChild.remove();
         setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 260); }, 3200);
     } catch (e) { /* no screen */ }
@@ -859,6 +860,11 @@ function learnLook(d, c, yes) {
     const f = packFile(c?.img); const p = f && pack.pics.find((x) => x.file === f); if (!p?.keys?.length) return;
     d.picTaste ??= {}; d.taste ??= {}; for (const k of p.keys) { d.picTaste[k] = clamp((d.picTaste[k] ?? 0) + (yes ? .5 : -.35), -3, 3); d.taste[k] = (d.taste[k] ?? 0) + (yes ? 1 : -1); }
 }
+// ↩ a pass taken back: what that picture taught about my taste in looks goes back as well
+function unLook(d, c) {
+    const f = packFile(c?.img); const p = f && pack.pics.find((x) => x.file === f); if (!p?.keys?.length || !d.picTaste) return;
+    for (const k of p.keys) { d.picTaste[k] = clamp((d.picTaste[k] ?? 0) + .35, -3, 3); d.taste[k] = (d.taste[k] ?? 0) + 1; }
+}
 function packText(d, taken) {
     const used = new Set(d.usedPics ?? []), names = new Set(taken);
     const pics = picPool(d, pack.pics.map((p, i) => ({ ...p, i })).filter((p) => !used.has(p.file) && okPic(p)), 12), bots = some(pack.bots.map((b, i) => ({ ...b, i })).filter((b) => !b.lib && !names.has(b.name) && okBot(b)), 8);
@@ -907,14 +913,17 @@ function dress(c, d) {
 const wrote = (p) => p.msgs.some((m) => m.me && m.kind !== 'skip');
 const fadeLeft = (p, d) => (p.since == null || wrote(p) ? null : DAY - (now(d) - p.since));
 function fade(d) {
-    const t = now(d), n = turnNo(), out = [];
+    const t = now(d), n = turnNo(), out = [], warn = [];
     for (const p of Object.values(d.people)) {
         if (d.royal === p.id || p.status === 'story' || p.status === 'gone') continue;
         if (p.night && (t - p.night.at >= 8 * HOUR || n - p.night.turn >= 10)) out.push([p, `🌙 밤이 지나 ${nm(p)}님과의 대화방이 사라졌어요`]);
         else if (!wrote(p) && p.since != null && (t - p.since >= DAY || n - (p.sinceTurn ?? n) >= 20)) out.push([p, `⏳ 말을 걸지 않아 ${nm(p)}님과의 매칭이 사라졌어요`]);
+        // ⏳ the last few hours (or story turns): one heads-up, the way apps warn before a match expires
+        else if (!wrote(p) && p.since != null && !p.fadeTold && (t - p.since >= DAY - 3 * HOUR || n - (p.sinceTurn ?? n) >= 15)) { p.fadeTold = true; warn.push(p); }
     }
     for (const [p, msg] of out) { delete d.people[p.id]; if (ui.who === p.id) ui.who = ''; toast(msg); }
-    if (out.length) { save(); setStory(); }
+    for (const p of warn) if (!(ui.open && ui.view === 'talk' && ui.who === p.id)) toast(`⏳ 곧 ${nm(p)}님과의 매칭이 사라져요 · 눌러서 말 걸기`, () => goRoom(p.id));
+    if (out.length) { save(); setStory(); } else if (warn.length) save();
 }
 // 👀 someone who has not been swiped yet looks at my profile; the app says so, as dating apps do. Higher tiers get looked at more
 const VIEW_PULL = { stone: 0, bronze: .03, silver: .06, gold: .1, dia: .16 };
@@ -1163,7 +1172,7 @@ JSON: {"world":"one English sentence naming the setting and era","app":{"what":"
         d.botsGot = [...got0, ...deal.map((b) => b.file)];
         for (const c of dealt) cards.splice(Math.floor(Math.random() * (cards.length + 1)), 0, c);
     }
-    for (const k of knocks) { d.people[k.id] = { ...k, like: clamp(12 + 3 * fitOf(k, d) + play().start, 6, 28), msgs: [{ t: k.opener || '…', ...(k.v?.opener ? { v: k.v.opener } : {}) }], status: 'knock', unread: 1, since: now(d), sinceTurn: turnNo() }; if (k.botFile) setTimeout(() => detail(k.id), 0); toast(`💌 ${nm(k)}님이 먼저 연락했어요`); }
+    for (const k of knocks) { d.people[k.id] = { ...k, like: clamp(12 + 3 * fitOf(k, d) + play().start, 6, 28), msgs: [{ t: k.opener || '…', ...(k.v?.opener ? { v: k.v.opener } : {}) }], status: 'knock', unread: 1, since: now(d), sinceTurn: turnNo() }; if (k.botFile) setTimeout(() => detail(k.id), 0); toast(`💌 ${nm(k)}님이 먼저 연락했어요`, () => goRoom(k.id)); }
     return cards;
 }
 // 💎 the AI rates the men it invents too kindly: within one search its order stays, but the gems follow Fling's real spread
@@ -1488,6 +1497,7 @@ function coldGo(pay) {
 // ↩ the one you just passed comes back
 function rewind() {
     const d = data(), c = d?.undo; if (!c) return;
+    unLook(d, c);
     for (const k of c.tags) d.taste[k] = (d.taste[k] ?? 0) + 1;
     if (c.type) d.taste[c.type] = (d.taste[c.type] ?? 0) + 2;
     d.deck.unshift(c); d.undo = null; ui.dealt = true; d.passed = (d.passed ?? []).filter((x) => x.id !== c.id); save(); render();
@@ -1690,7 +1700,7 @@ JSON: {"say":["one chat bubble each"],"heart":false,"like":0,"block":false,"gift
         p.msgs.push(...await Promise.all(say.map((t) => seen(t.slice(0, 6000)))));
         p.seenAt = now(d);
         p.at = Date.now();
-        if (!open) { p.unread = (p.unread ?? 0) + say.length; if (!p.mute) toast(`💘 ${nm(p)}: ${cut(preview(p.msgs.filter((m) => !m.sys).at(-1)), 40)}`); }
+        if (!open) { p.unread = (p.unread ?? 0) + say.length; if (!p.mute) toast(`💘 ${nm(p)}: ${cut(preview(p.msgs.filter((m) => !m.sys).at(-1)), 40)}`, () => goRoom(id)); }
         const k = String(o?.send?.kind ?? ''), st = String(o?.send?.text ?? '').trim().slice(0, 2000);
         if (KIND[k] && k !== 'char' && st && (k !== 'date' || canDate(p))) { const v = await tr(st), [when, where] = st.split('@').map((x) => x.trim()); const pn = Math.round(Number(o.send.pic)), real = (k === 'photo' || k === 'album') && pn >= 1 ? photos(p)[pn - 1] : ''; const sent = { kind: k, t: aiText(k, st), v: k === 'date' ? (v || st).replace(/\s*@\s*/, ' · ') : v || st, ...(real ? { img: real } : {}), ...(k === 'date' ? { st: 'ask', when, where: where || '' } : {}) }; p.msgs.push(k === 'photo' || k === 'video' || k === 'album' ? snap(sent, o.send.art) : sent); }
         // no clear answer leaves the proposal open for the next turn
@@ -1716,7 +1726,7 @@ JSON: {"say":["one chat bubble each"],"heart":false,"like":0,"block":false,"gift
         const added = p.msgs.length - before, cutN = Math.max(0, p.msgs.length - 200);
         if (cutN && p.memoAt) p.memoAt = Math.max(0, p.memoAt - p.msgs.slice(0, cutN).filter((m) => !m.sys).length);
         p.msgs = p.msgs.slice(-200);
-        if (nudge && p.afterDate && o?.rate_me?.text) { const rt = String(o.rate_me.text).slice(0, 300); p.rated = { n: clamp(Math.round(Number(o.rate_me.stars)) || 3, 1, 5), ...(await seen(rt)), at: Date.now() }; toast(`⭐ ${nm(p)}님이 후기를 남겼어요`); }
+        if (nudge && p.afterDate && o?.rate_me?.text) { const rt = String(o.rate_me.text).slice(0, 300); p.rated = { n: clamp(Math.round(Number(o.rate_me.stars)) || 3, 1, 5), ...(await seen(rt)), at: Date.now() }; toast(`⭐ ${nm(p)}님이 후기를 남겼어요`, () => goRoom(id)); }
         if (nudge) delete p.afterDate;
         delete p.myD;   // he has felt the change; the next one counts from here
         if (open) stagger(id, p.msgs.length - added, p.msgs);
@@ -1787,14 +1797,28 @@ async function push(m) {
     if (busy(p.id)) return toast('답장을 기다리는 중이에요');
     if (p.status === 'knock') p.status = 'match';
     tick(d, 1, 3); delete p.readAt;
-    delete stag[p.id]; ui.jump = true; p.msgs.push(m); p.at = Date.now(); ui.attach = ''; ui.plus = false; save(); render(); const id = p.id; holdReply(id, () => reply(id));
+    delete stag[p.id]; ui.jump = true; ui.readMark = null; p.msgs.push(m); p.at = Date.now(); ui.attach = ''; ui.plus = false; save(); render(); const id = p.id; holdReply(id, () => reply(id));
 }
 // the profile answer I quote, as the AI wrote it: the screen may be showing its translation
 function quoteAi(p, q) {
     const pairs = (t) => { const l = String(t ?? '').split('\n'), out = []; for (let k = 0; k + 1 < l.length; k += 2) out.push(`${l[k]} — ${l[k + 1]}`); return out; };
     const polls = (t) => { const l = String(t ?? '').split('\n').filter(Boolean); return l.slice(1).map((o) => `${l[0]} — ${o}`); };
     for (const [key, f] of [['prompts', pairs], ['poll', polls]]) { const i = f(shc(p, key)).indexOf(q); if (i >= 0) return f(p?.[key])[i] ?? q; }
+    // a first-message starter from his short card: his profile line, or an interest on it
+    if (p?.bio && q === `${START_BIO} — ${shc(p, 'bio')}`) return `your profile line — ${p.bio}`;
+    const h = HOBBY.find((x) => q === `${START_HOB} — ${x[1]}`); if (h) return `an interest you list on your profile — ${h[2]}`;
     return q;
+}
+// 💬 an empty room offers a way in: one or two things from his profile to answer, as dating apps suggest (no AI call)
+const START_BIO = '한 줄 소개', START_HOB = '관심사';
+function starters(p, d) {
+    if ((p.private ?? []).includes('prompts')) return '';
+    const out = [], pr = shc(p, 'prompts').split('\n');
+    for (let k = 0; k + 1 < pr.length && out.length < 2; k += 2) if (pr[k] && pr[k + 1]) out.push([`${pr[k]} — ${pr[k + 1]}`, `💬 ${cut(pr[k], 22)}`]);
+    if (!out.length && shc(p, 'bio')) out.push([`${START_BIO} — ${shc(p, 'bio')}`, `💬 「${cut(shc(p, 'bio'), 18)}」`]);
+    const both = sharedHob(p, d)[0], hk = both ?? (p.hobbies ?? [])[0], hb = hk && HOBBY.find((x) => x[0] === hk);
+    if (out.length < 2 && hb) out.push([`${START_HOB} — ${hb[1]}`, `🎨 ${both ? '둘 다 ' : ''}${hb[1]}`]);
+    return out.length ? `<span class="ft-starts">${out.map(([q, l]) => `<button class="ft-chip" data-act="quote" data-k="${esc(q)}" data-tip="${esc(q)}">${esc(l)}</button>`).join('')}</span>` : '';
 }
 async function send(text) {
     const t = String(text ?? '').trim(), k = ui.attach, att = ['talk', 'note', 'surf'].includes(ui.view), img = att && k === 'photo' ? ui.attPic : '';
@@ -2768,7 +2792,7 @@ function heLearns(d, p, how, howKo) {
     if (!relOn(d) || knowsOf(p, d) || d.rel.mode === 'open') return;
     p.knows = true; p.learned = 3; p.learnedHow = how;
     p.msgs.push({ sys: true, t: `💥 ${nm(p)}님이 내 ${REL_KIND.find((x) => x[0] === d.rel.kind)?.[1] ?? '상대'}가 있는 걸 알게 됐어요 · ${howKo}` });
-    p.unread = (p.unread ?? 0) + 1; toast(`💥 ${nm(p)}님이 내 상대가 있는 걸 알게 됐어요`);
+    p.unread = (p.unread ?? 0) + 1; toast(`💥 ${nm(p)}님이 내 상대가 있는 걸 알게 됐어요`, () => goRoom(p.id));
 }
 const LEARN_HOW = [['a call from ' + '{who}' + ' lighting up the phone during the date', '데이트 중 걸려 온 전화'], ['a ring, or the pale line where one usually is', '반지 자국'], ['a photo of the two of them on the lock screen', '잠금화면 사진'], ['a slip of the tongue', '말실수']];
 // a date can leave a trace behind; the chance follows the mode and the chosen amount
@@ -2966,6 +2990,7 @@ function bubbles(msgs, p, job = p ? p.id : 'surf') {
         if (i >= upto) return;
         // a new day gets a date line, the way messengers do; a long pause on the same day says how long
         if (m.w && (!w || !sameDay(m.w, w)) && (w || !st)) out += `<p class="ft-time ft-day">${dayKo(m.w)}</p>`; else if (m.w && w && m.w - w >= HOUR) out += `<p class="ft-time">${durKo(m.w - w)} 뒤</p>`; if (m.w) w = m.w;
+        if (p && ui.readMark?.id === p.id && ui.readMark.m === m && !pickOn) out += '<p class="ft-time ft-unread">여기까지 읽었어요</p>';
         const sel = pickOn ? ` data-del="${i}"` : '', on = span && i >= span[0] && i <= span[1] ? ' pick' : '';
         if (m.sys || m.kind === 'skip') { out += `<p class="ft-sys${on}"${sel}>${esc(m.sys ? m.t : sh(m))}</p>`; return; }
         const nx = i + 1 < upto ? msgs[i + 1] : null, last = !nx || nx.sys || nx.kind === 'skip' || !!nx.me !== !!m.me;
@@ -3016,7 +3041,7 @@ function meetView(d) {
     if (!c) return `<div class="ft-empty">${HEARTS(false)}<h3>오늘은 누구랑 이어질까</h3><p>${d.app?.what ? esc(d.app.v ?? d.app.what) : '이 세계의 사람들을 만나 보세요'}</p>${d.judge ? `<button class="ft-cta wide" data-act="find">새 사람 찾기${findsLeft(d) ? '' : ` · ${ruby(COST.find)}`}</button><small class="ft-left">${findsLeft(d) ? `오늘 무료 ${findsLeft(d)}번 남음` : '오늘 무료 찾기를 다 썼어요'}</small>` : '<button class="ft-cta wide" data-act="need-judge">🧐 프로필 심사 받고 시작하기</button><small class="ft-left">심사를 받아야 새 사람을 찾을 수 있어요</small>'}<button class="ft-chip" data-act="bots">🎁 기부 캐릭터 둘러보기 · AI 호출 없음</button>${d.undo ? '<button class="ft-quiet" data-act="rewind">↩ 방금 넘긴 사람 다시 보기</button>' : ''}</div>`;
     const deal = ui.dealt; ui.dealt = false;
     return `<div class="ft-deck">${d.deck[1] ? `<div class="ft-under">${pic(d.deck[1])}</div>` : ''}<div class="ft-card${ui.more ? ' more' : ''}${deal ? ' deal' : ''}" data-key="card-${esc(d.deck[0]?.id ?? '')}" data-act="more">${pic(c, false, false, phAt(c))}${phBar(c)}<span class="ft-flags">${c.shown ? '<em class="like">💗 나를 좋아해요</em>' : ''}${c.lucky ? '<em>✨ 운명</em>' : ''}${c.pinned ? '<em>📌 찜한 사람</em>' : c.again ? '<em>🔁 또 만났어요</em>' : ''}${rankFor(d, c) ? `<em class="rk" data-tip="플링 이번 주 인기 랭킹이에요. 인기가 많아서 쉽게 이어지지 않아요">🏆 인기 ${rankFor(d, c)}위</em>` : ''}</span><span class="ft-rank on-pic">${gemTag(c)}<em>💞 ${compatOf(c, d)}%</em>${oriTag(c, d)}</span><div class="ft-info"><b>${esc(nm(c))}${c.age ? `, <small>${esc(c.age)}</small>` : ''}</b><span>${esc(where(c))}</span>${crossTag(c)}${wishTag(c, d)}<p>${esc(shc(c, 'bio'))}</p>${tagRow(c, d)}</div></div></div>
-${ui.zap ? `<form class="ft-send zap" data-act="zap-send"><button type="button" class="ft-plus on" data-act="zap" aria-label="취소">✕</button><input placeholder="⚡ 한마디 붙이기 (안 써도 돼요)" autocomplete="off"><button aria-label="슈퍼 라이크 보내기">⚡</button></form>` : ''}<div class="ft-btns${ui.zap ? ' hide' : ''}">${d.undo ? '<button data-act="rewind" aria-label="되돌리기" title="방금 넘긴 사람 다시 보기">↩</button>' : ''}<button class="no" data-act="pass" aria-label="넘기기" title="넘기기 · 가끔 다시 나타나요">✕</button><button class="zap" data-act="zap" aria-label="슈퍼 라이크" title="슈퍼 라이크 · 루비 ${COST.zap} · 좋아요를 안 눌렀던 사람에게도 한 번 더 기회가 생기고, 한마디를 붙일 수 있어요. 같은 사람에게 또 쓰면 잘 안 통해요">⚡</button><button class="yes" data-act="heart" aria-label="좋아요" title="좋아요 · 상대도 나를 좋아하면 이어져요">♥</button><button class="${(d.pins ?? []).some((x) => x.id === c.id) ? 'on' : ''}" data-act="pin-card" data-k="${c.id}" aria-label="찜" title="📌 찜 · 루비 ${COST.pin} · 넘겨도 가끔 다시 떠요. 다시 뜰 때마다 그 사람이 새로 판단해요">📌</button><button data-act="card-keep" data-k="${c.id}" aria-label="카드 저장" title="카드 저장 · 다른 챗에서도 불러올 수 있어요">💾</button><button data-act="cedit" data-k="${c.id}" aria-label="카드 수정" title="카드 · 사진 수정 · 다시 안 뜨게 (그림을 오른쪽 클릭해도 바로 안 뜨게 할 수 있어요)">✏️</button></div>${isWide() ? peek(c, d) : ''}`;
+${ui.zap ? `<form class="ft-send zap" data-act="zap-send"><button type="button" class="ft-plus on" data-act="zap" aria-label="취소">✕</button><input placeholder="⚡ 한마디 붙이기 (안 써도 돼요)" autocomplete="off"><button aria-label="슈퍼 라이크 보내기">⚡</button></form>` : ''}<div class="ft-btns${ui.zap ? ' hide' : ''}">${d.undo ? '<button data-act="rewind" aria-label="되돌리기" title="방금 넘긴 사람 다시 보기">↩</button>' : ''}<button class="no" data-act="pass" aria-label="넘기기" title="넘기기 · 가끔 다시 나타나요 (키보드 ←)">✕</button><button class="zap" data-act="zap" aria-label="슈퍼 라이크" title="슈퍼 라이크 · 루비 ${COST.zap} · 좋아요를 안 눌렀던 사람에게도 한 번 더 기회가 생기고, 한마디를 붙일 수 있어요. 같은 사람에게 또 쓰면 잘 안 통해요">⚡</button><button class="yes" data-act="heart" aria-label="좋아요" title="좋아요 · 상대도 나를 좋아하면 이어져요 (키보드 →)">♥</button><button class="${(d.pins ?? []).some((x) => x.id === c.id) ? 'on' : ''}" data-act="pin-card" data-k="${c.id}" aria-label="찜" title="📌 찜 · 루비 ${COST.pin} · 넘겨도 가끔 다시 떠요. 다시 뜰 때마다 그 사람이 새로 판단해요">📌</button><button data-act="card-keep" data-k="${c.id}" aria-label="카드 저장" title="카드 저장 · 다른 챗에서도 불러올 수 있어요">💾</button><button data-act="cedit" data-k="${c.id}" aria-label="카드 수정" title="카드 · 사진 수정 · 다시 안 뜨게 (그림을 오른쪽 클릭해도 바로 안 뜨게 할 수 있어요)">✏️</button></div>${isWide() ? peek(c, d) : ''}`;
 }
 // on the card only a set label shows; the profile always says it
 const oriTag = (c, d, all) => { if (!oriOn()) return ''; const o = ORIENT.find((x) => x[0] === (c.orient ?? 'open')) ?? ORIENT[3]; const ps = POS.find((x) => x[0] === c.pos); return `${all || o[0] !== 'open' ? `<em class="ft-ori${intoMe(c, d) ? '' : ' no'}">${o[1]}</em>` : ''}${ps ? `<em class="ft-ori${posClash(c, d) ? ' no' : ''}">${ps[1]}</em>` : ''}`; };
@@ -3060,7 +3085,7 @@ function talkView(d) {
         const df = ui.dateFix === p.id && p.date ? `<div class="ft-mis my"><b>📅 약속 고치기</b><form class="ft-form" data-act="date-fix-save"><input name="when" value="${esc(sh({ t: p.date.when, v: p.date.whenKo }))}" placeholder="언제" autocomplete="off"><input name="where" value="${esc(sh({ t: p.date.where, v: p.date.whereKo }))}" placeholder="어디서" autocomplete="off"><button class="ft-cta">바꾸기</button></form></div>` : '';
         const sub = p.night ? '🌙 오늘 밤만' : d.royal === p.id ? '👑 로얄매칭' : p.status === 'story' ? '📅 스토리에 등장' : p.status === 'gone' ? '나간 사람' : seenKo(p, d) || (p.km != null ? `${p.km}km 근처` : '');
         return { head: `<button class="ft-back" data-act="back" aria-label="뒤로">‹</button><button class="ft-av live" data-act="prof" aria-label="프로필" title="프로필 보기">${pic(p, true, true)}</button><button class="ft-name two" data-act="prof"><b>${esc(nm(p))}</b><small>${sub}</small></button>${pill}<button class="ft-myh${ui.myOpen ? ' on' : ''}" data-act="my" title="♥ 상대의 호감도 · 💗 내 마음"><span class="ft-like">♥ ${p.like}${p.last ? `<small>${p.last > 0 ? '+' : ''}${p.last}</small>` : ''}</span><span>💗 <b data-myv>${p.my ?? 50}</b>${p.myD ? `<small>${p.myD > 0 ? '+' : ''}${p.myD}</small>` : ''}</span></button><button class="ft-mini" data-act="menu" aria-label="메뉴" title="스토리에 들이기 · 로얄매칭 · 알림 · 지우기 등">⋯</button>`,
-            body: `${menu}${relBar(p, d)}${card}${mine}${rv}${df}<div class="ft-thread${ui.del ? ' del' : ''}"><div class="ft-hello"><span class="ft-big sm">${pic(p, true)}</span><b>${esc(nm(p))}님과 이어졌어요</b>${fadeLeft(p, d) != null ? `<small class="ft-fade">⏳ ${Math.max(1, Math.ceil(fadeLeft(p, d) / HOUR))}시간 안에 말을 걸지 않으면 사라져요</small>` : ''}<small>${p.msgs.length ? '얼굴을 누르면 프로필이 보여요' : '먼저 말을 걸어 보세요'}</small></div>${bubbles(p.msgs, p)}${busy(p.id) ? typing : ui.del ? '' : again(p, live)}${ui.del ? '' : event}</div>`,
+            body: `${menu}${relBar(p, d)}${card}${mine}${rv}${df}<div class="ft-thread${ui.del ? ' del' : ''}"><div class="ft-hello"><span class="ft-big sm">${pic(p, true)}</span><b>${esc(nm(p))}님과 이어졌어요</b>${fadeLeft(p, d) != null ? `<small class="ft-fade">⏳ ${Math.max(1, Math.ceil(fadeLeft(p, d) / HOUR))}시간 안에 말을 걸지 않으면 사라져요</small>` : ''}<small>${p.msgs.length ? '얼굴을 누르면 프로필이 보여요' : '먼저 말을 걸어 보세요'}</small>${live && !ui.quote && !ui.del && !p.msgs.some((m) => !m.sys) ? starters(p, d) : ''}</div>${bubbles(p.msgs, p)}${busy(p.id) ? typing : ui.del ? '' : again(p, live)}${ui.del ? '' : event}</div>`,
             foot: ui.del ? `<div class="ft-two ft-delbar">${delSpan() ? `<button class="ft-cta" data-act="del-go" data-k="${p.id}">${delSpan()[1] - delSpan()[0] + 1}개 지우기${delSum(p) ? ` · ♥ ${delSum(p) > 0 ? '−' : '+'}${Math.abs(delSum(p))}` : ''}</button>` : '<small>지울 처음과 끝 말풍선을 눌러 주세요</small>'}<button class="ft-quiet" data-act="del-x">취소</button></div>` : !can ? (p.status === 'gone' ? '' : '<p class="ft-sys pad">로얄매칭 중이라 연락할 수 없어요</p>') : p.status === 'knock' ? `<div class="ft-two"><button class="ft-cta" data-act="accept" data-k="${p.id}">받기</button><button class="ft-quiet" data-act="leave" data-k="${p.id}">거절</button></div>` : footOf(p) };
     }
     const all = Object.values(d.people).sort((a, b) => (b.pin ?? 0) - (a.pin ?? 0) || (b.unread ? 1 : 0) - (a.unread ? 1 : 0) || (b.at ?? 0) - (a.at ?? 0));
@@ -3475,7 +3500,7 @@ function render() {
     if (!d) { box.classList.remove('full', 'wide'); box.innerHTML = '<header><span class="ft-logo">fling</span><button class="ft-x" data-act="close" aria-label="닫기" title="닫기">✕</button></header><div class="ft-body"><div class="ft-empty"><p>채팅을 먼저 열어 주세요</p></div></div>'; return; }
     const TITLE = { talk: '대화', board: '게시판', me: '나', ruby: '루비', surf: '서핑' };
     // big screen: the talk tab opens on the latest conversation instead of an empty half
-    if (wide && ui.view === 'talk' && !ui.who) ui.who = Object.values(d.people).filter((p) => p.status !== 'gone').sort((x, y) => (y.at ?? 0) - (x.at ?? 0))[0]?.id ?? '';
+    if (wide && ui.view === 'talk' && !ui.who) { ui.who = Object.values(d.people).filter((p) => p.status !== 'gone').sort((x, y) => (y.at ?? 0) - (x.at ?? 0))[0]?.id ?? ''; const r = d.people[ui.who]; if (r?.unread) { r.unread = 0; save(); } }   // the room opened for me is read like one I opened
     const ce = ui.cedit ? cardsOf(d, ui.cedit)[0] : null; if (!ce) ui.cedit = '';
     const first = !cfg().setupDone || !!ui.setup;
     let v0 = first ? setupView(d) : ce ? cardEditView(ce, d) : ui.view === 'talk' ? talkView(d) : ui.view === 'surf' ? surfView(d) : ui.view === 'note' ? noteView(d) : ui.view === 'inbox' ? inboxView(d) : ui.view === 'board' ? boardView(d) : ui.view === 'me' ? meView(d) : { body: ui.view === 'ruby' ? rubyView(d) : ui.view === 'likes' ? likesView(d) : meetView(d) };
@@ -3520,8 +3545,13 @@ function render() {
         const sc = th.parentElement;
         if (keepY != null) sc.scrollTop = keepY;
         else if (up && samePage) { if (sc.scrollHeight > h0 + 4) { const nb = document.createElement('button'); nb.className = 'ft-newmsg'; nb.dataset.act = 'to-bottom'; nb.textContent = '새 메시지 ↓'; th.append(nb); } }
-        else sc.scrollTop = sc.scrollHeight;
+        else {
+            sc.scrollTop = sc.scrollHeight;
+            // 📍 just opened with a pile of unread texts: start at the line, not past it
+            const mk = ui.readJump && th.querySelector('.ft-unread'); if (mk) { const gap = mk.getBoundingClientRect().top - sc.getBoundingClientRect().top; if (gap < 0) sc.scrollTop += gap - 12; }
+        }
     }
+    ui.readJump = false;
     ui.jump = false; box.dataset.room = room;
     if (ui.drafts?.[room] && box.dataset.room === room) { const i = draftOf(); if (i && !i.value) { i.value = ui.drafts[room]; } delete ui.drafts[room]; }
     if (keep) box.querySelector('.ft-send input')?.focus();
@@ -3553,6 +3583,25 @@ function applyFont(box) {
 }
 function toggleIn(arr, k, max) { const i = arr.indexOf(k); if (i >= 0) arr.splice(i, 1); else if (arr.length < max) arr.push(k); else toast(`${max}개까지 고를 수 있어요`); }
 const sure = (q) => !globalThis.confirm || globalThis.confirm(q);
+// 💬 opening one room: from the list, a match, a card, or a tap on his note at the top of the screen
+function enterRoom(d, k) {
+    if (ui.who !== k) ui.readMark = null;
+    ui.match = ''; ui.view = 'talk'; ui.del = null; ui.who = k; ui.prof = false; ui.album = false; ui.attPic = ''; ui.menu = ui.plus = ui.myOpen = false; ui.attach = ''; ui.quote = ''; ui.mOpen = !!d.people[k]?.mission && !d.people[k].mission.claimed;
+    const r = d.people[k];
+    // 📍 two or more unread texts: a line marks where reading picks up, the way messengers do
+    if (r && (r.unread ?? 0) >= 2) { let n = r.unread, i = r.msgs.length; while (i > 0 && n > 0) { i--; if (!r.msgs[i].me && !r.msgs[i].sys) n--; } if (r.msgs[i]) { ui.readMark = { id: k, m: r.msgs[i] }; ui.readJump = true; } }
+    if (r) r.unread = 0;
+    if (r && !r.msgs.filter((m) => !m.sys).at(-1)?.me && r.msgs.some((m) => !m.sys)) r.readAt ??= now(d);
+    if (r?.status === 'gone' && !cfg().leave) { r.status = r.was === 'story' ? 'story' : 'match'; delete r.was; r.like = Math.max(r.like, 5); r.msgs.push({ sys: true, t: '다시 대화할 수 있어요' }); delete r.redo; setStory(); }
+    save();
+}
+// 🔔 a tap on a note about him: Fling opens (if it was closed) on his room
+function goRoom(id) {
+    const d = data(false); if (!d?.people?.[id]) return;
+    ui.inote = ''; ui.cedit = ''; ui.edit = ''; ui.note = ''; ui.post = ''; ui.bc = false; ui.zap = false; ui.review = ''; ui.dateFix = '';
+    enterRoom(d, id); ui.jump = true;
+    if (!ui.open) toggle(true); else render();
+}
 function onClick(e) {
     // 🗑 picking what to delete: the first tap marks one bubble, the second stretches the mark to there, a third starts over
     const row = ui.del && e.target.closest?.('[data-del]');
@@ -3636,10 +3685,7 @@ function onClick(e) {
     else if (act === 'ask-ans') { ui.view = 'board'; ui.bc = true; ui.bcAsk = k; ui.bcRef = null; ui.bcTea = null; ui.bcPoll = null; ui.bcTag = 'q'; }
     else if (act === 'noti-go') { const n = d.bnoti?.find((x) => x.id === k); if (n) n.read = true; if (n?.note && d.notes?.[n.note]) { ui.view = 'note'; ui.note = n.note; d.notes[n.note].unread = 0; } else if (n?.pid && d.board.some((x) => x.id === n.pid)) { ui.post = n.pid; ui.reTo = null; } else if (n?.pid) toast('지나간 글이라 화면에서 내려갔어요'); save(); }
     else if (act === 'keep') ui.match = '';
-    else if (act === 'room') { ui.match = ''; ui.view = 'talk'; ui.del = null; ui.who = k; ui.prof = false; ui.album = false; ui.attPic = ''; ui.menu = ui.plus = ui.myOpen = false; ui.attach = ''; ui.quote = ''; ui.mOpen = !!d.people[k]?.mission && !d.people[k].mission.claimed; if (d.people[k]) d.people[k].unread = 0;
-        const r = d.people[k]; if (r && !r.msgs.filter((m) => !m.sys).at(-1)?.me && r.msgs.some((m) => !m.sys)) r.readAt ??= now(d);
-        const g = d.people[k]; if (g?.status === 'gone' && !cfg().leave) { g.status = g.was === 'story' ? 'story' : 'match'; delete g.was; g.like = Math.max(g.like, 5); g.msgs.push({ sys: true, t: '다시 대화할 수 있어요' }); delete g.redo; setStory(); }
-        save(); }
+    else if (act === 'room') enterRoom(d, k);
     else if (act === 'back') { ui.who = ''; ui.myOpen = false; ui.del = null; }
     else if (act === 'prof') { ui.prof = !ui.prof; ui.album = false; ui.menu = false; }
     else if (act === 'album') { ui.album = !ui.album; ui.prof = false; ui.menu = false; }
@@ -4027,6 +4073,17 @@ function mount() {
         e.stopPropagation(); render();
     });
     box.addEventListener('pointerdown', (e) => { const c = e.target.closest?.('.ft-card'); if (c) drag = { c, x: e.clientX, dx: 0 }; });
+    // ⌨️ ← pass, → like on the card deck, the way dating sites work on a computer; only while Fling is what I last clicked,
+    // and caught before SillyTavern's own arrow keys (which swipe the story's last message) can see it
+    let flingFocus = false;
+    document.addEventListener('pointerdown', (e) => { flingFocus = !!e.target?.closest?.('#fate'); }, true);
+    window.addEventListener('keydown', (e) => {
+        if (!ui.open || !flingFocus || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+        if (e.target?.matches?.('input, textarea, select, [contenteditable]:not([contenteditable="false"])')) return;
+        if (ui.zap || ui.cedit || ui.inote || drag || !$('fate')?.querySelector('.ft-v-meet > .ft-deck .ft-card')) return;
+        e.preventDefault(); e.stopPropagation();
+        if (!e.repeat) swipe(e.key === 'ArrowRight');
+    }, true);
     document.addEventListener('pointermove', (e) => { if (!drag) return; drag.dx = e.clientX - drag.x; drag.c.style.transition = 'none'; drag.c.style.transform = `translateX(${drag.dx}px) rotate(${drag.dx / 18}deg)`; drag.c.dataset.lean = drag.dx > 40 ? 'yes' : drag.dx < -40 ? 'no' : ''; });
     const end = () => { if (!drag) return; const { c, dx } = drag; drag = null; if (Math.abs(dx) > 8) swiped = Date.now(); if (Math.abs(dx) > 90 && c.isConnected) return swipe(dx > 0); c.style.transition = ''; c.style.transform = ''; c.dataset.lean = ''; };
     document.addEventListener('pointerup', end); document.addEventListener('pointercancel', end);
